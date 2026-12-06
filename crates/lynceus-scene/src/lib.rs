@@ -1,0 +1,190 @@
+//! The Lynceus Scene IR: the vector primitives of one figure (one PDF page or one SVG),
+//! in page coordinates, independent of the file format they came from.
+//!
+//! Coordinates are in points (1/72 inch), origin at the bottom-left corner of the page,
+//! y pointing up (PDF convention). Primitives are kept in drawing order; `z` is the index
+//! of the primitive in that order. Every number is rounded to [`PRECISION`] points so the
+//! serialised scene is stable.
+//!
+//! The JSON form has the schema `lynceus/scene/1` (see `schemas/scene-1.json`).
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Schema identifier written into every serialised scene.
+pub const SCENE_SCHEMA: &str = "lynceus/scene/1";
+
+/// Coordinates and sizes are rounded to this many points (1e-6 pt).
+pub const PRECISION: f64 = 1e-6;
+
+/// Round a coordinate to [`PRECISION`]; maps -0.0 to 0.0 so output is stable.
+pub fn round(v: f64) -> f64 {
+    let r = (v / PRECISION).round() / (1.0 / PRECISION);
+    if r == 0.0 { 0.0 } else { r }
+}
+
+/// One figure: page size, clip regions and the ordered primitives.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Scene {
+    /// Always [`SCENE_SCHEMA`].
+    pub schema: String,
+    /// Where the scene was read from.
+    pub source: Source,
+    /// Page (or SVG canvas) size in points: [width, height].
+    pub size: [f64; 2],
+    /// Clip regions. A primitive's `clip` indexes into this list.
+    pub clips: Vec<Clip>,
+    /// Paths, glyphs and images in drawing order.
+    pub primitives: Vec<Primitive>,
+}
+
+/// Input file the scene came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Source {
+    /// "pdf" or "svg".
+    pub format: String,
+    /// Page index (0-based); 0 for SVG.
+    pub page: usize,
+    /// sha256 of the input bytes, as "sha256:<hex>".
+    pub sha256: String,
+}
+
+/// A clip region: the bounding box of the clip path, intersected with its parent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Clip {
+    /// [x0, y0, x1, y1] in page coordinates.
+    pub bbox: [f64; 4],
+    /// True if the clip path is an axis-aligned rectangle (matplotlib axes clips are).
+    pub is_rect: bool,
+    /// Enclosing clip, if any.
+    pub parent: Option<usize>,
+}
+
+/// A colour with opacity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Paint {
+    /// "#rrggbb", or "pattern" for pattern and shading paints.
+    pub color: String,
+    /// 0..1, including the graphics-state opacity.
+    pub alpha: f64,
+}
+
+/// Stroke style of a path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Stroke {
+    pub paint: Paint,
+    /// Line width in page points.
+    pub width: f64,
+    /// Dash pattern in page points; empty for solid lines.
+    pub dash: Vec<f64>,
+    pub dash_offset: f64,
+}
+
+/// A path segment, in page coordinates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub enum Seg {
+    /// move to [x, y]
+    M([f64; 2]),
+    /// line to [x, y]
+    L([f64; 2]),
+    /// quadratic curve: [cx, cy, x, y]
+    Q([f64; 4]),
+    /// cubic curve: [c1x, c1y, c2x, c2y, x, y]
+    C([f64; 6]),
+    /// close the subpath
+    Z,
+}
+
+/// A drawn element.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Primitive {
+    /// A filled and/or stroked path.
+    Path {
+        z: usize,
+        clip: Option<usize>,
+        segs: Vec<Seg>,
+        /// [x0, y0, x1, y1] of the geometry (control points included, stroke width not).
+        bbox: [f64; 4],
+        fill: Option<Paint>,
+        stroke: Option<Stroke>,
+    },
+    /// One glyph with the text it stands for.
+    Glyph {
+        z: usize,
+        clip: Option<usize>,
+        /// Unicode text of the glyph ("" if the font gives none).
+        text: String,
+        /// Origin (baseline start) in page coordinates.
+        origin: [f64; 2],
+        /// Font size in page points.
+        size: f64,
+        /// Rotation of the baseline in degrees, counter-clockwise (90 for y-axis labels).
+        angle: f64,
+        paint: Paint,
+    },
+    /// A raster image (content not kept, only where it is).
+    Image {
+        z: usize,
+        clip: Option<usize>,
+        bbox: [f64; 4],
+    },
+}
+
+impl Primitive {
+    pub fn z(&self) -> usize {
+        match self {
+            Primitive::Path { z, .. } | Primitive::Glyph { z, .. } | Primitive::Image { z, .. } => {
+                *z
+            }
+        }
+    }
+}
+
+impl Scene {
+    /// Serialise as compact JSON (stable: field order is fixed, numbers rounded).
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("scene serialises")
+    }
+
+    /// Serialise as indented JSON.
+    pub fn to_json_pretty(&self) -> String {
+        serde_json::to_string_pretty(self).expect("scene serialises")
+    }
+
+    /// All glyph texts concatenated in drawing order (handy in tests and for a quick look).
+    pub fn text(&self) -> String {
+        self.primitives
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Glyph { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// JSON Schema of the serialised scene.
+    pub fn json_schema() -> String {
+        let schema = schemars::schema_for!(Scene);
+        serde_json::to_string_pretty(&schema).expect("schema serialises") + "\n"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounding_is_stable() {
+        assert_eq!(round(-0.0), 0.0);
+        assert_eq!(round(-1e-9), 0.0);
+        assert_eq!(round(1.23456789), 1.234568);
+        assert_eq!(round(0.1 + 0.2), 0.3);
+    }
+
+    #[test]
+    fn seg_json_is_compact() {
+        let s = serde_json::to_string(&vec![Seg::M([1.0, 2.0]), Seg::Z]).unwrap();
+        assert_eq!(s, r#"[{"M":[1.0,2.0]},"Z"]"#);
+    }
+}

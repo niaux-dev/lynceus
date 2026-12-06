@@ -1,0 +1,85 @@
+{
+  "id": "fig01",
+  "kind": "markers",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.08695652173913045,
+      11.5
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "relative momentum resolution",
+      "symbol": "sigma(pT)/pT",
+      "unit": "%",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "sigma(pT)/pT [%]",
+    "scale": "linear",
+    "lim": [
+      -0.6806622000000001,
+      7.7444641999999995
+    ]
+  },
+  "series": [
+    {
+      "name": "pitch 25 um",
+      "generator": {
+        "shape": "saturating",
+        "params": {
+          "a": 0.1306,
+          "b": 0.4004,
+          "tau": 0.1531
+        },
+        "noise_frac": 0.039978693065699525,
+        "rel_err": 0.07995738613139905
+      }
+    },
+    {
+      "name": "Layout B",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.1332,
+          "b": 0.4896,
+          "c": 0.6441,
+          "w": 0.1078
+        },
+        "noise_frac": 0.039978693065699525,
+        "rel_err": 0.07995738613139905
+      }
+    },
+    {
+      "name": "single electrons",
+      "generator": {
+        "shape": "quadratic",
+        "params": {
+          "a": 0.2973,
+          "b": 0.2503,
+          "c": 0.2668
+        },
+        "noise_frac": 0.039978693065699525,
+        "rel_err": 0.07995738613139905
+      }
+    }
+  ],
+  "legend_loc": "upper left",
+  "figsize": [
+    4.5,
+    3.5
+  ],
+  "title": null,
+  "extra": {}
+}

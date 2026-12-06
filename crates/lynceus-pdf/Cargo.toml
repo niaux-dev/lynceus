@@ -1,0 +1,13 @@
+[package]
+name = "lynceus-pdf"
+description = "Read a PDF page into a Lynceus Scene (via hayro-interpret)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lynceus-scene.workspace = true
+hayro-interpret.workspace = true
+thiserror.workspace = true

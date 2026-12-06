@@ -1,0 +1,410 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scene",
+  "description": "One figure: page size, clip regions and the ordered primitives.",
+  "type": "object",
+  "properties": {
+    "clips": {
+      "description": "Clip regions. A primitive's `clip` indexes into this list.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Clip"
+      }
+    },
+    "primitives": {
+      "description": "Paths, glyphs and images in drawing order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Primitive"
+      }
+    },
+    "schema": {
+      "description": "Always [`SCENE_SCHEMA`].",
+      "type": "string"
+    },
+    "size": {
+      "description": "Page (or SVG canvas) size in points: [width, height].",
+      "type": "array",
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
+    "source": {
+      "description": "Where the scene was read from.",
+      "$ref": "#/$defs/Source"
+    }
+  },
+  "required": [
+    "schema",
+    "source",
+    "size",
+    "clips",
+    "primitives"
+  ],
+  "$defs": {
+    "Clip": {
+      "description": "A clip region: the bounding box of the clip path, intersected with its parent.",
+      "type": "object",
+      "properties": {
+        "bbox": {
+          "description": "[x0, y0, x1, y1] in page coordinates.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "is_rect": {
+          "description": "True if the clip path is an axis-aligned rectangle (matplotlib axes clips are).",
+          "type": "boolean"
+        },
+        "parent": {
+          "description": "Enclosing clip, if any.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "bbox",
+        "is_rect"
+      ]
+    },
+    "Paint": {
+      "description": "A colour with opacity.",
+      "type": "object",
+      "properties": {
+        "alpha": {
+          "description": "0..1, including the graphics-state opacity.",
+          "type": "number",
+          "format": "double"
+        },
+        "color": {
+          "description": "\"#rrggbb\", or \"pattern\" for pattern and shading paints.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "color",
+        "alpha"
+      ]
+    },
+    "Primitive": {
+      "description": "A drawn element.",
+      "oneOf": [
+        {
+          "description": "A filled and/or stroked path.",
+          "type": "object",
+          "properties": {
+            "bbox": {
+              "description": "[x0, y0, x1, y1] of the geometry (control points included, stroke width not).",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 4,
+              "minItems": 4
+            },
+            "clip": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Paint"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "segs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Seg"
+              }
+            },
+            "stroke": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "path"
+            },
+            "z": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "z",
+            "segs",
+            "bbox"
+          ]
+        },
+        {
+          "description": "One glyph with the text it stands for.",
+          "type": "object",
+          "properties": {
+            "angle": {
+              "description": "Rotation of the baseline in degrees, counter-clockwise (90 for y-axis labels).",
+              "type": "number",
+              "format": "double"
+            },
+            "clip": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "origin": {
+              "description": "Origin (baseline start) in page coordinates.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "paint": {
+              "$ref": "#/$defs/Paint"
+            },
+            "size": {
+              "description": "Font size in page points.",
+              "type": "number",
+              "format": "double"
+            },
+            "text": {
+              "description": "Unicode text of the glyph (\"\" if the font gives none).",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "glyph"
+            },
+            "z": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "z",
+            "text",
+            "origin",
+            "size",
+            "angle",
+            "paint"
+          ]
+        },
+        {
+          "description": "A raster image (content not kept, only where it is).",
+          "type": "object",
+          "properties": {
+            "bbox": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 4,
+              "minItems": 4
+            },
+            "clip": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "image"
+            },
+            "z": {
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "z",
+            "bbox"
+          ]
+        }
+      ]
+    },
+    "Seg": {
+      "description": "A path segment, in page coordinates.",
+      "oneOf": [
+        {
+          "description": "move to [x, y]",
+          "type": "object",
+          "properties": {
+            "M": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "M"
+          ]
+        },
+        {
+          "description": "line to [x, y]",
+          "type": "object",
+          "properties": {
+            "L": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "L"
+          ]
+        },
+        {
+          "description": "quadratic curve: [cx, cy, x, y]",
+          "type": "object",
+          "properties": {
+            "Q": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 4,
+              "minItems": 4
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Q"
+          ]
+        },
+        {
+          "description": "cubic curve: [c1x, c1y, c2x, c2y, x, y]",
+          "type": "object",
+          "properties": {
+            "C": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 6,
+              "minItems": 6
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "C"
+          ]
+        },
+        {
+          "description": "close the subpath",
+          "type": "string",
+          "const": "Z"
+        }
+      ]
+    },
+    "Source": {
+      "description": "Input file the scene came from.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "\"pdf\" or \"svg\".",
+          "type": "string"
+        },
+        "page": {
+          "description": "Page index (0-based); 0 for SVG.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "sha256": {
+          "description": "sha256 of the input bytes, as \"sha256:<hex>\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "page",
+        "sha256"
+      ]
+    },
+    "Stroke": {
+      "description": "Stroke style of a path.",
+      "type": "object",
+      "properties": {
+        "dash": {
+          "description": "Dash pattern in page points; empty for solid lines.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "dash_offset": {
+          "type": "number",
+          "format": "double"
+        },
+        "paint": {
+          "$ref": "#/$defs/Paint"
+        },
+        "width": {
+          "description": "Line width in page points.",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "paint",
+        "width",
+        "dash",
+        "dash_offset"
+      ]
+    }
+  }
+}
