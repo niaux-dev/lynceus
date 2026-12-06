@@ -1,0 +1,8 @@
+/target
+__pycache__/
+*.so
+*.pyd
+.venv/
+/_site/
+/gallery/
+/eval-out/

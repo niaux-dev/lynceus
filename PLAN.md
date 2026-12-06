@@ -1,0 +1,241 @@
+# Lynceus — plan for a deterministic plot extractor
+
+*Plan agreed 2026-12-06 (Rust core + Python bindings). Companion to [Perdix](https://github.com/niaux-dev/perdix).*
+
+## 1. Purpose
+
+Lynceus is the inverse of Perdix. Perdix draws a plot from known numbers and saves those numbers
+as truth; Lynceus reads the plot and gives the numbers back, in the same data format Perdix wrote.
+Lynceus also measures, statistically and per plot kind, how well it does that against Perdix truth.
+
+Scope of this plan:
+
+- **Vector figures first** (PDF, then SVG). Raster and scanned figures come later.
+- **Deterministic extractors only**: no ML, no LLM, no randomness. The same input bytes and the
+  same Lynceus version give byte-identical output.
+- **One extractor per Perdix plot kind.** The first three are `line`, `markers` and `hist1d`.
+- **Runs inside a Rust orchestrator later**, so the core is a Rust library with a JSON contract.
+
+```
+Perdix:  numbers (truth) ──draw──▶ figure.pdf / .svg / .png
+Lynceus: figure.pdf ──parse──▶ scene ──layout──▶ axes + legend ──extract──▶ numbers (Perdix format)
+                                                                        └──▶ eval vs truth ──▶ scores
+```
+
+## 2. Language and interfaces (recommendation)
+
+**Rust core, Python on top.** The extractors are written in Rust. Python is used only where it is
+strongest: the evaluation harness, which calls Perdix (Python) to make truth and numpy/scipy to
+score.
+
+Three ways in, all calling the same Rust code:
+
+| Consumer | Interface |
+|---|---|
+| Rust orchestrator (later) | the `lynceus` crate: `lynceus::extract(&bytes, &Options) -> Result<Extraction, Error>` |
+| Anything else, agents, shell | the `lynceus` CLI: JSON on stdout, typed error codes, `--json-lines` for batches |
+| Python (eval harness, notebooks) | `pip install lynceus` wheel built with PyO3 + maturin; returns plain dicts |
+
+The JSON outputs have versioned schemas (`schemas/*.json`), so a non-Rust consumer never depends on
+Rust types.
+
+Why Rust now rather than Python first: a Python prototype would be rewritten once the orchestrator
+arrives, and the hard part (geometry and layout heuristics) is exactly what would have to be ported.
+The library spike in section 4 shows the Rust PDF stack already gives what we need.
+
+## 3. Repository layout
+
+```
+lynceus/
+  Cargo.toml                 # workspace
+  crates/
+    lynceus-scene/           # the Scene IR: paths, glyphs, clips, colours (serde); format-agnostic
+    lynceus-pdf/             # PDF -> Scene (hayro-interpret Device implementation)
+    lynceus-svg/             # SVG -> Scene (usvg)
+    lynceus-layout/          # text assembly, axes frames, ticks, axis calibration, legend
+    lynceus-extract/         # Extractor trait, registry, kinds/{line,markers,hist1d}.rs
+    lynceus/                 # facade crate: extract(), classify(), list(); what the orchestrator uses
+    lynceus-cli/             # `lynceus` binary
+    lynceus-py/              # PyO3 bindings (maturin)
+  python/lynceus/            # Python package: bindings re-export + eval harness
+    eval/                    # corpus, matching, metrics, report
+  schemas/                   # scene/1, extraction/1, eval-report/1 (JSON Schema)
+  tests/fixtures/            # a few committed Perdix bundles (golden tests, no Perdix needed)
+  tools/build_site.py        # GitHub Pages: extractor inventory + per-kind scoreboard + examples
+  site/assets/               # lynceus logos from niaux-dev/daedalus logos/{light,dark}
+  docs/extractors.md         # `lynceus list --markdown`, CI checks it is current
+  PLAN.md  README.md
+  .github/workflows/ci.yml
+```
+
+## 4. Libraries
+
+| Need | Choice | Notes |
+|---|---|---|
+| PDF content (paths, colours, glyphs + Unicode, clips) | **hayro-interpret** 0.9 (Apache-2.0/MIT) | Pure Rust, no C deps. Implement its `Device` trait to collect primitives. Young (0.x), so it sits behind `lynceus-pdf` and can be swapped. |
+| PDF fallback | lopdf (MIT) or pdfium-render | Only if hayro falls short on real papers. |
+| SVG | **usvg** 0.50 (Apache-2.0/MIT) | Resolves CSS, transforms and `<use>` into simple paths and text. |
+| Geometry | kurbo (comes with hayro) | Bounding boxes, path flattening, affine transforms. |
+| JSON | serde, serde_json, schemars | schemars generates the JSON schemas from the Rust types. |
+| Python bindings | PyO3 + maturin | One wheel per platform in CI. |
+| Eval | numpy, scipy; Perdix from git | Perdix pinned to a commit so truth stays reproducible. |
+
+Avoided: **PyMuPDF** (AGPL-3.0); it would pull the whole project under AGPL.
+
+**Spike (done today).** A 60-line `hayro-interpret` device on Perdix `line`, `hist1d` and `scatter`
+PDFs (seed 3) recovered:
+- every data primitive with its exact colour: 4 line series of 19 points, the 25-bin stairs path,
+  and all 960 scatter markers (plus 1 legend marker);
+- every glyph with its Unicode value and page position: tick labels, axis labels, legend names,
+  including the superscript in `10⁻¹` (separate glyphs at a raised baseline and smaller size).
+
+matplotlib writes PDF coordinates with high precision and draws ticks at round values, so vector
+extraction should come close to exact. The eval harness will tell us how close.
+
+## 5. Pipeline
+
+### 5.1 Scene (`lynceus-scene`, `-pdf`, `-svg`)
+A flat, ordered list of primitives in page coordinates (points, y up):
+- `Path`: segments, fill and/or stroke paint (RGBA incl. opacity), line width, dash, the active clip,
+  z-order index.
+- `Glyph`: Unicode text, origin, font size, rotation, font name, fill colour.
+- `Image`: bounding box only (raster content is out of scope here).
+
+`lynceus scene fig.pdf` dumps it as JSON (`lynceus/scene/1`) for debugging and for other tools.
+
+### 5.2 Layout (`lynceus-layout`), shared by all kinds
+1. **Text**: glyphs → words → lines, by baseline, size and rotation. Superscripts and the
+   Unicode minus are folded into numbers (`10⁻¹` → 0.1, `−2` → -2, `1e15` in labels kept as text).
+   matplotlib's axis offset text (`×10³`, `1e3` at the axis end) is detected and applied.
+2. **Axes frames**: the data clip rectangles (matplotlib clips every data artist to its axes) plus
+   the spines. One figure can have several frames (ratio, multipanel, twin y come later).
+3. **Ticks**: short strokes perpendicular to a spine; minor vs major by length.
+4. **Calibration**: match each numeric tick label to its tick, then fit page→data for linear and for
+   log10, keep the one with near-zero residual. The residual is reported as a quality number.
+5. **Axis titles**: rotated text left of the y axis, text under the x labels; split into name and
+   `[unit]`.
+6. **Legend**: a box (or a block of text without a box) of swatch + label pairs; each swatch gives a
+   style key (colour, dash, marker shape, fill) that names the matching data series.
+7. **Data primitives**: everything inside a data clip that is not grid, frame or legend, grouped by
+   style key.
+
+### 5.3 Extractors (`lynceus-extract`)
+```rust
+trait Extractor {
+    fn kind(&self) -> &'static str;                       // Perdix kind name
+    fn detect(&self, s: &Scene, l: &Layout) -> f32;       // 0..1, used by --kind auto
+    fn extract(&self, s: &Scene, l: &Layout, o: &Options) -> Result<KindData, ExtractError>;
+}
+```
+Kinds register in a table (as Perdix's `@register_plot`); `lynceus list` prints every Perdix kind
+with the status of its vector and raster extractors.
+
+**First three extractors** (in Perdix's order of building, swapping `scatter` for `hist1d` because
+`hist1d` adds a new primitive type, while `scatter` mostly reuses the marker code from `markers`):
+
+| Kind | What it reads | Output (Perdix format) | Perdix style variations to cover |
+|---|---|---|---|
+| `line` | One open polyline per series; vertices → data coordinates. Markers on the line, if drawn, confirm the vertices. Series named from the legend by colour + dash. | CSV columns `x`, one per series | 1-4 series, linear/log x and y, 4 line styles, markers or none, legend frame on/off, 3 palettes, grid |
+| `markers` | Repeated small closed paths with the same shape → centres. Vertical error-bar segments through a centre → `yerr` (half length); horizontal → `xerr`; caps optional. | CSV `x`, `xerr?`, per series value + `<series>:yerr` | 1-3 series, 5 marker shapes, open/filled, cap size 0/2/3, optional x errors, log axes |
+| `hist1d` | Three modes: **step** (one stairs path → edges + heights), **filled** (filled polygon + outline), **points** (markers at bin centres with √N bars). Counts rounded to integers; in points mode the √N bar length is a consistency check; empty bins are recovered from the equal bin width. | JSON `edges`, `counts` | 10-80 bins, 3 modes, log y, legend on/off |
+
+Next in line: `scatter`, `hist_stacked`, `band`, `profile`, `ratio`, then the rest of Perdix's 15
+kinds.
+
+### 5.4 Output contract (`lynceus/extraction/1`)
+```json
+{
+  "schema": "lynceus/extraction/1",
+  "lynceus_version": "0.1.0",
+  "source": {"file": "fig01.pdf", "sha256": "…", "page": 0, "format": "pdf"},
+  "params_hash": "…",
+  "kind": "line", "kind_detected": true, "kind_score": 0.97,
+  "axes": [{"id": "a0",
+            "x": {"label": "Phi [1e15 neq/cm2]", "name": "Phi", "unit": "1e15 neq/cm2",
+                  "scale": "log", "lim": [0.1, 10.0], "calib_residual_pt": 0.0004},
+            "y": {"…": "…"}}],
+  "data": {"format": "csv-columns", "columns": {"x": […], "Layout B": […]}},
+  "diagnostics": {"warnings": [], "unassigned_primitives": 0}
+}
+```
+`data` has exactly the shape Perdix saves for that kind, so evaluation is a like-for-like diff.
+Input hash, version and parameter hash are there for Ariadne (provenance) later.
+
+**Determinism rules**: no hash-map iteration order in outputs (BTreeMap / sorted), fixed tolerances
+recorded in `params`, stable tie-breaking by z-order, floats serialised with shortest round-trip
+form. A golden test checks byte-identical output on the committed fixtures.
+
+## 6. Evaluation harness (`python/lynceus/eval`)
+
+`lynceus-eval --kind line --seeds 1-1000 --out eval/` (and `--corpus <dir>` for fixed Perdix bundles):
+
+1. Make (or read) Perdix bundles: `perdix.items.generate_plot(seed, kind)`.
+2. Run the extractor on `figures/fig01.pdf` with the kind given and, separately, with `--kind auto`.
+3. Score against `data/fig01.*` and `specs/fig01.json`.
+4. Write `eval-report/1` JSON and an HTML page.
+
+Metrics per kind:
+
+| Level | Metric |
+|---|---|
+| Outcome | success / error / wrong-structure rate, with Wilson 95% intervals |
+| Classification | `--kind auto` accuracy; confusion matrix once there are several kinds |
+| Axes | scale (lin/log) correct; limits relative error; label and unit exact match |
+| Structure | series count and names exact; point count / bin count exact |
+| Values | per value, error normalised to the axis span (log span for log axes): median, 95th percentile, max; fraction within 1e-3, 1e-4, 1e-6 |
+| Error bars | `yerr`/`xerr` relative error, same summary |
+| Histograms | edges relative error; fraction of bins with the exact integer count; χ²/ndf |
+
+Every metric is also **split by Perdix's `style_choices`** (palette, marker, mode, log axes, legend
+frame, number of series, …), so a weakness shows up as "fails on open markers with log y" rather
+than as a lower average. Bootstrap intervals on the medians.
+
+CI gate (proposal): on a fixed set of 200 seeds per kind, success ≥ 99 % and the 95th-percentile
+normalised error ≤ 1e-4; a regression against `main` fails the PR.
+
+## 7. CI, site and look (matching Perdix)
+
+- `ci.yml`: `cargo fmt --check`, `clippy -D warnings`, `cargo test`; `maturin develop` + `pytest`;
+  eval on the fixed seeds; inventory current (`lynceus list --markdown | diff - docs/extractors.md`);
+  strict check that every registered extractor has an eval test that exports 5 gallery examples.
+- `pages` job on push to `main`, same shape as Perdix's: `tools/build_site.py` builds
+  niaux-dev.github.io/lynceus with the same CSS and layout as the Perdix gallery. Per kind: the
+  5 examples (Perdix PNG with the extracted points drawn over it), the scoreboard from section 6, and
+  the worst cases.
+- Logo: `logos/{light,dark}/lynceus-logo.svg` and `lynceus-icon.svg` from niaux-dev/daedalus, copied
+  to `site/assets/` and inlined in the README and the site, as in Perdix.
+- Badges: tests, gallery/scoreboard.
+
+## 8. Milestones (one PR each, stacked like Perdix's kinds)
+
+1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,
+   CI, README with logo, empty site, committed fixtures from Perdix.
+2. **Layout**: text, frames, ticks, calibration, legend. Its own eval: axis recovery on all 15
+   Perdix kinds (scale, limits, labels), which is useful before any kind extractor exists.
+3. **`line`** + the eval harness + scoreboard on Pages.
+4. **`markers`**.
+5. **`hist1d`**.
+6. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
+   same eval on SVG.
+
+## 9. Changes needed in Perdix
+
+- Save an SVG next to the PDF and PNG (`--formats`), for SVG input.
+- Perdix's PLAN section 6 puts scoring (`perdix score`) in Perdix. With this plan it moves to
+  Lynceus; Perdix stays the generator and owns the truth format. Section 6 of Perdix's PLAN would be
+  updated to point here.
+
+## 10. Choices
+
+Decided (2026-12-06):
+- **Core language**: Rust core + Python bindings.
+
+Open:
+2. **First three kinds**: `line`, `markers`, `hist1d` (recommended), or `line`, `markers`, `scatter`
+   (Perdix's literal first three).
+3. **Where scoring lives**: in Lynceus (recommended, section 9), or as `perdix score`.
+4. **CI gate thresholds**: proposal in section 6.
+
+Out of scope for now: raster/scanned input, figures inside full paper pages (figure region
+detection, needed for Perdix papers), text drawn as outlines (no glyphs), the `hep` and `office`
+styles (the eval will show what breaks once Perdix has them).
