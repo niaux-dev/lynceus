@@ -26,15 +26,15 @@ enum Cmd {
         /// Page index (0-based).
         #[arg(long, default_value_t = 0)]
         page: usize,
-        /// Indent the JSON.
-        #[arg(long)]
-        pretty: bool,
+        /// Output: compact JSON, indented JSON, or one line per primitive.
+        #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
+        format: SceneFormat,
     },
-    /// List the Perdix plot kinds and the state of their extractors.
+    /// List the plot kinds and the state of their extractors.
     List {
         #[arg(long, value_enum, default_value_t = ListFormat::Text)]
         format: ListFormat,
-        /// Same as --format markdown (as in `perdix list --markdown`).
+        /// Same as --format markdown.
         #[arg(long)]
         markdown: bool,
     },
@@ -53,6 +53,13 @@ enum ListFormat {
 }
 
 #[derive(Clone, Copy, ValueEnum)]
+enum SceneFormat {
+    Json,
+    Pretty,
+    Text,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
 enum SchemaKind {
     Scene,
 }
@@ -66,16 +73,13 @@ fn fail(e: &lynceus::Error) -> ExitCode {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.cmd {
-        Cmd::Scene { file, page, pretty } => {
+        Cmd::Scene { file, page, format } => {
             match lynceus::scene_file(&file, &lynceus::Options { page }) {
-                Ok(s) => println!(
-                    "{}",
-                    if pretty {
-                        s.to_json_pretty()
-                    } else {
-                        s.to_json()
-                    }
-                ),
+                Ok(s) => match format {
+                    SceneFormat::Json => println!("{}", s.to_json()),
+                    SceneFormat::Pretty => println!("{}", s.to_json_pretty()),
+                    SceneFormat::Text => print!("{}", s.to_text()),
+                },
                 Err(e) => return fail(&e),
             }
         }

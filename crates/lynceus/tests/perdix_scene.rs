@@ -201,10 +201,10 @@ fn hist1d_step_is_one_stairs_path() {
 
 #[test]
 fn scene_is_deterministic_and_matches_golden() {
-    let golden = root().join("tests/golden/scene_line_000003.json");
-    let a = load("line").0.to_json_pretty() + "\n";
-    let b = load("line").0.to_json_pretty() + "\n";
-    assert_eq!(a, b, "two reads differ");
+    let golden = root().join("tests/golden/scene_line_000003.txt");
+    let (s1, s2) = (load("line").0, load("line").0);
+    assert_eq!(s1.to_json(), s2.to_json(), "two reads differ");
+    let a = s1.to_text();
     if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&golden, &a).unwrap();
     }

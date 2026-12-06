@@ -163,6 +163,100 @@ impl Scene {
             .collect()
     }
 
+    /// Line-oriented text dump: one line per clip and per primitive, for golden tests and
+    /// for reading a scene by eye. Numbers use the shortest form that round-trips.
+    ///
+    /// ```text
+    /// scene lynceus/scene/1 pdf page=0 size=324x252 sha256:…
+    /// clip 0 rect [41.17 38.72 314.28 314.28] parent=-
+    /// path 12 clip=0 fill=- stroke=#1b9e77@1/1.5 dash=[] | M 41.2 80.1 L 55.3 90.2 …
+    /// glyph 40 clip=- "L" at 227.1 230.6 size=9 angle=0 #000000@1
+    /// ```
+    pub fn to_text(&self) -> String {
+        fn opt(c: Option<usize>) -> String {
+            c.map_or("-".into(), |c| c.to_string())
+        }
+        fn nums(v: &[f64]) -> String {
+            v.iter()
+                .map(|x| x.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        }
+        fn paint(p: &Paint) -> String {
+            format!("{}@{}", p.color, p.alpha)
+        }
+        let mut out = format!(
+            "scene {} {} page={} size={}x{} {}\n",
+            self.schema,
+            self.source.format,
+            self.source.page,
+            self.size[0],
+            self.size[1],
+            self.source.sha256
+        );
+        for (i, c) in self.clips.iter().enumerate() {
+            out += &format!(
+                "clip {i} {} [{}] parent={}\n",
+                if c.is_rect { "rect" } else { "path" },
+                nums(&c.bbox),
+                opt(c.parent)
+            );
+        }
+        for p in &self.primitives {
+            match p {
+                Primitive::Path {
+                    z,
+                    clip,
+                    segs,
+                    fill,
+                    stroke,
+                    ..
+                } => {
+                    let fill = fill.as_ref().map_or("-".into(), paint);
+                    let stroke = stroke.as_ref().map_or("-".into(), |s| {
+                        format!("{}/{} dash=[{}]", paint(&s.paint), s.width, nums(&s.dash))
+                    });
+                    let d: Vec<String> = segs
+                        .iter()
+                        .map(|g| match g {
+                            Seg::M(v) => format!("M {}", nums(v)),
+                            Seg::L(v) => format!("L {}", nums(v)),
+                            Seg::Q(v) => format!("Q {}", nums(v)),
+                            Seg::C(v) => format!("C {}", nums(v)),
+                            Seg::Z => "Z".into(),
+                        })
+                        .collect();
+                    out += &format!(
+                        "path {z} clip={} fill={fill} stroke={stroke} | {}\n",
+                        opt(*clip),
+                        d.join(" ")
+                    );
+                }
+                Primitive::Glyph {
+                    z,
+                    clip,
+                    text,
+                    origin,
+                    size,
+                    angle,
+                    paint: p,
+                } => {
+                    out += &format!(
+                        "glyph {z} clip={} {:?} at {} size={size} angle={angle} {}\n",
+                        opt(*clip),
+                        text,
+                        nums(origin),
+                        paint(p)
+                    );
+                }
+                Primitive::Image { z, clip, bbox } => {
+                    out += &format!("image {z} clip={} [{}]\n", opt(*clip), nums(bbox));
+                }
+            }
+        }
+        out
+    }
+
     /// JSON Schema of the serialised scene.
     pub fn json_schema() -> String {
         let schema = schemars::schema_for!(Scene);

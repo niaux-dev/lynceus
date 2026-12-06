@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "lynceus"
-description = "Deterministic extraction of the numbers behind plots (the inverse of Perdix)"
+description = "Deterministic extraction of the numbers behind plots"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT OR Apache-2.0" }

@@ -1,6 +1,6 @@
 [package]
 name = "lynceus"
-description = "Deterministic extraction of the numbers behind plots (the inverse of Perdix)"
+description = "Deterministic extraction of the numbers behind plots"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

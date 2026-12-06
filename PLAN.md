@@ -1,24 +1,28 @@
 # Lynceus — plan for a deterministic plot extractor
 
-*Plan agreed 2026-12-06 (Rust core + Python bindings). Companion to [Perdix](https://github.com/niaux-dev/perdix).*
+*Plan agreed 2026-12-06 (Rust core + Python bindings). Updated 2026-12-06 after review of PR #1: Perdix is a test tool only.*
 
 ## 1. Purpose
 
-Lynceus is the inverse of Perdix. Perdix draws a plot from known numbers and saves those numbers
-as truth; Lynceus reads the plot and gives the numbers back, in the same data format Perdix wrote.
-Lynceus also measures, statistically and per plot kind, how well it does that against Perdix truth.
+Lynceus reads plots and gives back the numbers behind them. In operation the figures come from
+unknown authors and tools, so Lynceus knows nothing about who drew a figure.
+
+To develop and measure it, the tests use [Perdix](https://github.com/niaux-dev/perdix), a generator
+of plots with known numbers (truth). Perdix appears only in the tests and the evaluation harness,
+never in the library, CLI or output formats. The evaluation measures, statistically and per plot
+kind, how well Lynceus recovers the truth.
 
 Scope of this plan:
 
 - **Vector figures first** (PDF, then SVG). Raster and scanned figures come later.
 - **Deterministic extractors only**: no ML, no LLM, no randomness. The same input bytes and the
   same Lynceus version give byte-identical output.
-- **One extractor per Perdix plot kind.** The first three are `line`, `markers` and `hist1d`.
+- **One extractor per plot kind.** The kinds follow the plots Perdix can generate, so each has a test source. The first three are `line`, `markers` and `hist1d`.
 - **Runs inside a Rust orchestrator later**, so the core is a Rust library with a JSON contract.
 
 ```
-Perdix:  numbers (truth) ──draw──▶ figure.pdf / .svg / .png
-Lynceus: figure.pdf ──parse──▶ scene ──layout──▶ axes + legend ──extract──▶ numbers (Perdix format)
+Lynceus: figure.pdf ──parse──▶ scene ──layout──▶ axes + legend ──extract──▶ numbers (lynceus/extraction/1)
+Tests:   Perdix numbers (truth) ──draw──▶ figure ──Lynceus──▶ numbers ──compare with truth──▶ scores
                                                                         └──▶ eval vs truth ──▶ scores
 ```
 
@@ -122,18 +126,18 @@ A flat, ordered list of primitives in page coordinates (points, y up):
 ### 5.3 Extractors (`lynceus-extract`)
 ```rust
 trait Extractor {
-    fn kind(&self) -> &'static str;                       // Perdix kind name
+    fn kind(&self) -> &'static str;                       // plot kind name
     fn detect(&self, s: &Scene, l: &Layout) -> f32;       // 0..1, used by --kind auto
     fn extract(&self, s: &Scene, l: &Layout, o: &Options) -> Result<KindData, ExtractError>;
 }
 ```
-Kinds register in a table (as Perdix's `@register_plot`); `lynceus list` prints every Perdix kind
+Kinds register in a table; `lynceus list` prints every plot kind
 with the status of its vector and raster extractors.
 
 **First three extractors** (in Perdix's order of building, swapping `scatter` for `hist1d` because
 `hist1d` adds a new primitive type, while `scatter` mostly reuses the marker code from `markers`):
 
-| Kind | What it reads | Output (Perdix format) | Perdix style variations to cover |
+| Kind | What it reads | Output data | Test variations to cover (Perdix style choices) |
 |---|---|---|---|
 | `line` | One open polyline per series; vertices → data coordinates. Markers on the line, if drawn, confirm the vertices. Series named from the legend by colour + dash. | CSV columns `x`, one per series | 1-4 series, linear/log x and y, 4 line styles, markers or none, legend frame on/off, 3 palettes, grid |
 | `markers` | Repeated small closed paths with the same shape → centres. Vertical error-bar segments through a centre → `yerr` (half length); horizontal → `xerr`; caps optional. | CSV `x`, `xerr?`, per series value + `<series>:yerr` | 1-3 series, 5 marker shapes, open/filled, cap size 0/2/3, optional x errors, log axes |
@@ -158,7 +162,8 @@ kinds.
   "diagnostics": {"warnings": [], "unassigned_primitives": 0}
 }
 ```
-`data` has exactly the shape Perdix saves for that kind, so evaluation is a like-for-like diff.
+`data` is Lynceus's own per-kind format, documented with the schema. The evaluation harness converts
+Perdix truth into it before comparing; nothing in the output refers to Perdix.
 Input hash, version and parameter hash are there for Ariadne (provenance) later.
 
 **Determinism rules**: no hash-map iteration order in outputs (BTreeMap / sorted), fixed tolerances

@@ -1,5 +1,4 @@
-//! Lynceus: deterministic extraction of the numbers behind plots, the inverse of
-//! [Perdix](https://github.com/niaux-dev/perdix).
+//! Lynceus: deterministic extraction of the numbers behind plots.
 //!
 //! This facade is what an orchestrator links against. Milestone 1 provides the Scene layer
 //! ([`scene`]) and the extractor inventory ([`inventory`]); layout and the per-kind extractors

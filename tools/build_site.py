@@ -1,10 +1,10 @@
-"""Build the Lynceus site (GitHub Pages): extractor inventory and, per Perdix plot kind, what
-Lynceus reads from the committed Perdix fixtures.
+"""Build the Lynceus site (GitHub Pages): extractor inventory and, per plot kind, what
+Lynceus reads from the committed test figures.
 
     python tools/build_site.py --out _site/ --commit "$GITHUB_SHA" --run-url "$RUN_URL"
 
-Needs the `lynceus` Python package (pip install .). The look follows the Perdix gallery
-(niaux-dev/perdix tools/build_gallery.py). For every fixture the page shows the Perdix PNG next
+Needs the `lynceus` Python package (pip install .). The look is shared with the other Daedalus
+component sites. For every test figure the page shows the figure's PNG next
 to the scene Lynceus read from the vector PDF, redrawn as SVG: if the two look alike, the scene
 layer has every primitive. Scores per kind are added once the extractors exist (PLAN.md, M3+).
 """
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
 FIXTURES = ROOT / "tests" / "fixtures" / "perdix"
 REPO = "https://github.com/niaux-dev/lynceus"
-PERDIX = "https://github.com/niaux-dev/perdix"
+TESTGEN = "https://github.com/niaux-dev/perdix"  # test-figure generator, testing only
 
 
 def _e(s) -> str:
@@ -96,7 +96,7 @@ def fixtures(out: Path) -> dict:
         s = lynceus.scene(b / fig["files"]["vector"])
         dest = out / "fixtures" / b.name
         dest.mkdir(parents=True, exist_ok=True)
-        shutil.copy(b / fig["files"]["raster"], dest / "perdix.png")
+        shutil.copy(b / fig["files"]["raster"], dest / "input.png")
         (dest / "scene.svg").write_text(scene_svg(s))
         (dest / "scene.json").write_text(json.dumps(s))
         types = Counter(p["type"] for p in s["primitives"])
@@ -121,16 +121,16 @@ def _kind_card(k: dict, fx: list) -> str:
         tip = "; ".join(f"{a}: {b}" for a, b in f["choices"].items() if a != "series")
         body += (
             f'<div class="pair" title="{_e(tip)}">'
-            f'<figure><a class="shot" href="{f["dir"]}/perdix.png"><img loading="lazy" src="{f["dir"]}/perdix.png" alt="Perdix {_e(k["kind"])} seed {f["seed"]}"></a>'
-            f'<figcaption><span class="seed">Perdix PNG, seed {f["seed"]}</span></figcaption></figure>'
+            f'<figure><a class="shot" href="{f["dir"]}/input.png"><img loading="lazy" src="{f["dir"]}/input.png" alt="{_e(k["kind"])} test figure, seed {f["seed"]}"></a>'
+            f'<figcaption><span class="seed">test figure, seed {f["seed"]}</span></figcaption></figure>'
             f'<figure><a class="shot" href="{f["dir"]}/scene.svg"><img loading="lazy" src="{f["dir"]}/scene.svg" alt="Lynceus scene"></a>'
             f'<figcaption><span class="seed">Lynceus scene from the PDF</span>'
             f'{st["paths"]} paths · {st["glyphs"]} glyphs · <a href="{f["dir"]}/scene.json">JSON</a></figcaption></figure></div>')
     if not body:
         body = '<p class="empty">No fixture for this kind yet.</p>'
-    score = '<p class="empty">Scores against Perdix truth appear here once the extractor exists.</p>'
+    score = '<p class="empty">Scores against the known numbers of the test figures appear here once the extractor exists.</p>'
     return (f'<article class="kind" id="plots-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
-            f'{ms}<div class="chips">{chips}</div></header><p class="desc">Perdix draws: {_e(k["perdix"])}.</p>'
+            f'{ms}<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}.</p>'
             f'{body}{score}</article>')
 
 
@@ -154,7 +154,7 @@ def render(found: dict, commit: str, run_url: str) -> str:
     run_link = f' · <a href="{_e(run_url)}">CI run</a>' if run_url else ""
     return TEMPLATE.format(logo=_logo(), nav=nav, cards=cards, kinds=len(kinds), avail=n_avail,
                            fixtures=sum(len(v) for v in found.values()), version=_e(inv["lynceus_version"]),
-                           built=built, commit=commit_link, run=run_link, repo=REPO, perdix=PERDIX)
+                           built=built, commit=commit_link, run=run_link, repo=REPO, testgen=TESTGEN)
 
 
 def build(out: Path, commit: str = "", run_url: str = "") -> Path:
@@ -231,10 +231,10 @@ footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
   {logo}
   <div>
     <h1>Extractor scoreboard</h1>
-    <p>Which <a href="{perdix}">Perdix</a> plot kinds Lynceus can read back into numbers, and how well,
-       scored against Perdix's saved truth. Until the extractors land, each kind shows what the
-       scene layer reads from the vector PDF, redrawn next to Perdix's own PNG.</p>
-    <div class="stats"><div><b>{kinds}</b>Perdix plot kinds</div><div><b>{avail}</b>vector extractors</div>
+    <p>Which plot kinds Lynceus can read back into numbers, and how well, scored on test figures
+       whose numbers are known. Until the extractors land, each kind shows what the scene layer
+       reads from a test figure's vector PDF, redrawn next to the figure's PNG.</p>
+    <div class="stats"><div><b>{kinds}</b>plot kinds</div><div><b>{avail}</b>vector extractors</div>
       <div><b>{fixtures}</b>fixtures</div><span class="rule"></span>
       <div><a href="{repo}">niaux-dev/lynceus</a> {version}<br><a href="{repo}/blob/main/docs/extractors.md">inventory</a> · <a href="{repo}/blob/main/PLAN.md">plan</a></div></div>
   </div>
@@ -242,8 +242,9 @@ footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
 <div class="layout">
 <nav><a class="navtitle" href="#plots">Plots</a><div class="navkinds">{nav}</div></nav>
 <main><section id="plots"><div class="cathead"><h2>Plots</h2><span class="catcount">{kinds} kinds</span></div>
-<p class="blurb">One extractor per Perdix plot kind and input type. Hover a figure pair for the
-Perdix style choices behind it.</p>{cards}</section></main>
+<p class="blurb">One extractor per plot kind and input type. Hover a figure pair for the
+style choices behind the test figure. Test figures are generated with
+<a href="{testgen}">Perdix</a>, which is used for testing only.</p>{cards}</section></main>
 </div>
 <footer><div class="inner">DAEDALUS · LYNCEUS — built {built} from {commit}{run}</div></footer>
 </body>

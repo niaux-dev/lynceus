@@ -11,9 +11,9 @@
 Lynceus was the Argonaut who could see through walls and into the earth.
 Here he looks through a figure and reads the numbers behind it.
 
-Lynceus is the inverse of [Perdix](https://github.com/niaux-dev/perdix): Perdix draws plots from
-known numbers and saves them as truth; Lynceus reads the plots and gives the numbers back,
-deterministically, and measures how well it does that against Perdix's truth.
+Lynceus reads plots, from vector figures (PDF, then SVG) first and raster images later, and
+gives back the numbers behind them, deterministically: the same input and the same Lynceus
+version always give the same output.
 
 See [PLAN.md](PLAN.md) for the plan.
 
@@ -33,7 +33,7 @@ themselves (layout, then `line`, `markers`, `hist1d`) come next; see
 | `crates/lynceus` | the library an orchestrator links against |
 | `crates/lynceus-cli` | the `lynceus` command |
 | `crates/lynceus-py`, `python/lynceus` | Python bindings (PyO3 + maturin) |
-| `tests/fixtures/perdix` | Perdix bundles the tests read (no Perdix install needed) |
+| `tests/fixtures` | test figures with their known numbers (see [Testing](#testing)) |
 | `tools/build_site.py` | the GitHub Pages site |
 
 ## Quick start
@@ -41,9 +41,9 @@ themselves (layout, then `line`, `markers`, `hist1d`) come next; see
 Needs Rust 1.88+ and, for the Python package, Python 3.10+.
 
 ```bash
-cargo test                                             # Rust tests on the Perdix fixtures
-cargo run -p lynceus-cli -- scene tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --pretty
-cargo run -p lynceus-cli -- list                       # extractor status per Perdix kind
+cargo test                                             # Rust tests on the test figures
+cargo run -p lynceus-cli -- scene tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
+cargo run -p lynceus-cli -- list                       # extractor status per plot kind
 pip install ".[dev]" && pytest                         # Python bindings + tests
 python tools/build_site.py --out _site/                # the site, locally
 ```
@@ -52,3 +52,11 @@ python tools/build_site.py --out _site/                # the site, locally
 import lynceus
 scene = lynceus.scene("fig01.pdf")   # dict, same JSON as `lynceus scene`
 ```
+
+## Testing
+
+The test figures, and the numbers they were drawn from, are generated with
+[Perdix](https://github.com/niaux-dev/perdix), a generator of plots with known truth. Perdix is
+used only in the tests and the evaluation; Lynceus itself does not depend on it or know who drew
+a figure. The fixtures in `tests/fixtures/perdix` are committed, so the tests need no Perdix
+install.

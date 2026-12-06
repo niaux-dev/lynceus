@@ -26,6 +26,15 @@ fn scene_json_bytes(data: &[u8], page: usize) -> PyResult<String> {
         .map_err(to_py)
 }
 
+/// Scene of a figure file as the line-oriented text dump (one line per primitive).
+#[pyfunction]
+#[pyo3(signature = (path, page=0))]
+fn scene_text(path: &str, page: usize) -> PyResult<String> {
+    lynceus::scene_file(path, &lynceus::Options { page })
+        .map(|s| s.to_text())
+        .map_err(to_py)
+}
+
 /// Extractor inventory as JSON.
 #[pyfunction]
 fn inventory_json() -> String {
@@ -37,6 +46,7 @@ fn _lynceus(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", lynceus::VERSION)?;
     m.add_function(wrap_pyfunction!(scene_json, m)?)?;
     m.add_function(wrap_pyfunction!(scene_json_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(scene_text, m)?)?;
     m.add_function(wrap_pyfunction!(inventory_json, m)?)?;
     Ok(())
 }

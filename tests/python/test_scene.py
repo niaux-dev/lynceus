@@ -9,7 +9,7 @@ import pytest
 import lynceus
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "perdix"
-GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "scene_line_000003.json"
+GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "scene_line_000003.txt"
 KINDS = ["line", "markers", "hist1d", "scatter"]
 
 
@@ -44,7 +44,7 @@ def test_bytes_and_path_agree():
 
 
 def test_matches_rust_golden():
-    assert lynceus.scene(bundle("line") / "figures" / "fig01.pdf") == json.loads(GOLDEN.read_text())
+    assert lynceus.scene_dump(bundle("line") / "figures" / "fig01.pdf") == GOLDEN.read_text()
 
 
 def test_errors_carry_codes():
