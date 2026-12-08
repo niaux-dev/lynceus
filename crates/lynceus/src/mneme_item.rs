@@ -141,7 +141,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             // what the series is drawn as, in Mneme's marks
             let mark = if !s.bins.is_empty() {
                 "hist"
-            } else if x.kind == "line" || x.kind == "twin_y" {
+            } else if ["line", "twin_y", "multipanel"].contains(&x.kind.as_str()) {
                 "line"
             } else {
                 "markers"

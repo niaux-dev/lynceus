@@ -341,6 +341,14 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      `y_axis: "y2"`). The series are the line reader's (`line::find_lines`). Which axis a
      series belongs to: the axis whose text (tick labels, title) has the series' colour, else
      the drawing order (the left axis' plot is drawn first).
+   - `multipanel` (`multipanel/lines`): line series in two or more panels, each with its
+     own axes; one legend (in one panel) names the series of every panel
+     (`assign_labels_shared`). Layout: text inside a frame (legends, panel labels "(a)") is
+     no axis title; bottom and left axes take their titles before top and right ones (the
+     right axis of one panel and the left axis of the next look into the same gap); a box
+     holding a whole frame (a ROOT pad background) is no legend box; a marker on a data
+     curve's vertex is no legend handle (a panel label next to the last point). Text runs:
+     a gap between two digits parts two numbers (crowded ROOT tick labels "900" "1000").
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

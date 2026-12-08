@@ -16,7 +16,7 @@ One extractor per plot kind and input type.
 | `line` | 1-4 line series, linear or log axes | available | planned | M3 | `line/polyline` |
 | `markers` | 1-3 series of points with error bars | available | planned | M4 | `markers/errorbar` |
 | `matrix` | annotated correlation or migration matrix | planned | planned |  |  |
-| `multipanel` | grid of 2-4 line panels | planned | planned |  |  |
+| `multipanel` | grid of 2-4 line panels | available | planned |  | `multipanel/lines` |
 | `pie` | pie chart with 3-8 slices | planned | planned |  |  |
 | `profile` | profile histogram (mean of y per x bin) | available | planned |  | `profile/errorbar` |
 | `ratio` | data over prediction with a ratio panel | available | planned |  | `ratio/panels` |

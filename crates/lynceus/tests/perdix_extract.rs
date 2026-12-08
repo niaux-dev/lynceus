@@ -25,6 +25,7 @@ const KINDS: &[(&str, &str)] = &[
     ("ratio", "ratio/panels"),
     ("bar", "bar/rect"),
     ("twin_y", "twin_y/lines"),
+    ("multipanel", "multipanel/lines"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -39,6 +40,7 @@ const ROOT_KINDS: &[&str] = &[
     "ratio",
     "bar",
     "twin_y",
+    "multipanel",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -159,7 +161,8 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
     for (ti, (name, mark, tp)) in ts.iter().enumerate() {
         let gi = gs
             .iter()
-            .position(|g| &g.0 == name && &g.1 == mark)
+            .position(|g| &g.0 == name && &g.1 == mark && g.2 == *tp)
+            .or_else(|| gs.iter().position(|g| &g.0 == name && &g.1 == mark))
             .or_else(|| {
                 // an unlabelled series (no legend), the only one of its kind in its panel
                 // on both sides
@@ -416,6 +419,16 @@ fn twin_y_matches_truth() {
 #[test]
 fn twin_y_matches_golden() {
     check_golden("twin_y");
+}
+
+#[test]
+fn multipanel_matches_truth() {
+    check_truth("multipanel");
+}
+
+#[test]
+fn multipanel_matches_golden() {
+    check_golden("multipanel");
 }
 
 #[test]

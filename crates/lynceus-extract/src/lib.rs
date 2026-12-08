@@ -24,6 +24,7 @@ pub mod hist1d;
 pub mod hist_stacked;
 pub mod line;
 pub mod markers;
+pub mod multipanel;
 pub mod profile;
 pub mod ratio;
 pub mod registry;
@@ -446,6 +447,17 @@ pub fn assign_labels(layout: &Layout, frame: usize, styles: &[Style]) -> Vec<Opt
         .filter(|l| l.frame.is_none_or(|f| f == frame))
         .collect();
     let entries: Vec<_> = legends.iter().flat_map(|l| &l.entries).collect();
+    label_from(&entries, styles)
+}
+
+/// Legend label of each series style from any legend of the figure: panels that share one
+/// legend (a multi-panel figure with the legend in one panel).
+pub fn assign_labels_shared(layout: &Layout, styles: &[Style]) -> Vec<Option<String>> {
+    let entries: Vec<_> = layout.legends.iter().flat_map(|l| &l.entries).collect();
+    label_from(&entries, styles)
+}
+
+fn label_from(entries: &[&lynceus_layout::LegendEntry], styles: &[Style]) -> Vec<Option<String>> {
     let mut pairs: Vec<(u32, usize, usize)> = Vec::new(); // (score, series, entry)
     for (si, s) in styles.iter().enumerate() {
         for (ei, e) in entries.iter().enumerate() {

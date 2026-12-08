@@ -200,9 +200,34 @@ pub fn layout(scene: &Scene) -> Layout {
             }
         }
     }
-    for f in &mut frames {
-        for ax in &mut f.axes {
-            title(f.bbox, ax, &texts, &mut used);
+    // text inside a frame (a legend, a panel label) is no axis title; bottom and left axes
+    // take their titles first (the right axis of one panel and the left axis of the next
+    // look for a title in the same gap)
+    let boxes: Vec<[f64; 4]> = frames.iter().map(|f| f.bbox).collect();
+    let inside: Vec<bool> = texts
+        .iter()
+        .map(|r| {
+            let [cx, cy] = r.center();
+            !used[r.id]
+                && boxes
+                    .iter()
+                    .any(|b| cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3])
+        })
+        .collect();
+    for (u, i) in used.iter_mut().zip(&inside) {
+        *u |= *i;
+    }
+    for pass in [[Side::Bottom, Side::Left], [Side::Top, Side::Right]] {
+        for f in &mut frames {
+            for ax in f.axes.iter_mut().filter(|a| pass.contains(&a.side)) {
+                title(f.bbox, ax, &texts, &mut used);
+            }
+        }
+    }
+    // texts inside frames stay free for legends and the rest
+    for (u, i) in used.iter_mut().zip(&inside) {
+        if *i {
+            *u = false;
         }
     }
     // grid lines run at ticks: a line across the frame elsewhere is data (an error bar as
@@ -1240,6 +1265,11 @@ pub fn style_of(scene: &Scene, zs: &[usize]) -> Style {
 /// Does a legend box `b` hold an entry with bounding box `e`? It must enclose its left edge
 /// and its height; long labels may run past the right edge of a box sized too small (ROOT
 /// sizes the box from its own text estimate), so most but not all of it is enough.
+/// Does box `b` hold all of frame `f` (a pad or page background, not a legend box)?
+fn holds_frame(b: [f64; 4], f: [f64; 4]) -> bool {
+    b[0] <= f[0] + TOL && b[1] <= f[1] + TOL && b[2] >= f[2] - TOL && b[3] >= f[3] - TOL
+}
+
 /// Is segment a-b perpendicular to an edge of frame `f`, with one end on it?
 fn tick_like(f: [f64; 4], a: [f64; 2], b: [f64; 2]) -> bool {
     let on = |v: f64, e: f64| (v - e).abs() < 0.05;
@@ -1280,6 +1310,28 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
         .filter(|f| f.clips.is_empty())
         .flat_map(|f| f.data.iter().copied())
         .collect();
+    // vertices of the polylines among unclipped data: a marker sitting on one is a data
+    // point, not a legend handle (a panel label "(b)" next to the last point of a curve)
+    let on_curve: std::collections::BTreeSet<(i64, i64)> = scene
+        .primitives
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Path {
+                z,
+                segs,
+                fill: None,
+                ..
+            } if unclipped_data.contains(z) && segs.len() >= 3 => Some(segs),
+            _ => None,
+        })
+        .filter(|segs| segs.iter().all(|s| matches!(s, Seg::M(_) | Seg::L(_))))
+        .flat_map(|segs| {
+            segs.iter().filter_map(|s| match s {
+                Seg::M(p) | Seg::L(p) => Some((key(p[0]), key(p[1]))),
+                _ => None,
+            })
+        })
+        .collect();
     let mut entries: Vec<(LegendEntry, [f64; 4])> = Vec::new();
     for r in texts.iter() {
         if used[r.id] || !r.is_horizontal() {
@@ -1302,9 +1354,11 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                     ..
                 } if segs.iter().any(|s| matches!(s, Seg::Z))
                     && holds(*bbox, r.bbox)
-                    && !frames
-                        .iter()
-                        .any(|f| same_box(f.bbox, *bbox) || on_edge(f.bbox, *bbox))
+                    && !frames.iter().any(|f| {
+                        same_box(f.bbox, *bbox)
+                            || on_edge(f.bbox, *bbox)
+                            || holds_frame(*bbox, f.bbox)
+                    })
                     && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
                 {
                     Some(*z)
@@ -1338,6 +1392,16 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
             }
             // data standing on a frame edge (a bar on its baseline) is not a handle
             if unclipped_data.contains(z) && frames.iter().any(|f| on_edge(f.bbox, *bbox)) {
+                continue;
+            }
+            let centre = (
+                key((bbox[0] + bbox[2]) / 2.0),
+                key((bbox[1] + bbox[3]) / 2.0),
+            );
+            if unclipped_data.contains(z)
+                && segs.iter().any(|s| matches!(s, Seg::Z))
+                && on_curve.contains(&centre)
+            {
                 continue;
             }
             // a short straight segment is a tick mark (e.g. of a colour bar), not a handle;
@@ -1409,9 +1473,9 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                 ..
             } if segs.iter().any(|s| matches!(s, Seg::Z))
                 && holds(*bbox, bb)
-                && !frames
-                    .iter()
-                    .any(|f| f.bbox == *bbox || on_edge(f.bbox, *bbox))
+                && !frames.iter().any(|f| {
+                    f.bbox == *bbox || on_edge(f.bbox, *bbox) || holds_frame(*bbox, f.bbox)
+                })
                 && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
             {
                 Some(*z)

@@ -155,7 +155,14 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
                     let after_exponent = parts.last().is_some_and(|p| p.script == Script::Super)
                         && script == Script::Normal
                         && g.text.chars().all(|c| c.is_ascii_digit());
-                    if after_exponent {
+                    // digits of one number sit tight; a gap between two digits parts two
+                    // numbers drawn close together (crowded tick labels, "900" "1000")
+                    let digit = |t: &str| t.chars().all(|c| c.is_ascii_digit());
+                    let apart = script == Script::Normal
+                        && digit(g.text)
+                        && digit(glyphs[last].text)
+                        && u - pen > 0.01 * size;
+                    if after_exponent || apart {
                         continue;
                     }
                     // the glyph drawn next continues the run before any other that fits

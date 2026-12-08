@@ -1,0 +1,179 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:b10b5c401392419d81e25e5fb5fd2f6af820fd7b5daee6b4a813b309847fa648",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T14:06:02Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_multipanel_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_multipanel_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000003/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000003/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000003/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T14:06:02Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000003/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000003/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000003/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:e7595a47777aff329f92371fe78b72fddc4f05d770cd8d600f12559f7157248a",
+    "hash": "sha256:209f002467b88559e396582dbfe6ceff0aa458b3685ba86aa5e7238e91eb55d0"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "multipanel",
+  "panels": [
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "linear",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(d0) [um]",
+     "quantity": "transverse impact parameter resolution",
+     "symbol": "sigma(d0)",
+     "unit": "um",
+     "scale": "linear",
+     "lim": [
+      52.987992,
+      174.460408
+     ]
+    },
+    "label": "(a)"
+   },
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "linear",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(E)/E [%]",
+     "quantity": "relative energy resolution",
+     "symbol": "sigma(E)/E",
+     "unit": "%",
+     "scale": "linear",
+     "lim": [
+      7.761574799999999,
+      11.0811352
+     ]
+    },
+    "label": "(b)"
+   }
+  ],
+  "series": [
+   {
+    "name": "pitch 50 um",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "pitch 50 um",
+    "mark": "line",
+    "panel": 1,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "layout": [
+    1,
+    2
+   ],
+   "sharex": false
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  "x": [0.1, 0.71875, 1.3375, 1.95625, 2.575, 3.19375, 3.8125, 4.43125, 5.05, 5.66875, 6.2875, 6.90625, 7.525, 8.14375, 8.7625, 9.38125, 10.0, 0.1, 0.71875, 1.3375, 1.95625, 2.575, 3.19375, 3.8125, 4.43125, 5.05, 5.66875, 6.2875, 6.90625, 7.525, 8.14375, 8.7625, 9.38125, 10.0],
+  "y": [166.083, 117.589, 91.551, 77.5706, 70.0641, 66.0337, 63.8696, 62.7077, 62.0838, 61.7488, 61.5689, 61.4724, 61.4205, 61.3927, 61.3777, 61.3697, 61.3654, 9.68207, 9.71571, 8.60814, 9.32829, 8.3787, 8.27169, 7.99051, 8.56863, 8.64641, 8.85163, 8.53057, 9.64535, 9.17959, 9.14433, 10.2718, 10.5888, 10.8522]
+ }
+}
