@@ -10,7 +10,7 @@ One extractor per plot kind and input type.
 | `band` | central curves with shaded uncertainty bands | planned | planned |  |  |
 | `bar` | bar chart over named categories | planned | planned |  |  |
 | `contour` | confidence-region contours of a 2D likelihood | planned | planned |  |  |
-| `hist1d` | one 1D histogram: filled, step or points with sqrt(N) errors | planned | planned | M5 |  |
+| `hist1d` | one 1D histogram: filled, step or points with sqrt(N) errors | available | planned | M5 | `hist1d/stairs`, `hist1d/points` |
 | `hist2d` | 2D histogram with colour bar | planned | planned |  |  |
 | `hist_stacked` | stacked 1D histogram with legend | planned | planned |  |  |
 | `line` | 1-4 line series, linear or log axes | available | planned | M3 | `line/polyline` |

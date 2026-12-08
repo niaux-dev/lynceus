@@ -7,6 +7,7 @@
 //! - [`Mapper`]: page coordinates → data values through the layout's axis calibrations,
 //! - [`shapes`]: what a primitive is (polyline, segment, closed shape, marker centre),
 //! - [`errorbars`]: error bars and caps through point centres,
+//! - [`bins`]: stairs outlines and equal-width bin grids,
 //! - [`group_by`] and [`series_style`]: split a frame's data primitives into series,
 //! - [`assign_labels`]: match series to legend entries by style,
 //! - [`Extraction`]: the common output (`lynceus/extraction/1`),
@@ -15,7 +16,9 @@
 //! The input is a [`Scene`], whatever produced it, so a future raster front end that
 //! vectorises an image into a Scene reuses all of this unchanged.
 
+pub mod bins;
 pub mod errorbars;
+pub mod hist1d;
 pub mod line;
 pub mod markers;
 pub mod registry;
@@ -75,7 +78,26 @@ pub struct Series {
     pub style: Style,
     /// z of the scene primitives the series was read from.
     pub z: Vec<usize>,
+    /// Points as drawn (markers, polyline vertices); empty for series drawn as stairs.
     pub points: Vec<Point>,
+    /// Bins, for binned series (histograms).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bins: Vec<Bin>,
+}
+
+/// One bin of a binned series.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Bin {
+    pub lo: f64,
+    pub hi: f64,
+    pub value: f64,
+    /// Error bar below and above the value (as distances), if drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub err: Option<[f64; 2]>,
+    /// The drawing does not pin the value down exactly (e.g. the renderer merged steps
+    /// of nearly equal height); off by at most a fraction of a point on the page.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approx: bool,
 }
 
 /// One data point.
@@ -129,6 +151,8 @@ impl ExtractError {
 /// Page → data mapping of one frame, from its x and y axis calibrations.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mapper {
+    /// Frame [x0, y0, x1, y1] in page coordinates.
+    pub bbox: [f64; 4],
     pub x: Calibration,
     pub y: Calibration,
     pub x_axis: AxisInfo,
@@ -149,6 +173,7 @@ impl Mapper {
         let x = pick([Side::Bottom, Side::Top])?;
         let y = pick([Side::Left, Side::Right])?;
         Some(Mapper {
+            bbox: frame.bbox,
             x: x.calibration.clone()?,
             y: y.calibration.clone()?,
             x_axis: axis_info(x)?,
@@ -159,6 +184,19 @@ impl Mapper {
     /// Data value of page point `p`, rounded to 12 significant digits.
     pub fn data(&self, p: [f64; 2]) -> [f64; 2] {
         [round_sig(self.x.value(p[0])), round_sig(self.y.value(p[1]))]
+    }
+
+    /// Data x of page x.
+    pub fn x_value(&self, px: f64) -> f64 {
+        round_sig(self.x.value(px))
+    }
+
+    /// Data y of page y; on a log axis, heights below the frame (where zero is drawn) are 0.
+    pub fn y_value(&self, py: f64) -> f64 {
+        if self.y.scale == Scale::Log && py < self.bbox[1] - 0.5 {
+            return 0.0;
+        }
+        round_sig(self.y.value(py))
     }
 
     /// Data distance below/above `p` of the page interval [y0, y1] around it.
@@ -325,15 +363,29 @@ impl Extraction {
             s += &format!("panel frame={} x={} y={}\n", p.frame, ax(&p.x), ax(&p.y));
             for se in &p.series {
                 let st = &se.style;
+                let n = if se.bins.is_empty() {
+                    format!("n={}", se.points.len())
+                } else {
+                    format!("n={} bins={}", se.points.len(), se.bins.len())
+                };
                 s += &format!(
-                    "  series {:?} n={} stroke={} dash={:?} fill={} marker={}\n",
+                    "  series {:?} {n} stroke={} dash={:?} fill={} marker={}\n",
                     se.label.as_deref().unwrap_or(""),
-                    se.points.len(),
                     st.stroke.as_deref().unwrap_or("-"),
                     st.dash,
                     st.fill.as_deref().unwrap_or("-"),
                     st.marker.as_deref().unwrap_or("-"),
                 );
+                for b in &se.bins {
+                    s += &format!("    bin [{} {}] {}", b.lo, b.hi, b.value);
+                    if let Some([a, c]) = b.err {
+                        s += &format!(" err -{a} +{c}");
+                    }
+                    if b.approx {
+                        s += " approx";
+                    }
+                    s.push('\n');
+                }
                 for pt in &se.points {
                     s += &format!("    {} {}", pt.x, pt.y);
                     if let Some([a, b]) = pt.yerr {

@@ -145,6 +145,32 @@ fn markers_match_golden() {
 }
 
 #[test]
+fn hist1d_matches_truth() {
+    let x = extract("hist1d");
+    assert_eq!(x.extractor, "hist1d/stairs");
+    let truth: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(bundle("hist1d").join("data/fig01.json")).unwrap(),
+    )
+    .unwrap();
+    let edges: Vec<f64> = serde_json::from_value(truth["edges"].clone()).unwrap();
+    let counts: Vec<f64> = serde_json::from_value(truth["counts"].clone()).unwrap();
+    let p = &x.panels[0];
+    assert_eq!(p.series.len(), 1);
+    let bins = &p.series[0].bins;
+    assert_eq!(bins.len(), counts.len(), "bin count");
+    for (i, b) in bins.iter().enumerate() {
+        assert!(rel(b.lo, edges[i], &p.x) < 1e-4, "bin {i} low edge");
+        assert!(rel(b.hi, edges[i + 1], &p.x) < 1e-4, "bin {i} high edge");
+        assert_eq!(b.value.round(), counts[i], "bin {i} content {}", b.value);
+    }
+}
+
+#[test]
+fn hist1d_matches_golden() {
+    check_golden("hist1d");
+}
+
+#[test]
 fn unknown_kind_is_an_error() {
     let e = lynceus::extract_file(
         bundle("line").join("figures/fig01.pdf"),

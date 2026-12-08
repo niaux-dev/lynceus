@@ -81,6 +81,7 @@ impl Extractor for ErrorBar {
                     style,
                     z,
                     points,
+                    bins: vec![],
                 })
                 .collect();
             out.panels.push(Panel {

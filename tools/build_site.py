@@ -144,7 +144,8 @@ def _extract_table(k: dict, ex: dict | None) -> str:
             return '<p class="empty">No data scores in this build.</p>'
         return ('<p class="empty">Data scores against the known numbers of the test figures '
                 'appear here once the extractor exists.</p>')
-    names = ", ".join(f"<code>{_e(n)}</code>" for n in k["extractors"])
+    used = ex.get("extractors", {})
+    names = ", ".join(f"<code>{_e(n)}</code>" + (f" {used[n]}" if n in used else "") for n in k["extractors"])
     head = f'<p class="evalhead">Data recovery on {ex["plots"]} test figures ({names})</p>'
     labels = {"extracted": "read", "series_found": "series found", "point_count": "point count",
               "no_spurious": "no extra series", "values": "values", "all": "all"}
@@ -157,7 +158,12 @@ def _extract_table(k: dict, ex: dict | None) -> str:
     p95 = ex.get("max_err", {}).get("p95")
     hs += "<th>error p95</th>"
     cs += f'<td class="num">{p95:.1e}</td>' if p95 is not None else "<td></td>"
-    return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>'
+    tail = ""
+    mf, fc = ex.get("misses_flagged"), ex.get("flagged_correct")
+    if mf and mf[1]:
+        tail = (f'<p class="evalhead">Self-check without truth: {mf[0]} of {mf[1]} misses carry '
+                f'approximate-value flags; {fc[0]} of {fc[1]} correct figures are flagged too.</p>')
+    return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>' + tail
 
 
 def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None) -> str:

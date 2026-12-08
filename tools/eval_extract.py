@@ -23,6 +23,7 @@ import json
 import math
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,9 +67,17 @@ def columns_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return out
 
 
+def hist_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with bin `edges` and `counts` of one histogram, labelled if a legend is drawn."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    named = truth["figure"]["style_choices"].get("legend", True)
+    return [{"name": spec["series"][0]["name"] if named else None, "edges": d["edges"], "counts": d["counts"]}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
+    "hist1d": hist_truth,
 }
 
 
@@ -83,6 +92,13 @@ def _err(got: float, want: float, scale: str, lim: list[float]) -> float:
     span = abs(t(lim[1]) - t(lim[0])) or 1.0
     e = abs(t(got) - t(want)) / span
     return e if math.isfinite(e) else 1.0
+
+
+def _count_err(got: float, want: float, axis: dict) -> float:
+    """Error of a bin content; on a log axis an empty bin must read exactly 0."""
+    if axis["scale"] == "log" and (got <= 0 or want <= 0):
+        return 0.0 if got == want == 0 else 1.0
+    return _err(got, want, axis["scale"], axis["lim"])
 
 
 def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
@@ -101,6 +117,17 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
             res["max_err"] = 1.0
             continue
         res["found"] += 1
+        if "edges" in st:
+            bins = s.get("bins") or []
+            if len(bins) != len(st["counts"]):
+                res["max_err"] = 1.0
+                continue
+            res["count_ok"] += 1
+            for b, lo, hi, c in zip(bins, st["edges"], st["edges"][1:], st["counts"]):
+                e = max(_err(b["lo"], lo, xs["scale"], xs["lim"]), _err(b["hi"], hi, xs["scale"], xs["lim"]))
+                e = max(e, _count_err(b["value"], c, ys))
+                res["max_err"] = max(res["max_err"], e)
+            continue
         want = sorted(st["points"], key=lambda p: p["x"])
         have = sorted(s["points"], key=lambda p: p["x"])
         if len(want) != len(have):
@@ -131,6 +158,10 @@ def evaluate(bundle: Path, kind: str) -> dict:
         ext = None
     r = compare(series, ext, spec)
     r["seed"] = truth["seed"]
+    r["extractor"] = ext["extractor"] if ext else None
+    # flagged without truth: bins the extractor itself marks as approximate
+    r["flagged"] = bool(ext) and any(b.get("approx") for p in ext["panels"] for s in p["series"]
+                                     for b in s.get("bins", []))
     r["ok"] = (not r.get("error") and r["found"] == r["series"] and r["count_ok"] == r["series"]
                and r["spurious"] == 0 and r["max_err"] < TOL)
     return r
@@ -154,6 +185,11 @@ def summarise(results: list[dict]) -> dict:
         },
         "max_err": {},
         "failed_seeds": [r["seed"] for r in results if not r["ok"]][:10],
+        # self-check: how many misses the extractor flagged itself, and flags on correct plots
+        "misses_flagged": [sum(r["flagged"] for r in results if not r["ok"]),
+                           sum(not r["ok"] for r in results)],
+        "flagged_correct": [sum(r["flagged"] for r in results if r["ok"]), sum(r["ok"] for r in results)],
+        "extractors": dict(sorted(Counter(r["extractor"] for r in results if r["extractor"]).items())),
     }
     if errs:
         out["max_err"] = {"median": errs[len(errs) // 2], "p95": errs[min(len(errs) - 1, int(0.95 * len(errs)))],

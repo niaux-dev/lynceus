@@ -114,6 +114,21 @@ def test_extract_text_matches_rust_golden(kind):
     assert got == (GOLDEN.parent / f"extract_{kind}_000003.txt").read_text()
 
 
+def test_extract_hist1d_matches_truth():
+    b = bundle("hist1d")
+    ext = lynceus.extract(b / "figures" / "fig01.pdf", "hist1d")
+    truth = json.loads((b / "data" / "fig01.json").read_text())
+    (series,) = ext["panels"][0]["series"]
+    bins = series["bins"]
+    assert [round(x["value"]) for x in bins] == truth["counts"]
+    assert [x["lo"] for x in bins] + [bins[-1]["hi"]] == pytest.approx(truth["edges"], abs=1e-6)
+
+
+def test_extract_hist1d_text_matches_rust_golden():
+    got = lynceus.extract_text(bundle("hist1d") / "figures" / "fig01.pdf", "hist1d")
+    assert got == (GOLDEN.parent / "extract_hist1d_000003.txt").read_text()
+
+
 def test_extract_unknown_kind():
     with pytest.raises(ValueError, match="unknown_kind"):
         lynceus.extract(bundle("line") / "figures" / "fig01.pdf", "nope")

@@ -135,7 +135,8 @@ trait Extractor {
 A kind can have several extractors (one per way of drawing it); the registry tries them in
 order and the first success wins. Shared tooling in the crate root: `Mapper` (page → data via
 the layout's calibrations), `shapes` (polyline, segment, closed shape, marker centre),
-`errorbars` (vertical/horizontal bars and caps through point centres),
+`errorbars` (vertical/horizontal bars and caps through point centres), `bins` (stairs
+outlines, completing equal-width bin grids),
 `group_by` / `series_style` (split a frame's data primitives into series), `assign_labels`
 (series ↔ legend entries by colour, dash and marker). Kind detection (`--kind auto`) comes later.
 Kinds register in a table; `lynceus list` prints every plot kind
@@ -169,7 +170,8 @@ kinds.
 }
 ```
 Schema in `schemas/extraction-1.json`; `lynceus extract --format text` gives the line dump used
-by the golden tests. Kinds that need more than points (histogram bins) add optional fields.
+by the golden tests. Binned series (histograms) carry `bins` ({lo, hi, value, err?}) in addition
+to, or instead of, `points`.
 `data` is Lynceus's own per-kind format, documented with the schema. The evaluation harness converts
 Perdix truth into it before comparing; nothing in the output refers to Perdix.
 Input hash, version and parameter hash are there for Ariadne (provenance) later.
@@ -242,7 +244,9 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
    (`tools/eval_extract.py`, CI thresholds) + data scores on Pages.
 4. **`markers`** (`markers/errorbar`) + shared error-bar reader (`errorbars`), used later by
    hist1d points mode, profile and scatter.
-5. **`hist1d`**.
+5. **`hist1d`**: `hist1d/stairs` (step outline, filled area) and `hist1d/points` (markers with
+   √N bars), on a shared `bins` module (stairs outlines, equal-width grid completion for bins
+   that are not drawn).
 6. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 
