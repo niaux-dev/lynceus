@@ -17,8 +17,12 @@ pub struct Marker {
     pub open: bool,
 }
 
-/// The primitive as a marker, if it is one.
+/// The primitive as a marker, if it is one: a small closed shape, or a small cross of two
+/// strokes through a common centre ("x", "+"; always open).
 pub fn marker(p: &Primitive) -> Option<Marker> {
+    if let Some(m) = cross(p) {
+        return Some(m);
+    }
     let Shape::Closed { bbox, sig, .. } = shape(p) else {
         return None;
     };
@@ -38,6 +42,40 @@ pub fn marker(p: &Primitive) -> Option<Marker> {
         sig,
         centre: centre(bbox),
         open,
+    })
+}
+
+/// A cross marker: exactly two straight strokes (M L M L) crossing at their middles.
+fn cross(p: &Primitive) -> Option<Marker> {
+    let Primitive::Path {
+        segs,
+        bbox,
+        stroke: Some(s),
+        ..
+    } = p
+    else {
+        return None;
+    };
+    let [Seg::M(a), Seg::L(b), Seg::M(c), Seg::L(d)] = segs.as_slice() else {
+        return None;
+    };
+    if bbox[2] - bbox[0] > MARKER_MAX || bbox[3] - bbox[1] > MARKER_MAX {
+        return None;
+    }
+    let m1 = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+    let m2 = [0.5 * (c[0] + d[0]), 0.5 * (c[1] + d[1])];
+    let len = |u: &[f64; 2], v: &[f64; 2]| (u[0] - v[0]).hypot(u[1] - v[1]);
+    let tol = 1e-3 * (1.0 + len(a, b).max(len(c, d)));
+    // the two strokes must not be parallel
+    let cr = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]);
+    if len(&m1, &m2) > tol || cr.abs() < 1e-6 {
+        return None;
+    }
+    Some(Marker {
+        colour: s.paint.color.clone(),
+        sig: marker_sig(segs, *bbox),
+        centre: [0.5 * (m1[0] + m2[0]), 0.5 * (m1[1] + m2[1])],
+        open: true,
     })
 }
 

@@ -1,0 +1,46 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "scatter",
+    "style": "root",
+    "style_choices": {
+      "palette": "petroff6",
+      "font": "helvetica",
+      "font_size": 11.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "marker": 20,
+      "marker_size": 0.6,
+      "alpha": 1.0,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "protons",
+          "color": "#5790fc"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:9d0fd080659f936e1314fd306809e35c0c9d2ad194c2d205049c4ecee6efc896",
+      "file": "mneme/fig01.mneme.parquet"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:e6dd4e2fb50f7818c1e591ef438f3d1f538803d6625aa186b37112196a38cda6",
+    "specs/fig01.json": "sha256:19d78c255ac861089ccdb0f06ffe0855b5597ae21975fbde2a70c55e6f56e785"
+  }
+}

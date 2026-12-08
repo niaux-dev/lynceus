@@ -20,5 +20,5 @@ One extractor per plot kind and input type.
 | `pie` | pie chart with 3-8 slices | planned | planned |  |  |
 | `profile` | profile histogram (mean of y per x bin) | planned | planned |  |  |
 | `ratio` | data over prediction with a ratio panel | planned | planned |  |  |
-| `scatter` | 1-3 groups of x/y points | planned | planned |  |  |
+| `scatter` | 1-3 groups of x/y points | available | planned |  | `scatter/markers` |
 | `twin_y` | two quantities on left and right y axes | planned | planned |  |  |

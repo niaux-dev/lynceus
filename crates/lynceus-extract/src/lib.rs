@@ -22,6 +22,7 @@ pub mod hist1d;
 pub mod line;
 pub mod markers;
 pub mod registry;
+pub mod scatter;
 pub mod shapes;
 
 use lynceus_layout::{Axis, Calibration, Frame, Layout, Scale, Side, Style, style_of};

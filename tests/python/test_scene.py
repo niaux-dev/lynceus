@@ -1,5 +1,6 @@
 """The Python bindings return the same scene as the Rust library, and it holds what Perdix drew."""
 
+import bisect
 import json
 import math
 from collections import Counter
@@ -17,7 +18,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter"]
 
 
 def on(renderer, kind):
@@ -131,7 +132,7 @@ def test_extract_matches_truth(kind, renderer):
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-@pytest.mark.parametrize("kind", [*EXTRACTORS, "hist1d"])
+@pytest.mark.parametrize("kind", [*EXTRACTORS, "hist1d", "scatter"])
 def test_extract_text_matches_rust_golden(kind, renderer):
     on(renderer, kind)
     got = lynceus.extract_text(bundle(kind, renderer) / "figures" / "fig01.pdf", kind)
@@ -151,6 +152,36 @@ def test_extract_hist1d_matches_truth(renderer):
     assert [x["lo"] for x in bins] + [bins[-1]["hi"]] == pytest.approx(truth["edges"], abs=1e-6)
 
 
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_extract_scatter_matches_truth(renderer):
+    on(renderer, "scatter")
+    b = bundle("scatter", renderer)
+    ext = lynceus.extract(b / "figures" / "fig01.pdf", "scatter")
+    assert ext["extractor"] == "scatter/markers"
+    truth = json.loads((b / "data" / "fig01.json").read_text())
+    (panel,) = ext["panels"]
+    got = {s["label"]: s["points"] for s in panel["series"]}
+    assert sorted(f"{k}:x" for k in got) == sorted(k for k in truth if k.endswith(":x"))
+    sx = abs(panel["x"]["lim"][1] - panel["x"]["lim"][0])
+    sy = abs(panel["y"]["lim"][1] - panel["y"]["lim"][0])
+    for name, pts in got.items():
+        want = list(zip(truth[f"{name}:x"], truth[f"{name}:y"]))
+        assert len(pts) == len(want)
+        # no order: every truth point has its own extracted point within 1e-4 of the spans
+        have = sorted((p["x"], p["y"]) for p in pts)
+        xs = [h[0] for h in have]
+        free = [True] * len(have)
+        for x, y in want:
+            i = bisect.bisect_left(xs, x - 1e-4 * sx)
+            while i < len(have) and have[i][0] <= x + 1e-4 * sx:
+                if free[i] and abs(have[i][1] - y) <= 1e-4 * sy:
+                    free[i] = False
+                    break
+                i += 1
+            else:
+                raise AssertionError(f"{name}: no point at ({x}, {y})")
+
+
 def test_extract_hist1d_text_matches_rust_golden():
     got = lynceus.extract_text(bundle("hist1d") / "figures" / "fig01.pdf", "hist1d")
     assert got == (GOLDEN.parent / "extract_hist1d_000003.txt").read_text()
@@ -161,7 +192,7 @@ def test_extract_unknown_kind():
         lynceus.extract(bundle("line") / "figures" / "fig01.pdf", "nope")
 
 
-@pytest.mark.parametrize("kind", ["line", "markers", "hist1d"])
+@pytest.mark.parametrize("kind", ["line", "markers", "hist1d", "scatter"])
 def test_extract_item_is_a_valid_mneme_item(kind, tmp_path):
     mneme = pytest.importorskip("mneme")
     out = tmp_path / "x.mneme.json"

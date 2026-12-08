@@ -11,7 +11,7 @@ fn root() -> PathBuf {
 }
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
-const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d"];
+const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter"];
 
 /// Renderers of the committed test figures for a kind: fixture folder and golden-file suffix.
 fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
@@ -199,6 +199,56 @@ fn hist1d_matches_truth_in(dir: &str) {
 #[test]
 fn hist1d_matches_golden() {
     check_golden("hist1d");
+}
+
+/// Truth JSON of a bundle.
+fn truth_json(dir: &str, kind: &str) -> serde_json::Value {
+    serde_json::from_str(
+        &std::fs::read_to_string(bundle_in(dir, kind).join("data/fig01.json")).unwrap(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn scatter_matches_truth() {
+    for (dir, _) in styles("scatter") {
+        let x = extract_in(dir, "scatter");
+        assert_eq!(x.extractor, "scatter/markers");
+        let truth = truth_json(dir, "scatter");
+        let p = &x.panels[0];
+        let groups = truth.as_object().unwrap();
+        assert_eq!(
+            p.series.len() * 2,
+            groups.len(),
+            "{dir}: one series per group"
+        );
+        for s in &p.series {
+            let name = s.label.as_deref().expect("labelled from the legend");
+            let xs: Vec<f64> = serde_json::from_value(truth[format!("{name}:x")].clone()).unwrap();
+            let ys: Vec<f64> = serde_json::from_value(truth[format!("{name}:y")].clone()).unwrap();
+            assert_eq!(s.points.len(), xs.len(), "{dir} {name}: point count");
+            // the points have no order: every truth point has its own extracted point nearby
+            let mut free = vec![true; s.points.len()];
+            for (tx, ty) in xs.iter().zip(&ys) {
+                let i = s
+                    .points
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, q)| {
+                        free[*i] && rel(q.x, *tx, &p.x) < 1e-4 && rel(q.y, *ty, &p.y) < 1e-4
+                    })
+                    .map(|(i, _)| i)
+                    .next()
+                    .unwrap_or_else(|| panic!("{dir} {name}: no point at ({tx}, {ty})"));
+                free[i] = false;
+            }
+        }
+    }
+}
+
+#[test]
+fn scatter_matches_golden() {
+    check_golden("scatter");
 }
 
 #[test]

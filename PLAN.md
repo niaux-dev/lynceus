@@ -278,7 +278,12 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
 5. **`hist1d`**: `hist1d/stairs` (step outline, filled area) and `hist1d/points` (markers with
    √N bars), on a shared `bins` module (stairs outlines, equal-width grid completion for bins
    that are not drawn).
-6. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
+6. **The next five kinds**, one PR each, each reading figures drawn by matplotlib and by ROOT:
+   - `scatter` (`scatter/markers`): marker clouds, sharing the markers extractor's series reading
+     (`markers::marker_panels`, without error bars); `shapes::marker` also reads "x" and "+"
+     crosses (two strokes through a common centre). Points have no order; the eval matches
+     them one to one by nearest neighbour.
+7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 
 ## 9. Changes needed in Perdix
