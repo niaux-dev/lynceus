@@ -90,6 +90,10 @@
       "description": "One bin of a binned series.",
       "type": "object",
       "properties": {
+        "approx": {
+          "description": "The drawing does not pin the value down exactly (e.g. the renderer merged steps\nof nearly equal height); off by at most a fraction of a point on the page.",
+          "type": "boolean"
+        },
         "err": {
           "description": "Error bar below and above the value (as distances), if drawn.",
           "type": [

@@ -94,6 +94,10 @@ pub struct Bin {
     /// Error bar below and above the value (as distances), if drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub err: Option<[f64; 2]>,
+    /// The drawing does not pin the value down exactly (e.g. the renderer merged steps
+    /// of nearly equal height); off by at most a fraction of a point on the page.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approx: bool,
 }
 
 /// One data point.
@@ -376,6 +380,9 @@ impl Extraction {
                     s += &format!("    bin [{} {}] {}", b.lo, b.hi, b.value);
                     if let Some([a, c]) = b.err {
                         s += &format!(" err -{a} +{c}");
+                    }
+                    if b.approx {
+                        s += " approx";
                     }
                     s.push('\n');
                 }

@@ -159,6 +159,9 @@ def evaluate(bundle: Path, kind: str) -> dict:
     r = compare(series, ext, spec)
     r["seed"] = truth["seed"]
     r["extractor"] = ext["extractor"] if ext else None
+    # flagged without truth: bins the extractor itself marks as approximate
+    r["flagged"] = bool(ext) and any(b.get("approx") for p in ext["panels"] for s in p["series"]
+                                     for b in s.get("bins", []))
     r["ok"] = (not r.get("error") and r["found"] == r["series"] and r["count_ok"] == r["series"]
                and r["spurious"] == 0 and r["max_err"] < TOL)
     return r
@@ -182,6 +185,10 @@ def summarise(results: list[dict]) -> dict:
         },
         "max_err": {},
         "failed_seeds": [r["seed"] for r in results if not r["ok"]][:10],
+        # self-check: how many misses the extractor flagged itself, and flags on correct plots
+        "misses_flagged": [sum(r["flagged"] for r in results if not r["ok"]),
+                           sum(not r["ok"] for r in results)],
+        "flagged_correct": [sum(r["flagged"] for r in results if r["ok"]), sum(r["ok"] for r in results)],
         "extractors": dict(sorted(Counter(r["extractor"] for r in results if r["extractor"]).items())),
     }
     if errs:

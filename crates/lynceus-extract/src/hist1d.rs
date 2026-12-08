@@ -153,16 +153,24 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             // undrawn empty bins only exist where zero cannot be drawn (log y)
             let edges = complete_grid(&unique_sorted(xs), log_y.then(|| x_span(map)));
             let per_part: Vec<_> = parts.iter().map(|p| heights(&edges, &p.2)).collect();
-            // a bin is exact if read from a flat step that, in a simplified path, spans
-            // only that bin (merging can hide a change between neighbouring bins)
+            // A bin is exact if a flat step at its height covers that bin alone. Drawn
+            // stairs have a vertex at every bin edge, so a step over several bins (or a
+            // slanted one) means the renderer merged steps and may hide a change there.
             let hs: Vec<Option<(f64, bool)>> = edges
                 .windows(2)
                 .enumerate()
                 .map(|(i, e)| {
                     parts.iter().zip(&per_part).find_map(|(p, h)| {
-                        h[i].map(|(y, st)| {
-                            let one_bin = st.x1 - st.x0 <= e[1] - e[0] + 2.0 * EDGE_TOL;
-                            (y, st.exact() && (!p.0 || one_bin))
+                        h[i].map(|(y, _)| {
+                            let mid = 0.5 * (e[0] + e[1]);
+                            let one_bin = p.2.iter().any(|st| {
+                                st.exact()
+                                    && (st.y0 - y).abs() < 1e-6
+                                    && st.x0 <= mid
+                                    && st.x1 >= mid
+                                    && st.x1 - st.x0 <= e[1] - e[0] + 2.0 * EDGE_TOL
+                            });
+                            (y, one_bin)
                         })
                     })
                 })
@@ -175,7 +183,7 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 .collect();
             if !merged.is_empty() {
                 notes.push(format!(
-                    "frame {}: path simplified by the renderer, bins {} approximate",
+                    "frame {}: bins {} approximate (steps merged over several bins by the renderer)",
                     frame.id,
                     ranges(&merged)
                 ));
@@ -188,6 +196,7 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     hi: map.x_value(e[1]),
                     value: h.map_or(0.0, |(y, _)| map.y_value(y)),
                     err: None,
+                    approx: h.is_some_and(|(_, exact)| !exact),
                 })
                 .collect();
             (zs, vec![], bins)
@@ -225,6 +234,7 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 hi: map.x_value(e[1]),
                 value: 0.0,
                 err: None,
+                approx: false,
             })
             .collect();
         let mut points = Vec::new();

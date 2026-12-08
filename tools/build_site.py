@@ -158,7 +158,12 @@ def _extract_table(k: dict, ex: dict | None) -> str:
     p95 = ex.get("max_err", {}).get("p95")
     hs += "<th>error p95</th>"
     cs += f'<td class="num">{p95:.1e}</td>' if p95 is not None else "<td></td>"
-    return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>'
+    tail = ""
+    mf, fc = ex.get("misses_flagged"), ex.get("flagged_correct")
+    if mf and mf[1]:
+        tail = (f'<p class="evalhead">Self-check without truth: {mf[0]} of {mf[1]} misses carry '
+                f'approximate-value flags; {fc[0]} of {fc[1]} correct figures are flagged too.</p>')
+    return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>' + tail
 
 
 def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None) -> str:
