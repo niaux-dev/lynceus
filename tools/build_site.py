@@ -174,6 +174,8 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
         return "".join(out)
     np_ = max(len(panels), 1)
     L, R, T, B = 52, 12, 10, 30
+    if any(pan.get("y2") for pan in panels):
+        R = 52  # room for the second y axis on the right
     ph = (h - T - B) / np_
     for pi, pan in enumerate(panels):
         ax, ay = pan.get("x", {}), pan.get("y", {})
@@ -216,6 +218,20 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                            f'<text x="{L - 5}" y="{yy + 3.5:.1f}" text-anchor="end" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
         if ay.get("label"):
             out.append(f'<text transform="translate(12 {(top + bot) / 2:.1f}) rotate(-90)" text-anchor="middle" fill="#282C30">{_e(ay["label"])}</text>')
+        a2 = pan.get("y2")
+        if a2 and a2.get("lim"):
+            # the second y axis, on the right, with its own range and scale
+            v0, v1 = a2["lim"]
+            lg2 = a2.get("scale") == "log"
+            for v in _ticks(v0, v1, lg2):
+                t = f(v, v0, v1, lg2)
+                if t is None:
+                    continue
+                yy = bot - t * (bot - top)
+                out.append(f'<line x1="{w - R}" x2="{w - R + 3}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="#282C30" stroke-width="0.8"/>'
+                           f'<text x="{w - R + 5}" y="{yy + 3.5:.1f}" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
+            if a2.get("label"):
+                out.append(f'<text transform="translate({w - 8} {(top + bot) / 2:.1f}) rotate(90)" text-anchor="middle" fill="#282C30">{_e(a2["label"])}</text>')
         if pi == np_ - 1 and cats:
             for i, cname in enumerate(cats):
                 out.append(f'<text x="{X(i):.1f}" y="{bot + 13:.1f}" text-anchor="middle" fill="#5F676F">{_e(cname)}</text>')
