@@ -21,6 +21,11 @@ from pathlib import Path
 
 import lynceus
 
+try:  # flip cards with the Mneme record (site build only; see the `site` extra)
+    import polyidus
+except ImportError:  # pragma: no cover - the site still builds, without cards
+    polyidus = None
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
 FIXTURES = ROOT / "tests" / "fixtures" / "perdix"
@@ -107,6 +112,181 @@ def fixtures(out: Path) -> dict:
     return found
 
 
+PALETTE = ["#282C30", "#F57816", "#3A7CA5", "#6A994E", "#9B5DE5", "#BC4749"]
+
+
+def _ticks(a: float, b: float, log: bool) -> list:
+    """A few round tick values inside [a, b] (decades on a log axis)."""
+    import math
+    if log and a > 0 and b > 0:
+        return [10.0 ** k for k in range(math.ceil(math.log10(a) - 1e-9), math.floor(math.log10(b) + 1e-9) + 1)]
+    span = abs(b - a) or 1.0
+    raw = span / 5
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    lo, hi = min(a, b), max(a, b)
+    t = math.ceil(lo / step - 1e-9) * step
+    out = []
+    while t <= hi + step * 1e-9:
+        out.append(0.0 if abs(t) < step * 1e-9 else t)
+        t += step
+    return out
+
+
+def _tick_fmt(v: float) -> str:
+    return f"{v:.4g}"
+
+
+def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
+    """Redraw a Mneme plot item (description + data) as a small SVG, from the item alone.
+
+    This is what a reader of the record gets back: the numbers Lynceus extracted, drawn on
+    the axes it recovered. It is not a styled plot (that is Polyidus' job)."""
+    import math
+    desc, data = item["description"], item["data"]
+    panels = desc.get("panels", [])
+    n = len(data.get("series", []))
+    col = lambda c: data.get(c) or [None] * n  # noqa: E731
+    xs, ys, xlo, xhi, eylo, eyhi, exlo, exhi = (
+        col(c) for c in ("x", "y", "x_lo", "x_hi", "ey_lo", "ey_hi", "ex_lo", "ex_hi"))
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+           f'font-family="IBM Plex Mono, monospace" font-size="10"><rect width="100%" height="100%" fill="#fff"/>']
+    np_ = max(len(panels), 1)
+    L, R, T, B = 52, 12, 10, 30
+    ph = (h - T - B) / np_
+    for pi, pan in enumerate(panels):
+        ax, ay = pan.get("x", {}), pan.get("y", {})
+        x0, x1 = ax.get("lim") or [0, 1]
+        y0, y1 = ay.get("lim") or [0, 1]
+        logx, logy = ax.get("scale") == "log", ay.get("scale") == "log"
+        top = T + pi * ph
+        bot = top + ph - (6 if pi < np_ - 1 else 0)
+
+        def f(v, a, b, lg):
+            if v is None:
+                return None
+            if lg:
+                if v <= 0 or a <= 0 or b <= 0:
+                    return None
+                v, a, b = math.log10(v), math.log10(a), math.log10(b)
+            return (v - a) / (b - a) if b != a else 0.5
+
+        def X(v):
+            t = f(v, x0, x1, logx)
+            return None if t is None else L + t * (w - L - R)
+
+        def Y(v):
+            t = f(v, y0, y1, logy)
+            return None if t is None else bot - t * (bot - top)
+
+        out.append(f'<clipPath id="p{pi}"><rect x="{L}" y="{top:.1f}" width="{w - L - R}" height="{bot - top:.1f}"/></clipPath>')
+        out.append(f'<rect x="{L}" y="{top:.1f}" width="{w - L - R}" height="{bot - top:.1f}" fill="none" stroke="#282C30" stroke-width="0.8"/>')
+        for v in _ticks(y0, y1, logy):
+            yy = Y(v)
+            if yy is not None:
+                out.append(f'<line x1="{L - 3}" x2="{L}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="#282C30" stroke-width="0.8"/>'
+                           f'<text x="{L - 5}" y="{yy + 3.5:.1f}" text-anchor="end" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
+        if ay.get("label"):
+            out.append(f'<text transform="translate(12 {(top + bot) / 2:.1f}) rotate(-90)" text-anchor="middle" fill="#282C30">{_e(ay["label"])}</text>')
+        if pi == np_ - 1:
+            for v in _ticks(x0, x1, logx):
+                xx = X(v)
+                if xx is not None:
+                    out.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{bot:.1f}" y2="{bot + 3:.1f}" stroke="#282C30" stroke-width="0.8"/>'
+                               f'<text x="{xx:.1f}" y="{bot + 13:.1f}" text-anchor="middle" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
+            if ax.get("label"):
+                out.append(f'<text x="{(L + w - R) / 2:.1f}" y="{h - 4}" text-anchor="middle" fill="#282C30">{_e(ax["label"])}</text>')
+        g = [f'<g clip-path="url(#p{pi})" fill="none">']
+        for si, se in enumerate(desc.get("series", [])):
+            if se.get("panel", 0) != pi:
+                continue
+            c = _e((se.get("style") or {}).get("color") or PALETTE[si % len(PALETTE)])
+            rows = [r for r in range(n) if data["series"][r] == si]
+            mark = se.get("mark")
+            if mark == "hist":
+                d = []
+                for r in sorted(rows, key=lambda r: xlo[r]):
+                    a, b, yy, base = X(xlo[r]), X(xhi[r]), Y(ys[r]), Y(y0 if logy else max(y0, 0))
+                    if None in (a, b, yy):
+                        continue
+                    d.append(f"M{a:.1f} {base:.1f}V{yy:.1f}H{b:.1f}V{base:.1f}")
+                g.append(f'<path d="{"".join(d)}" stroke="{c}" stroke-width="1.2"/>')
+                continue
+            pts = [(X(xs[r]), Y(ys[r]), r) for r in rows]
+            pts = [p for p in pts if None not in p[:2]]
+            if mark == "line":
+                g.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b, _ in pts)
+                         + f'" stroke="{c}" stroke-width="1.3"/>')
+            else:
+                for a, b, r in pts:
+                    lo = Y(ys[r] - eylo[r]) if eylo[r] is not None else None
+                    hi = Y(ys[r] + eyhi[r]) if eyhi[r] is not None else None
+                    if lo is not None and hi is not None:
+                        g.append(f'<line x1="{a:.1f}" x2="{a:.1f}" y1="{lo:.1f}" y2="{hi:.1f}" stroke="{c}" stroke-width="0.8"/>')
+                    le = X(xs[r] - exlo[r]) if exlo[r] is not None else None
+                    re_ = X(xs[r] + exhi[r]) if exhi[r] is not None else None
+                    if le is not None and re_ is not None:
+                        g.append(f'<line x1="{le:.1f}" x2="{re_:.1f}" y1="{b:.1f}" y2="{b:.1f}" stroke="{c}" stroke-width="0.8"/>')
+                    g.append(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="2.2" fill="{c}"/>')
+        g.append("</g>")
+        out.extend(g)
+    out.append("</svg>")
+    return "".join(out)
+
+
+def gallery(eval_dir: Path | None) -> dict:
+    """Per kind: [{seed, dir, truth, extracted, result}] from tools/eval_extract.py --gallery."""
+    found: dict = {}
+    root = eval_dir / "gallery" if eval_dir else None
+    if not root or not root.is_dir():
+        return found
+    for kd in sorted(p for p in root.iterdir() if p.is_dir()):
+        for ex in sorted(p for p in kd.iterdir() if (p / "extracted.mneme.json").is_file()):
+            found.setdefault(kd.name, []).append({
+                "seed": int(ex.name), "dir": f"eval/gallery/{kd.name}/{ex.name}",
+                "truth": json.loads((ex / "truth.mneme.json").read_text()),
+                "extracted": json.loads((ex / "extracted.mneme.json").read_text()),
+                "result": json.loads((ex / "result.json").read_text())})
+    return found
+
+
+def _gallery_block(kind: str, items: list) -> str:
+    """Truth and extraction side by side as Polyidus flip cards: the back of each card is the
+    item's Mneme record (stage, method, sources, links)."""
+    if not items:
+        return ""
+    if polyidus is None:
+        return '<p class="empty">Flip cards need the polyidus package (pip install ".[site]").</p>'
+    anchors = {}
+    for g in items:
+        anchors[g["truth"]["record"]["id"]] = f'#truth-{kind}-{g["seed"]}'
+        anchors[g["extracted"]["record"]["id"]] = f'#extr-{kind}-{g["seed"]}'
+
+    def link_href(rel, target):
+        return anchors.get(target)
+
+    rows = []
+    for g in items:
+        res = g["result"]
+        verdict = "matches the truth" if res.get("ok") else "differs from the truth"
+        flag = " · flagged approximate" if res.get("flagged") else ""
+        t = polyidus.card(g["truth"], figure=f'{g["dir"]}/figure.png',
+                          alt=f"{kind} test figure, seed {g['seed']}",
+                          title=f"Test figure, seed {g['seed']} · truth",
+                          downloads=[("truth item", f'{g["dir"]}/truth.mneme.json')],
+                          link_href=link_href, attrs={"id": f'truth-{kind}-{g["seed"]}'})
+        e = polyidus.card(g["extracted"], figure_html=item_svg(g["extracted"]),
+                          title=f"Lynceus extraction ({res.get('extractor', '?')})",
+                          note=f"Redrawn from the extracted item: {verdict}{flag}.",
+                          downloads=[("extracted item", f'{g["dir"]}/extracted.mneme.json')],
+                          link_href=link_href, attrs={"id": f'extr-{kind}-{g["seed"]}'})
+        rows.append(f'<div class="pair cards">{t}{e}</div>')
+    return ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
+            'Turn a card with its icon to see the record: the truth item is stage '
+            '<code>generated</code>; the extraction is stage <code>extracted</code> with its '
+            'method and a <code>compared_with</code> link to the truth.</p>' + "".join(rows))
+
+
 def _chip(label: str, status: str) -> str:
     cls = "chip" if status == "available" else "chip planned"
     return f'<span class="{cls}" title="{_e(label)}: {_e(status)}">{_e(label)} · {_e(status)}</span>'
@@ -166,7 +346,8 @@ def _extract_table(k: dict, ex: dict | None) -> str:
     return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>' + tail
 
 
-def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None) -> str:
+def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None,
+               gal: list | None = None) -> str:
     chips = _chip("vector", k["vector"]) + _chip("raster", k["raster"])
     ms = f'<span class="count">{_e(k["milestone"])}</span>' if k["milestone"] else ""
     body = ""
@@ -182,7 +363,7 @@ def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None
             f'{st["paths"]} paths · {st["glyphs"]} glyphs · <a href="{f["dir"]}/scene.json">JSON</a></figcaption></figure></div>')
     if not body:
         body = '<p class="empty">No fixture for this kind yet.</p>'
-    score = _axes_table(ev) + _extract_table(k, ex)
+    score = _axes_table(ev) + _extract_table(k, ex) + _gallery_block(k["kind"], gal or [])
     return (f'<article class="kind" id="plots-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
             f'{ms}<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}.</p>'
             f'{body}{score}</article>')
@@ -197,19 +378,22 @@ def _logo() -> str:
 
 
 def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
-           extracts: dict | None = None) -> str:
+           extracts: dict | None = None, gal: dict | None = None) -> str:
     inv = lynceus.inventory()
     kinds = inv["plots"]
     nav = "".join(f'<a href="#plots-{_e(k["kind"])}">{_e(k["kind"])}</a>' for k in kinds)
     ev = (evals or {}).get("kinds", {})
     ex = (extracts or {}).get("kinds", {})
-    cards = "".join(_kind_card(k, found.get(k["kind"], []), ev.get(k["kind"]), ex.get(k["kind"])) for k in kinds)
+    gal = gal or {}
+    cards = "".join(_kind_card(k, found.get(k["kind"], []), ev.get(k["kind"]), ex.get(k["kind"]),
+                               gal.get(k["kind"])) for k in kinds)
+    head = polyidus.assets() if polyidus is not None and any(gal.values()) else ""
     n_avail = sum(k["vector"] == "available" for k in kinds)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     short = commit[:7] if commit else "local"
     commit_link = f'<a href="{REPO}/commit/{_e(commit)}">{_e(short)}</a>' if commit else short
     run_link = f' · <a href="{_e(run_url)}">CI run</a>' if run_url else ""
-    return TEMPLATE.format(logo=_logo(), nav=nav, cards=cards, kinds=len(kinds), avail=n_avail,
+    return TEMPLATE.format(head=head, logo=_logo(), nav=nav, cards=cards, kinds=len(kinds), avail=n_avail,
                            fixtures=sum(len(v) for v in found.values()), version=_e(inv["lynceus_version"]),
                            built=built, commit=commit_link, run=run_link, repo=REPO, testgen=TESTGEN)
 
@@ -225,7 +409,7 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
         if (eval_dir / "extract.json").is_file():
             extracts = json.loads((eval_dir / "extract.json").read_text())
         shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
-    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts))
+    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gallery(eval_dir)))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
 
@@ -294,9 +478,11 @@ table.eval td.ok {{ color:var(--ink); }}
 table.eval td.bad {{ color:var(--accent); font-weight:600; }}
 footer {{ border-top:1px solid var(--line); color:var(--muted); font-size:12px; font-family:var(--mono); }}
 footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
+.pair.cards {{ align-items:start; margin-top:10px; }}
 </style>
 </head>
 <body>
+{head}
 <div class="top"><div class="inner">
   {logo}
   <div>

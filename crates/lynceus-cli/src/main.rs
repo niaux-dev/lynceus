@@ -51,9 +51,17 @@ enum Cmd {
         /// Page index (0-based).
         #[arg(long, default_value_t = 0)]
         page: usize,
-        /// Output: compact JSON, indented JSON, or one line per series and point.
-        #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
-        format: SceneFormat,
+        /// Output: compact JSON, indented JSON, one line per series and point, or a Mneme
+        /// plot item (stage extracted; needs --confidentiality).
+        #[arg(long, value_enum, default_value_t = ExtractFormat::Json)]
+        format: ExtractFormat,
+        /// Who may see the Mneme item: open, internal:<groups> or restricted:<groups>
+        /// (groups comma-separated). Required for --format mneme and --out.
+        #[arg(long)]
+        confidentiality: Option<String>,
+        /// Write the Mneme item to this file (.mneme.json or .mneme.parquet).
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// List the plot kinds and the state of their extractors.
     List {
@@ -84,6 +92,14 @@ enum SceneFormat {
     Text,
 }
 
+#[derive(Clone, Copy, PartialEq, ValueEnum)]
+enum ExtractFormat {
+    Json,
+    Pretty,
+    Text,
+    Mneme,
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum SchemaKind {
     Scene,
@@ -93,6 +109,12 @@ enum SchemaKind {
 
 fn fail(e: &lynceus::Error) -> ExitCode {
     let msg = serde_json::json!({"error": {"code": e.code(), "message": e.to_string()}});
+    eprintln!("{msg}");
+    ExitCode::from(2)
+}
+
+fn fail_msg(code: &str, message: &str) -> ExitCode {
+    let msg = serde_json::json!({"error": {"code": code, "message": message}});
     eprintln!("{msg}");
     ExitCode::from(2)
 }
@@ -125,14 +147,55 @@ fn main() -> ExitCode {
             kind,
             page,
             format,
-        } => match lynceus::extract_file(&file, &kind, &lynceus::Options { page }) {
-            Ok(x) => match format {
-                SceneFormat::Json => println!("{}", x.to_json()),
-                SceneFormat::Pretty => println!("{}", x.to_json_pretty()),
-                SceneFormat::Text => print!("{}", x.to_text()),
-            },
-            Err(e) => return fail(&e),
-        },
+            confidentiality,
+            out,
+        } => {
+            let x = match lynceus::extract_file(&file, &kind, &lynceus::Options { page }) {
+                Ok(x) => x,
+                Err(e) => return fail(&e),
+            };
+            if format == ExtractFormat::Mneme || out.is_some() {
+                let conf = match confidentiality
+                    .as_deref()
+                    .ok_or_else(|| {
+                        "a Mneme item needs --confidentiality (open, internal:<groups> or \
+                         restricted:<groups>)"
+                            .to_string()
+                    })
+                    .and_then(lynceus::Confidentiality::parse)
+                {
+                    Ok(c) => c,
+                    Err(m) => return fail_msg("usage", &m),
+                };
+                let opts = lynceus::ItemOptions {
+                    confidentiality: conf,
+                    at: None,
+                    title: None,
+                };
+                let item = match lynceus::to_item(&x, &opts) {
+                    Ok(i) => i,
+                    Err(e) => return fail(&e.into()),
+                };
+                if let Some(path) = out
+                    && let Err(e) = lynceus::mneme::write(&item, &path)
+                {
+                    return fail(&e.into());
+                }
+                if format == ExtractFormat::Mneme {
+                    match lynceus::mneme::item::to_json(&item) {
+                        Ok(j) => print!("{j}"),
+                        Err(e) => return fail(&e.into()),
+                    }
+                    return ExitCode::SUCCESS;
+                }
+            }
+            match format {
+                ExtractFormat::Json => println!("{}", x.to_json()),
+                ExtractFormat::Pretty => println!("{}", x.to_json_pretty()),
+                ExtractFormat::Text => print!("{}", x.to_text()),
+                ExtractFormat::Mneme => {}
+            }
+        }
         Cmd::List { format, markdown } => {
             let inv = lynceus::inventory();
             let format = if markdown {
