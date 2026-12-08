@@ -1,5 +1,6 @@
 //! Extraction checks against the committed Perdix fixtures (test figures with known data):
 //! every series of the truth table must come back under its legend label, point by point.
+//! Each check runs on the figure drawn by matplotlib and on the same figure drawn by ROOT.
 
 use std::path::{Path, PathBuf};
 
@@ -9,13 +10,25 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn bundle(kind: &str) -> PathBuf {
-    root().join(format!("tests/fixtures/perdix/plot_{kind}_000003"))
+/// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
+const ROOT_KINDS: &[&str] = &[];
+
+/// Renderers of the committed test figures for a kind: fixture folder and golden-file suffix.
+fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
+    let mut s = vec![("perdix", "")];
+    if ROOT_KINDS.contains(&kind) {
+        s.push(("perdix-root", "_root"));
+    }
+    s
 }
 
-fn extract(kind: &str) -> Extraction {
+fn bundle_in(dir: &str, kind: &str) -> PathBuf {
+    root().join(format!("tests/fixtures/{dir}/plot_{kind}_000003"))
+}
+
+fn extract_in(dir: &str, kind: &str) -> Extraction {
     lynceus::extract_file(
-        bundle(kind).join("figures/fig01.pdf"),
+        bundle_in(dir, kind).join("figures/fig01.pdf"),
         kind,
         &Options::default(),
     )
@@ -23,8 +36,8 @@ fn extract(kind: &str) -> Extraction {
 }
 
 /// Truth table: header and rows of numbers (NaN for empty cells).
-fn table(kind: &str) -> (Vec<String>, Vec<Vec<f64>>) {
-    let text = std::fs::read_to_string(bundle(kind).join("data/fig01.csv")).unwrap();
+fn table(dir: &str, kind: &str) -> (Vec<String>, Vec<Vec<f64>>) {
+    let text = std::fs::read_to_string(bundle_in(dir, kind).join("data/fig01.csv")).unwrap();
     let mut lines = text.lines();
     let head: Vec<String> = lines.next().unwrap().split(',').map(String::from).collect();
     let rows = lines
@@ -48,8 +61,14 @@ fn rel(got: f64, want: f64, a: &lynceus::extractors::AxisInfo) -> f64 {
 
 /// Every truth series comes back under its legend label, point by point, with error bars.
 fn check_truth(kind: &str) {
-    let x = extract(kind);
-    let (head, rows) = table(kind);
+    for (dir, _) in styles(kind) {
+        check_truth_in(dir, kind);
+    }
+}
+
+fn check_truth_in(dir: &str, kind: &str) {
+    let x = extract_in(dir, kind);
+    let (head, rows) = table(dir, kind);
     assert_eq!(x.panels.len(), 1);
     let p = &x.panels[0];
     let col = |h: &str| head.iter().position(|c| c == h);
@@ -111,8 +130,14 @@ fn check_truth(kind: &str) {
 }
 
 fn check_golden(kind: &str) {
-    let got = extract(kind).to_text();
-    let path = root().join(format!("tests/golden/extract_{kind}_000003.txt"));
+    for (dir, suffix) in styles(kind) {
+        check_golden_in(dir, suffix, kind);
+    }
+}
+
+fn check_golden_in(dir: &str, suffix: &str, kind: &str) {
+    let got = extract_in(dir, kind).to_text();
+    let path = root().join(format!("tests/golden/extract_{kind}{suffix}_000003.txt"));
     if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, &got).unwrap();
     }
@@ -146,10 +171,16 @@ fn markers_match_golden() {
 
 #[test]
 fn hist1d_matches_truth() {
-    let x = extract("hist1d");
+    for (dir, _) in styles("hist1d") {
+        hist1d_matches_truth_in(dir);
+    }
+}
+
+fn hist1d_matches_truth_in(dir: &str) {
+    let x = extract_in(dir, "hist1d");
     assert_eq!(x.extractor, "hist1d/stairs");
     let truth: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(bundle("hist1d").join("data/fig01.json")).unwrap(),
+        &std::fs::read_to_string(bundle_in(dir, "hist1d").join("data/fig01.json")).unwrap(),
     )
     .unwrap();
     let edges: Vec<f64> = serde_json::from_value(truth["edges"].clone()).unwrap();
@@ -173,7 +204,7 @@ fn hist1d_matches_golden() {
 #[test]
 fn unknown_kind_is_an_error() {
     let e = lynceus::extract_file(
-        bundle("line").join("figures/fig01.pdf"),
+        bundle_in("perdix", "line").join("figures/fig01.pdf"),
         "nope",
         &Options::default(),
     )

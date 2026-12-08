@@ -1,0 +1,61 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "line",
+    "style": "root",
+    "style_choices": {
+      "palette": "petroff6",
+      "font": "helvetica",
+      "font_size": 11.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "markers": false,
+      "vary_linestyle": false,
+      "legend_frame": true,
+      "series": [
+        {
+          "name": "Layout B",
+          "color": "#5790fc",
+          "line_style": 1
+        },
+        {
+          "name": "Layout D",
+          "color": "#f89c20",
+          "line_style": 1
+        },
+        {
+          "name": "test beam",
+          "color": "#e42536",
+          "line_style": 1
+        },
+        {
+          "name": "single electrons",
+          "color": "#964a8b",
+          "line_style": 1
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:8b528bf838073a6e0c31a1c7bfeea3c16cba3ce5088a60c7cbf4bc9416dcf4c2",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:c3e292916a36d712fda19a2ae01cb3a2d2ee2403f78b39b6d9c7cf98059a0136",
+    "specs/fig01.json": "sha256:87b5ff787a97f952e0bc80a1103cb2bc4c77baa9c4cf769ba4d41fa768c910da"
+  }
+}

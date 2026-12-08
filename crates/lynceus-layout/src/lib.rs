@@ -191,7 +191,74 @@ pub fn layout(scene: &Scene) -> Layout {
             title(f.bbox, ax, &texts, &mut used);
         }
     }
+    // in an unclipped frame the tick marks drawn inward sit among the data: take out every
+    // mark at a tick (axes are often drawn twice, so not only the tick's own z)
+    for f in frames.iter_mut().filter(|f| f.clips.is_empty()) {
+        let [x0, y0, x1, y1] = f.bbox;
+        let mut at: std::collections::BTreeSet<(Side, i64)> = std::collections::BTreeSet::new();
+        // mirrored axes (ticks on all sides) repeat the ticks of the opposite side
+        let opposite = |s: Side| match s {
+            Side::Bottom => Side::Top,
+            Side::Top => Side::Bottom,
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        };
+        for a in &f.axes {
+            for t in &a.ticks {
+                at.insert((a.side, key(t.pos)));
+                at.insert((opposite(a.side), key(t.pos)));
+            }
+        }
+        f.data.retain(|z| {
+            let Primitive::Path { segs, .. } = &scene.primitives[*z] else {
+                return true;
+            };
+            let Some((a, b)) = segment(segs) else {
+                return true;
+            };
+            let on = |v: f64, e: f64| (v - e).abs() < TOL;
+            let hit = if (a[0] - b[0]).abs() < TOL {
+                (on(a[1], y0) || on(b[1], y0)) && at.contains(&(Side::Bottom, key(a[0])))
+                    || (on(a[1], y1) || on(b[1], y1)) && at.contains(&(Side::Top, key(a[0])))
+            } else if (a[1] - b[1]).abs() < TOL {
+                (on(a[0], x0) || on(b[0], x0)) && at.contains(&(Side::Left, key(a[1])))
+                    || (on(a[0], x1) || on(b[0], x1)) && at.contains(&(Side::Right, key(a[1])))
+            } else {
+                false
+            };
+            !hit
+        });
+    }
     let legends = legends(scene, &frames, &texts, &mut used);
+    // a legend drawn inside an unclipped frame is not data
+    for l in &legends {
+        let Some(f) = l.frame else { continue };
+        if !frames[f].clips.is_empty() {
+            continue;
+        }
+        let mut out: std::collections::BTreeSet<usize> = l
+            .entries
+            .iter()
+            .flat_map(|e| e.handle.iter().copied())
+            .collect();
+        if let Some(bz) = l.box_z {
+            out.insert(bz);
+            if let Some(bb) = bbox_of(&scene.primitives[bz]) {
+                // drawn after the box and inside it (data under the legend stays data)
+                for z in frames[f].data.iter().filter(|z| **z > bz) {
+                    if let Some(q) = bbox_of(&scene.primitives[*z])
+                        && q[0] >= bb[0] - TOL
+                        && q[1] >= bb[1] - TOL
+                        && q[2] <= bb[2] + TOL
+                        && q[3] <= bb[3] + TOL
+                    {
+                        out.insert(*z);
+                    }
+                }
+            }
+        }
+        frames[f].data.retain(|z| !out.contains(z));
+    }
     let other_texts = (0..texts.len()).filter(|i| !used[*i]).collect();
     Layout {
         schema: LAYOUT_SCHEMA.into(),
@@ -217,6 +284,92 @@ fn segment(segs: &[Seg]) -> Option<([f64; 2], [f64; 2])> {
         [Seg::M(a), Seg::L(b)] => Some((*a, *b)),
         _ => None,
     }
+}
+
+/// A grid line of a frame: a straight stroke across (95 % of) the frame.
+fn is_grid(p: &Primitive, fb: [f64; 4]) -> bool {
+    match p {
+        Primitive::Path {
+            segs,
+            stroke: Some(_),
+            fill: None,
+            ..
+        } => segment(segs).is_some_and(|(a, b)| {
+            let (w, h) = (fb[2] - fb[0], fb[3] - fb[1]);
+            ((a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() >= 0.95 * h)
+                || ((a[1] - b[1]).abs() < 1e-3 && (a[0] - b[0]).abs() >= 0.95 * w)
+        }),
+        _ => false,
+    }
+}
+
+fn same_box(a: [f64; 4], b: [f64; 4]) -> bool {
+    a.iter().zip(&b).all(|(u, v)| (u - v).abs() < TOL)
+}
+
+/// A path that is just the outline of its axis-aligned bounding box.
+fn is_rect(segs: &[Seg], bbox: [f64; 4]) -> bool {
+    let mut pts = Vec::new();
+    for s in segs {
+        match s {
+            Seg::M(p) | Seg::L(p) => pts.push(*p),
+            Seg::Z => {}
+            _ => return false,
+        }
+    }
+    let [x0, y0, x1, y1] = bbox;
+    let corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let at_corner = |p: &[f64; 2]| {
+        corners
+            .iter()
+            .position(|c| (c[0] - p[0]).abs() < TOL && (c[1] - p[1]).abs() < TOL)
+    };
+    if !(4..=5).contains(&pts.len()) {
+        return false;
+    }
+    let mut hit = [false; 4];
+    for p in &pts {
+        match at_corner(p) {
+            Some(i) => hit[i] = true,
+            None => return false,
+        }
+    }
+    hit.iter().all(|h| *h)
+}
+
+/// Number of sides of a box with at least three tick-like marks: short straight segments
+/// perpendicular to the side, with one end on it.
+fn tick_sides(scene: &Scene, b: [f64; 4]) -> usize {
+    let [x0, y0, x1, y1] = b;
+    let mut n = [0usize; 4];
+    for p in &scene.primitives {
+        let Primitive::Path { segs, .. } = p else {
+            continue;
+        };
+        let Some((a, c)) = segment(segs) else {
+            continue;
+        };
+        if (a[0] - c[0]).abs() < TOL {
+            let len = (a[1] - c[1]).abs();
+            if (0.5..=15.0).contains(&len) && a[0] > x0 - TOL && a[0] < x1 + TOL {
+                for (i, e) in [(0, y0), (2, y1)] {
+                    if (a[1] - e).abs() < TOL || (c[1] - e).abs() < TOL {
+                        n[i] += 1;
+                    }
+                }
+            }
+        } else if (a[1] - c[1]).abs() < TOL {
+            let len = (a[0] - c[0]).abs();
+            if (0.5..=15.0).contains(&len) && a[1] > y0 - TOL && a[1] < y1 + TOL {
+                for (i, e) in [(1, x0), (3, x1)] {
+                    if (a[0] - e).abs() < TOL || (c[0] - e).abs() < TOL {
+                        n[i] += 1;
+                    }
+                }
+            }
+        }
+    }
+    n.iter().filter(|k| **k >= 3).count()
 }
 
 fn key(v: f64) -> i64 {
@@ -278,25 +431,68 @@ fn find_frames(scene: &Scene) -> Vec<Frame> {
         let Some(f) = clip.and_then(|c| frame_of_clip[c]) else {
             continue;
         };
-        let fb = frames[f].bbox;
-        let is_grid = match p {
-            Primitive::Path {
-                segs,
-                stroke: Some(_),
-                fill: None,
-                ..
-            } => segment(segs).is_some_and(|(a, b)| {
-                let (w, h) = (fb[2] - fb[0], fb[3] - fb[1]);
-                ((a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() >= 0.95 * h)
-                    || ((a[1] - b[1]).abs() < 1e-3 && (a[0] - b[0]).abs() >= 0.95 * w)
-            }),
-            _ => false,
-        };
-        if is_grid {
+        if is_grid(p, frames[f].bbox) {
             frames[f].grid.push(z);
         } else {
             frames[f].data.push(z);
         }
+    }
+    // Frames drawn without a clip path (some renderers, ROOT for one, cut the data to the
+    // frame themselves): stroked axis-aligned rectangles with tick marks on two sides or more.
+    // Their data is every unclipped primitive inside the rectangle; tick marks and legends
+    // drawn inside are taken out again once found (see `layout`).
+    let mut boxes: Vec<[f64; 4]> = frames.iter().map(|f| f.bbox).collect();
+    for p in &scene.primitives {
+        let Primitive::Path {
+            segs,
+            bbox,
+            stroke: Some(_),
+            ..
+        } = p
+        else {
+            continue;
+        };
+        let [x0, y0, x1, y1] = *bbox;
+        if x1 - x0 < 20.0
+            || y1 - y0 < 20.0
+            || !is_rect(segs, *bbox)
+            || boxes.iter().any(|b| same_box(*b, *bbox))
+            || tick_sides(scene, *bbox) < 2
+        {
+            continue;
+        }
+        boxes.push(*bbox);
+        let mut f = Frame {
+            id: frames.len(),
+            bbox: *bbox,
+            clips: vec![],
+            axes: vec![],
+            grid: vec![],
+            data: vec![],
+        };
+        for q in &scene.primitives {
+            let (z, clip, qb) = match q {
+                Primitive::Path { z, clip, bbox, .. } | Primitive::Image { z, clip, bbox } => {
+                    (*z, *clip, *bbox)
+                }
+                Primitive::Glyph { .. } => continue,
+            };
+            // centre inside: a marker on the frame edge sticks out of it
+            let (cx, cy) = ((qb[0] + qb[2]) / 2.0, (qb[1] + qb[3]) / 2.0);
+            let inside = cx >= x0 - TOL && cy >= y0 - TOL && cx <= x1 + TOL && cy <= y1 + TOL;
+            // the frame's own box, and anything that covers it (page background), is not data
+            let covers =
+                qb[0] <= x0 + TOL && qb[1] <= y0 + TOL && qb[2] >= x1 - TOL && qb[3] >= y1 - TOL;
+            if clip.is_some() || !inside || covers {
+                continue;
+            }
+            if is_grid(q, *bbox) {
+                f.grid.push(z);
+            } else {
+                f.data.push(z);
+            }
+        }
+        frames.push(f);
     }
     // frames that hold nothing are not axes
     frames.retain(|f| !f.data.is_empty() || !f.grid.is_empty());
@@ -401,6 +597,91 @@ fn axis(
                     value: None,
                 });
             }
+        }
+    }
+    // Tick marks are drawn in one colour (the axis colour); where the data is not clipped,
+    // marks of another colour ending on the edge are data (error bars), not ticks.
+    {
+        let colour = |t: &Tick| match &scene.primitives[t.z] {
+            Primitive::Path {
+                stroke: Some(s), ..
+            } => Some(s.paint.color.clone()),
+            Primitive::Path { fill: Some(f), .. } => Some(f.color.clone()),
+            _ => None,
+        };
+        let mut count: BTreeMap<Option<String>, usize> = BTreeMap::new();
+        for t in &ticks {
+            *count.entry(colour(t)).or_default() += 1;
+        }
+        // most common colour; ties go to the first in order (deterministic)
+        if let Some(main) = count
+            .iter()
+            .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
+            .map(|c| c.0.clone())
+        {
+            ticks.retain(|t| colour(t) == main);
+        }
+    }
+    // Marks longer than the longest mostly-labelled tick length are not ticks either (equal
+    // error bars at the frame edge, e.g. a profile's x errors).
+    {
+        let labelled = |pos: f64| {
+            texts.iter().any(|r| {
+                if used[r.id] || r.value.is_none() || !r.is_horizontal() {
+                    return false;
+                }
+                let [rx0, ry0, rx1, ry1] = r.bbox;
+                let [cx, cy] = r.center();
+                let reach = 15.0 + 0.6 * r.size + 4.0;
+                match side {
+                    // centred on the mark (tighter than for label assignment)
+                    Side::Bottom => {
+                        ry1 < y0 + 0.5 && ry1 > y0 - reach && (cx - pos).abs() < 0.3 * r.size
+                    }
+                    Side::Top => {
+                        ry0 > y1 - 0.5 && ry0 < y1 + reach && (cx - pos).abs() < 0.3 * r.size
+                    }
+                    Side::Left => {
+                        rx1 < x0 + 0.5 && rx1 > x0 - reach && (cy - pos).abs() < 0.3 * r.size
+                    }
+                    Side::Right => {
+                        rx0 > x1 - 0.5 && rx0 < x1 + reach && (cy - pos).abs() < 0.3 * r.size
+                    }
+                }
+            })
+        };
+        // Tick marks come in a few lengths (major, minor). Where the data is not clipped, an
+        // error bar or a line can also end on the frame edge: an unlabelled mark whose length no
+        // other mark shares is not a tick.
+        if ticks.len() >= 4 {
+            let mut count: BTreeMap<i64, usize> = BTreeMap::new();
+            for t in &ticks {
+                *count.entry(key(t.length)).or_default() += 1;
+            }
+            let keep: Vec<bool> = ticks
+                .iter()
+                .map(|t| count[&key(t.length)] >= 2 || labelled(t.pos))
+                .collect();
+            if keep.iter().filter(|k| **k).count() >= 2 {
+                let mut i = 0;
+                ticks.retain(|_| {
+                    i += 1;
+                    keep[i - 1]
+                });
+            }
+        }
+        let mut groups: BTreeMap<i64, (usize, usize)> = BTreeMap::new(); // length -> (n, labelled)
+        for t in &ticks {
+            let g = groups.entry(key(t.length)).or_default();
+            g.0 += 1;
+            g.1 += labelled(t.pos) as usize;
+        }
+        if let Some((&major, _)) = groups
+            .iter()
+            .rev()
+            .find(|(_, (n, l))| *l >= 1 && 2 * l > *n)
+        {
+            ticks.retain(|t| key(t.length) <= major);
         }
     }
     if ticks.is_empty() {
@@ -557,6 +838,50 @@ fn offset_text(fb: [f64; 4], side: Side, texts: &[TextRun], used: &mut [bool]) -
     None
 }
 
+/// A log axis spanning less than a decade or two, labelled at one power of ten only (ROOT):
+/// the unlabelled ticks next to it are read as 2..9 × 10^n and must fit a log line.
+fn log_from_one_decade(ticks: &[Tick], value: f64, pos: f64) -> Option<Calibration> {
+    let e = value.log10();
+    if value <= 0.0 || (e - e.round()).abs() > 1e-9 {
+        return None;
+    }
+    let e = e.round();
+    let at = ticks.iter().position(|t| (t.pos - pos).abs() < 1e-6)?;
+    let mut pts: Vec<(f64, f64)> = vec![(e, pos)];
+    // below the label: 9, 8, ..., 2 × 10^(e-1), 10^(e-1), 9 × 10^(e-2), ...
+    let down = |i: usize| -> f64 {
+        let (d, k) = ((i / 9) as f64, i % 9);
+        e - 1.0 - d + ((9 - k) as f64).log10()
+    };
+    for (i, t) in ticks[at + 1..].iter().enumerate() {
+        // values above 10^e: 2..9 × 10^e, 10^(e+1), 2..9 × 10^(e+1), ...
+        let (d, k) = (i / 9, i % 9);
+        let v = if k == 8 {
+            e + d as f64 + 1.0
+        } else {
+            e + d as f64 + ((k + 2) as f64).log10()
+        };
+        pts.push((v, t.pos));
+    }
+    for (i, t) in ticks[..at].iter().rev().enumerate() {
+        pts.push((down(i), t.pos));
+    }
+    if pts.len() < 4 {
+        return None;
+    }
+    let (offset, slope, res) = fit(&pts);
+    if !slope.is_finite() || slope == 0.0 || res > 0.3 {
+        return None;
+    }
+    Some(Calibration {
+        scale: Scale::Log,
+        offset,
+        slope,
+        residual_pt: round(res),
+        n: 1,
+    })
+}
+
 fn fit(pts: &[(f64, f64)]) -> (f64, f64, f64) {
     // least squares pos = offset + slope * t; returns (offset, slope, max residual)
     let n = pts.len() as f64;
@@ -581,6 +906,9 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
         .collect();
     let mut distinct: Vec<i64> = pts.iter().map(|p| key(p.0 * 1e3)).collect();
     distinct.dedup();
+    if distinct.len() == 1 {
+        return log_from_one_decade(ticks, pts[0].0, pts[0].1);
+    }
     if distinct.len() < 2 {
         return None;
     }
@@ -596,8 +924,31 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
     let pow10_labels = pts.iter().all(|p| {
         texts[p.2].parts.iter().any(|q| q.script == Script::Super) && texts[p.2].text.contains("10")
     });
+    // ... and so do unlabelled ticks at 2..9 × 10^n (log minor ticks, e.g. ROOT labelling
+    // only "1" and "10")
+    let log_minors = log.is_some_and(|(o, sl, _)| {
+        let free: Vec<f64> = ticks
+            .iter()
+            .filter(|t| t.label.is_none())
+            .map(|t| t.pos)
+            .collect();
+        free.len() >= 4
+            && 5 * free
+                .iter()
+                .filter(|pos| {
+                    let v = (*pos - o) / sl; // log10 of the value
+                    let m = 10f64.powf(v - v.floor()); // mantissa in [1, 10)
+                    let k = m.round();
+                    (2.0..=9.0).contains(&k)
+                        && (sl * ((k * 10f64.powf(v.floor())).log10() - v)).abs() < 0.3
+                })
+                .count()
+                >= 4 * free.len()
+    });
     let choose_log = match log {
-        Some((_, _, gr)) if pts.len() == 2 => pow10_labels || gr + 1e-9 < lr && lr > 0.05,
+        Some((_, _, gr)) if pts.len() == 2 => {
+            pow10_labels || log_minors || gr + 1e-9 < lr && lr > 0.05
+        }
         Some((_, _, gr)) => gr < lr,
         None => false,
     };
@@ -631,7 +982,8 @@ fn split_title(t: &str) -> (String, String) {
 
 fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
     let [x0, y0, x1, y1] = fb;
-    // outer edge of this axis' tick labels
+    // outer edge of this axis' tick labels; titles may come a little closer than the labels'
+    // approximate boxes suggest (ROOT puts an x title right under the last labels)
     let labels: Vec<&TextRun> = ax
         .ticks
         .iter()
@@ -648,21 +1000,21 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
         let d = match ax.side {
             Side::Bottom if r.is_horizontal() && cx > x0 && cx < x1 => {
                 let edge = labels.iter().map(|l| l.bbox[1]).fold(y0, f64::min);
-                (ry1 <= edge + 0.5 && ry1 > edge - 3.0 * r.size).then_some(edge - ry1)
+                (ry1 <= edge + 0.3 * r.size && ry1 > edge - 3.0 * r.size).then_some(edge - ry1)
             }
             Side::Top if r.is_horizontal() && cx > x0 && cx < x1 => {
                 let edge = labels.iter().map(|l| l.bbox[3]).fold(y1, f64::max);
-                (ry0 >= edge - 0.5 && ry0 < edge + 3.0 * r.size).then_some(ry0 - edge)
+                (ry0 >= edge - 0.3 * r.size && ry0 < edge + 3.0 * r.size).then_some(ry0 - edge)
             }
             Side::Left if r.is_vertical() && cy > y0 && cy < y1 => {
                 let edge = labels.iter().map(|l| l.bbox[0]).fold(x0, f64::min);
-                (rx1 <= edge + 0.5 && rx1 > edge - 3.0 * r.size).then_some(edge - rx1)
+                (rx1 <= edge + 0.3 * r.size && rx1 > edge - 4.0 * r.size).then_some(edge - rx1)
             }
             Side::Right
                 if (r.is_vertical() || (r.angle + 90.0).abs() < 1.0) && cy > y0 && cy < y1 =>
             {
                 let edge = labels.iter().map(|l| l.bbox[2]).fold(x1, f64::max);
-                (rx0 >= edge - 0.5 && rx0 < edge + 3.0 * r.size).then_some(rx0 - edge)
+                (rx0 >= edge - 0.3 * r.size && rx0 < edge + 4.0 * r.size).then_some(rx0 - edge)
             }
             _ => None,
         };
@@ -743,10 +1095,21 @@ pub fn style_of(scene: &Scene, zs: &[usize]) -> Style {
     st
 }
 
+/// Largest drawing-order distance between a legend label and its handle inside unclipped data.
+const HANDLE_Z: usize = 12;
+
 fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]) -> Vec<Legend> {
+    // primitives clipped to a frame are data; in an unclipped frame a handle may sit among
+    // the data, so those are candidates too
     let in_frame_data: std::collections::BTreeSet<usize> = frames
         .iter()
+        .filter(|f| !f.clips.is_empty())
         .flat_map(|f| f.data.iter().chain(&f.grid).copied())
+        .collect();
+    let unclipped_data: std::collections::BTreeSet<usize> = frames
+        .iter()
+        .filter(|f| f.clips.is_empty())
+        .flat_map(|f| f.data.iter().copied())
         .collect();
     let mut entries: Vec<(LegendEntry, [f64; 4])> = Vec::new();
     for r in texts.iter() {
@@ -756,12 +1119,48 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
         let s = r.size;
         let mid = r.origin[1] + 0.3 * s;
         let x_text = r.bbox[0];
+        // inside a legend box, handles are drawn after the box; anything before it is data
+        // the legend covers (renderers that do not clip the data, ROOT)
+        let box_before = scene
+            .primitives
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Path {
+                    z,
+                    bbox,
+                    fill: Some(_),
+                    segs,
+                    ..
+                } if segs.iter().any(|s| matches!(s, Seg::Z))
+                    && bbox[0] < r.bbox[0]
+                    && bbox[1] < r.bbox[1]
+                    && bbox[2] > r.bbox[2]
+                    && bbox[3] > r.bbox[3]
+                    && !frames.iter().any(|f| same_box(f.bbox, *bbox))
+                    && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
+                {
+                    Some(*z)
+                }
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
         let mut handle = Vec::new();
         for p in &scene.primitives {
             let Primitive::Path { z, bbox, segs, .. } = p else {
                 continue;
             };
-            if in_frame_data.contains(z) {
+            if in_frame_data.contains(z) || *z < box_before {
+                continue;
+            }
+            // among unclipped data, a handle is drawn next to its label (an entry is drawn as
+            // label and handle together), not with the data much earlier
+            let (g0, g1) = (
+                r.glyphs.iter().copied().min().unwrap_or(0),
+                r.glyphs.iter().copied().max().unwrap_or(0),
+            );
+            let after = *z > g1 && *z - g1 <= HANDLE_Z;
+            if unclipped_data.contains(z) && !after && !(*z < g0 && g0 - *z <= HANDLE_Z) {
                 continue;
             }
             // a short straight segment is a tick mark (e.g. of a colour bar), not a handle;
@@ -771,17 +1170,23 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
             }
             let cy = (bbox[1] + bbox[3]) / 2.0;
             let (w, h) = (bbox[2] - bbox[0], bbox[3] - bbox[1]);
-            // handles are centred about 1.8 font sizes left of the label (handle length 2,
-            // pad 0.8); narrow ones (a marker on an error bar) end well before the pad
+            // handles sit just left of the label: matplotlib centres them about 1.8 font sizes
+            // left (handle length 2, pad 0.8), ROOT's margin column puts a marker about 2.6 and
+            // a line's start about 4.4 font sizes left
             if bbox[2] <= x_text + 0.1
-                && bbox[2] > x_text - 2.2 * s
-                && bbox[0] > x_text - 4.0 * s
+                && bbox[2] > x_text - 3.0 * s
+                && bbox[0] > x_text - 6.0 * s
                 && (cy - mid).abs() < 0.6 * s
-                && h < 1.5 * s
+                && h < 2.0 * s
                 && w > 0.0
             {
                 handle.push(*z);
             }
+        }
+        // unclipped: handles drawn right after the label win over data drawn just before it
+        let g1 = r.glyphs.iter().copied().max().unwrap_or(0);
+        if handle.iter().any(|z| *z > g1 && unclipped_data.contains(z)) {
+            handle.retain(|z| *z > g1 || !unclipped_data.contains(z));
         }
         if handle.is_empty() {
             continue;

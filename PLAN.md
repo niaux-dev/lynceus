@@ -248,6 +248,17 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
 - Raster input will first be resolved into Scene primitives (lines, marks, text boxes), so
   the layout step and the extractors run on it unchanged. The Scene is the boundary between
   input type and extraction.
+- Every extractor reads figures drawn by matplotlib **and by ROOT** (Andi, 2026-12-08), and is
+  scored on both. What ROOT does differently, and where the shared tooling handles it:
+  - no clip path around the data (ROOT cuts the data itself): frames are also found as stroked
+    rectangles with ticks on two sides or more; data = unclipped primitives centred inside;
+    tick marks, legend handles and anything drawn on the legend box are taken out again
+    (`lynceus-layout`);
+  - ticks inside the frame, drawn twice, mirrored on top/right; error bars ending on the frame
+    edge are not ticks (tick colour, shared lengths, longest mostly-labelled length);
+  - exponents drawn before their base (`10^{-1}`): text runs are joined geometrically;
+  - log axes labelled only at 1 and 10: the minor ticks at 2..9 × 10^n decide the scale;
+  - legends: handle further left of the label, inside the data, drawn right after the label.
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 

@@ -234,23 +234,25 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
     return "".join(out)
 
 
-def gallery(eval_dir: Path | None) -> dict:
-    """Per kind: [{seed, dir, truth, extracted, result}] from tools/eval_extract.py --gallery."""
+def gallery(eval_dir: Path | None, sub: str = "") -> dict:
+    """Per kind: [{seed, dir, truth, extracted, result}] from tools/eval_extract.py --gallery
+    (in `eval_dir/sub/gallery`)."""
     found: dict = {}
-    root = eval_dir / "gallery" if eval_dir else None
+    root = eval_dir / sub / "gallery" if eval_dir else None
     if not root or not root.is_dir():
         return found
+    rel = f"eval/{sub}/gallery" if sub else "eval/gallery"
     for kd in sorted(p for p in root.iterdir() if p.is_dir()):
         for ex in sorted(p for p in kd.iterdir() if (p / "extracted.mneme.json").is_file()):
             found.setdefault(kd.name, []).append({
-                "seed": int(ex.name), "dir": f"eval/gallery/{kd.name}/{ex.name}",
+                "seed": int(ex.name), "dir": f"{rel}/{kd.name}/{ex.name}",
                 "truth": json.loads((ex / "truth.mneme.json").read_text()),
                 "extracted": json.loads((ex / "extracted.mneme.json").read_text()),
                 "result": json.loads((ex / "result.json").read_text())})
     return found
 
 
-def _gallery_block(kind: str, items: list) -> str:
+def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
     """Truth and extraction side by side as Polyidus flip cards: the back of each card is the
     item's Mneme record (stage, method, sources, links)."""
     if not items:
@@ -259,8 +261,8 @@ def _gallery_block(kind: str, items: list) -> str:
         return '<p class="empty">Flip cards need the polyidus package (pip install ".[site]").</p>'
     anchors = {}
     for g in items:
-        anchors[g["truth"]["record"]["id"]] = f'#truth-{kind}-{g["seed"]}'
-        anchors[g["extracted"]["record"]["id"]] = f'#extr-{kind}-{g["seed"]}'
+        anchors[g["truth"]["record"]["id"]] = f'#truth-{style}-{kind}-{g["seed"]}'
+        anchors[g["extracted"]["record"]["id"]] = f'#extr-{style}-{kind}-{g["seed"]}'
 
     def link_href(rel, target):
         return anchors.get(target)
@@ -274,12 +276,12 @@ def _gallery_block(kind: str, items: list) -> str:
                           alt=f"{kind} test figure, seed {g['seed']}",
                           title=f"Test figure, seed {g['seed']} · truth",
                           downloads=[("truth item", f'{g["dir"]}/truth.mneme.json')],
-                          link_href=link_href, attrs={"id": f'truth-{kind}-{g["seed"]}'})
+                          link_href=link_href, attrs={"id": f'truth-{style}-{kind}-{g["seed"]}'})
         e = polyidus.card(g["extracted"], figure_html=item_svg(g["extracted"]),
                           title=f"Lynceus extraction ({res.get('extractor', '?')})",
                           note=f"Redrawn from the extracted item: {verdict}{flag}.",
                           downloads=[("extracted item", f'{g["dir"]}/extracted.mneme.json')],
-                          link_href=link_href, attrs={"id": f'extr-{kind}-{g["seed"]}'})
+                          link_href=link_href, attrs={"id": f'extr-{style}-{kind}-{g["seed"]}'})
         rows.append(f'<div class="pair cards">{t}{e}</div>')
     return ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
             'Turn a card with its icon to see the record: the truth item is stage '
@@ -346,8 +348,11 @@ def _extract_table(k: dict, ex: dict | None) -> str:
     return head + f'<table class="eval"><tr>{hs}</tr><tr>{cs}</tr></table>' + tail
 
 
-def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None,
-               gal: list | None = None) -> str:
+STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
+
+
+def _kind_card(k: dict, fx: list, runs: list) -> str:
+    """runs: per renderer (label, axes eval, data eval, gallery examples) of this kind."""
     chips = _chip("vector", k["vector"]) + _chip("raster", k["raster"])
     ms = f'<span class="count">{_e(k["milestone"])}</span>' if k["milestone"] else ""
     body = ""
@@ -363,7 +368,12 @@ def _kind_card(k: dict, fx: list, ev: dict | None = None, ex: dict | None = None
             f'{st["paths"]} paths · {st["glyphs"]} glyphs · <a href="{f["dir"]}/scene.json">JSON</a></figcaption></figure></div>')
     if not body:
         body = '<p class="empty">No fixture for this kind yet.</p>'
-    score = _axes_table(ev) + _extract_table(k, ex) + _gallery_block(k["kind"], gal or [])
+    score = ""
+    for key, label, ev, ex, gal in runs:
+        if not (ev or ex or gal):
+            continue
+        part = _axes_table(ev) + _extract_table(k, ex) + _gallery_block(k["kind"], gal or [], key)
+        score += f'<h4 class="renderer">Figures drawn by {_e(label)}</h4>{part}' if len(runs) > 1 else part
     return (f'<article class="kind" id="plots-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
             f'{ms}<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}.</p>'
             f'{body}{score}</article>')
@@ -379,15 +389,21 @@ def _logo() -> str:
 
 def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
            extracts: dict | None = None, gal: dict | None = None) -> str:
+    """evals, extracts, gal: per renderer key (STYLES), the reports and gallery examples."""
     inv = lynceus.inventory()
     kinds = inv["plots"]
     nav = "".join(f'<a href="#plots-{_e(k["kind"])}">{_e(k["kind"])}</a>' for k in kinds)
-    ev = (evals or {}).get("kinds", {})
-    ex = (extracts or {}).get("kinds", {})
-    gal = gal or {}
-    cards = "".join(_kind_card(k, found.get(k["kind"], []), ev.get(k["kind"]), ex.get(k["kind"]),
-                               gal.get(k["kind"])) for k in kinds)
-    head = polyidus.assets() if polyidus is not None and any(gal.values()) else ""
+    evals, extracts, gal = evals or {}, extracts or {}, gal or {}
+    present = [st for st in STYLES if st[0] in evals or st[0] in extracts or gal.get(st[0])] or STYLES[:1]
+
+    def runs(kind):
+        return [(key, label, (evals.get(key) or {}).get("kinds", {}).get(kind),
+                 (extracts.get(key) or {}).get("kinds", {}).get(kind), (gal.get(key) or {}).get(kind))
+                for key, _, label in present]
+
+    cards = "".join(_kind_card(k, found.get(k["kind"], []), runs(k["kind"])) for k in kinds)
+    any_cards = any(v for g in gal.values() for v in g.values())
+    head = polyidus.assets() if polyidus is not None and any_cards else ""
     n_avail = sum(k["vector"] == "available" for k in kinds)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     short = commit[:7] if commit else "local"
@@ -402,14 +418,17 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
     out.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ASSETS, out / "assets", dirs_exist_ok=True)
     found = fixtures(out)
-    evals = extracts = None
+    evals, extracts, gal = {}, {}, {}
     if eval_dir and eval_dir.is_dir():
-        if (eval_dir / "axes.json").is_file():
-            evals = json.loads((eval_dir / "axes.json").read_text())
-        if (eval_dir / "extract.json").is_file():
-            extracts = json.loads((eval_dir / "extract.json").read_text())
+        for key, sub, _ in STYLES:
+            d = eval_dir / sub
+            if (d / "axes.json").is_file():
+                evals[key] = json.loads((d / "axes.json").read_text())
+            if (d / "extract.json").is_file():
+                extracts[key] = json.loads((d / "extract.json").read_text())
+            gal[key] = gallery(eval_dir, sub)
         shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
-    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gallery(eval_dir)))
+    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
 
@@ -479,6 +498,7 @@ table.eval td.bad {{ color:var(--accent); font-weight:600; }}
 footer {{ border-top:1px solid var(--line); color:var(--muted); font-size:12px; font-family:var(--mono); }}
 footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
 .pair.cards {{ align-items:start; margin-top:10px; }}
+h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-weight:500; border-top:1px solid var(--line); padding-top:10px; }}
 </style>
 </head>
 <body>
@@ -488,8 +508,8 @@ footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
   <div>
     <h1>Extractor scoreboard</h1>
     <p>Which plot kinds Lynceus can read back into numbers, and how well, scored on test figures
-       whose numbers are known. Until the extractors land, each kind shows what the scene layer
-       reads from a test figure's vector PDF, redrawn next to the figure's PNG.</p>
+       whose numbers are known, drawn both by matplotlib and by ROOT. Each kind also shows what
+       the scene layer reads from a test figure's vector PDF, redrawn next to the figure's PNG.</p>
     <div class="stats"><div><b>{kinds}</b>plot kinds</div><div><b>{avail}</b>vector extractors</div>
       <div><b>{fixtures}</b>fixtures</div><span class="rule"></span>
       <div><a href="{repo}">niaux-dev/lynceus</a> {version}<br><a href="{repo}/blob/main/docs/extractors.md">inventory</a> · <a href="{repo}/blob/main/PLAN.md">plan</a></div></div>

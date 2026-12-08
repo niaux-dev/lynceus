@@ -1,0 +1,56 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "markers",
+    "style": "root",
+    "style_choices": {
+      "palette": "petroff6",
+      "font": "helvetica",
+      "font_size": 11.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "end_caps": false,
+      "open_markers": false,
+      "legend_frame": true,
+      "series": [
+        {
+          "name": "pitch 25 um",
+          "color": "#5790fc",
+          "marker": 20
+        },
+        {
+          "name": "Layout B",
+          "color": "#f89c20",
+          "marker": 21
+        },
+        {
+          "name": "single electrons",
+          "color": "#e42536",
+          "marker": 22
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:d948251fc2a33d3a4e0e86cfd945e122b7bf52ef72d5a115930d18b19bb6c9fe",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:df5f83849d848a741a9feaa231d973fec9894d643e28d88e47c8a212fc0376e6",
+    "specs/fig01.json": "sha256:c5e64e798baeba5918fb50201f5b9677ca61a122e165c6b89bdb375a33f44c8c"
+  }
+}

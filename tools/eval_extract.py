@@ -159,9 +159,11 @@ def evaluate(bundle: Path, kind: str) -> dict:
     r = compare(series, ext, spec)
     r["seed"] = truth["seed"]
     r["extractor"] = ext["extractor"] if ext else None
-    # flagged without truth: bins the extractor itself marks as approximate
-    r["flagged"] = bool(ext) and any(b.get("approx") for p in ext["panels"] for s in p["series"]
-                                     for b in s.get("bins", []))
+    # flagged without truth: bins the extractor itself marks as approximate, points whose
+    # error bar is not fully drawn
+    r["flagged"] = bool(ext) and any(
+        any(b.get("approx") for b in s.get("bins", [])) or any(q.get("err_partial") for q in s.get("points", []))
+        for p in ext["panels"] for s in p["series"])
     r["ok"] = (not r.get("error") and r["found"] == r["series"] and r["count_ok"] == r["series"]
                and r["spurious"] == 0 and r["max_err"] < TOL)
     return r
@@ -242,6 +244,8 @@ def main(argv=None) -> int:
     ap.add_argument("--seeds", default="1-20", help="range a-b")
     ap.add_argument("--kinds", default="", help="comma-separated; default: every kind with an extractor")
     ap.add_argument("--out", type=Path, default=Path("eval"))
+    ap.add_argument("--style", default="matplotlib",
+                    help="renderer of the test figures (matplotlib, root); the root style needs PyROOT")
     ap.add_argument("--check", type=Path, help="thresholds JSON; exit 1 if a kind falls below")
     ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
                     "with truth and extracted Mneme items, for the site")
@@ -253,12 +257,12 @@ def main(argv=None) -> int:
     kinds = [k for k in args.kinds.split(",") if k] or list(TRUTH)
     report = {"schema": SCHEMA, "lynceus_version": lynceus.__version__,
               "perdix_commit": (Path(__file__).resolve().parent.parent / "tests/eval/perdix-commit.txt").read_text().strip(),
-              "seeds": [a, b], "tolerance": TOL, "kinds": {}}
+              "style": args.style, "seeds": [a, b], "tolerance": TOL, "kinds": {}}
     with tempfile.TemporaryDirectory() as tmp:
         for kind in kinds:
             results = []
             for seed in range(a, b + 1):
-                bundle = generate_plot(seed, kind, Path(tmp))
+                bundle = generate_plot(seed, kind, Path(tmp), style=args.style)
                 results.append(evaluate(bundle, kind))
                 if args.gallery and seed < a + args.gallery_n:
                     export_example(bundle, kind, results[-1], args.gallery)

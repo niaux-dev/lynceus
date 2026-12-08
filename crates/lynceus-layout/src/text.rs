@@ -106,13 +106,23 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
         })
         .collect();
 
+    // Runs are built geometrically, not in drawing order (renderers differ: ROOT draws the
+    // exponent of "10^{-1}" first, right to left). A run starts at a glyph that no other
+    // glyph leads into; the next glyph is the one whose origin is nearest the pen.
+    let n = glyphs.len();
+    let has_pred: Vec<bool> = (0..n)
+        .map(|k| (0..n).any(|p| p != k && leads_into(&glyphs[p], &glyphs[k])))
+        .collect();
+    let mut taken = vec![false; n];
     let mut out: Vec<TextRun> = Vec::new();
-    let mut i = 0;
-    while i < glyphs.len() {
+    let starts: Vec<usize> = (0..n).filter(|k| !has_pred[*k]).chain(0..n).collect();
+    for i in starts {
+        if taken[i] {
+            continue;
+        }
+        taken[i] = true;
         let g0 = &glyphs[i];
         let (base, angle, size) = (g0.o, g0.angle, g0.size);
-        // run-local frame: u along the baseline, v up
-        let local = |p: [f64; 2]| rot([p[0] - base[0], p[1] - base[1]], -angle);
         let mut pen = g0.adv;
         let mut vmin = -0.25 * size;
         let mut vmax = 0.8 * size;
@@ -121,29 +131,24 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
             script: Script::Normal,
         }];
         let mut zs = vec![g0.z];
-        let mut j = i + 1;
-        while j < glyphs.len() {
-            let g = &glyphs[j];
-            if (g.angle - angle).abs() > 0.5 || g.color != g0.color {
-                break;
-            }
-            let [u, v] = local(g.o);
-            if (u - pen).abs() > 0.35 * size {
-                break;
-            }
-            let r = g.size / size;
-            let script = if r > 0.9 {
-                if v.abs() > 0.1 * size {
-                    break;
+        loop {
+            let mut best: Option<(f64, usize, Script, f64, f64)> = None;
+            for (k, g) in glyphs.iter().enumerate() {
+                if taken[k] {
+                    continue;
                 }
-                Script::Normal
-            } else if v > 0.15 * size && v < 0.8 * size {
-                Script::Super
-            } else if v < -0.05 * size && v > -0.5 * size {
-                Script::Sub
-            } else {
+                if let Some((script, u, v)) = join(base, angle, size, pen, g0.color, g) {
+                    let d = (u - pen).abs();
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, k, script, u, v));
+                    }
+                }
+            }
+            let Some((_, k, script, u, v)) = best else {
                 break;
             };
+            let g = &glyphs[k];
+            taken[k] = true;
             vmin = vmin.min(v - 0.25 * g.size);
             vmax = vmax.max(v + 0.8 * g.size);
             match parts.last_mut() {
@@ -155,7 +160,6 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
             }
             pen = u + g.adv;
             zs.push(g.z);
-            j += 1;
         }
         // bounding box of the run's local rectangle, back in page coordinates
         let corners = [[0.0, vmin], [pen, vmin], [pen, vmax], [0.0, vmax]].map(|c| {
@@ -186,9 +190,56 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
                 glyphs: zs,
             });
         }
-        i = j;
     }
     out
+}
+
+/// Does glyph `p` lead into glyph `g` (g continues p's run)? Also when p is a sub- or
+/// superscript and g goes back to the bigger baseline ("V_{bias} [V]").
+fn leads_into(p: &G, g: &G) -> bool {
+    if join(p.o, p.angle, p.size, p.adv, p.color, g).is_some() {
+        return true;
+    }
+    if g.size < 1.1 * p.size || (g.angle - p.angle).abs() > 0.5 || g.color != p.color {
+        return false;
+    }
+    let [u, dv] = rot([g.o[0] - p.o[0], g.o[1] - p.o[1]], -p.angle);
+    let s = g.size;
+    (u - p.adv).abs() <= 0.35 * s
+        && ((-0.8 * s..-0.15 * s).contains(&dv) || (0.05 * s..0.5 * s).contains(&dv))
+}
+
+/// Does glyph `g` continue a run with baseline origin `base`, angle and normal font size
+/// `size`, whose pen is at `pen` (along the baseline)? Gives its script and local (u, v).
+fn join(
+    base: [f64; 2],
+    angle: f64,
+    size: f64,
+    pen: f64,
+    color: &str,
+    g: &G,
+) -> Option<(Script, f64, f64)> {
+    if (g.angle - angle).abs() > 0.5 || g.color != color {
+        return None;
+    }
+    let [u, v] = rot([g.o[0] - base[0], g.o[1] - base[1]], -angle);
+    if (u - pen).abs() > 0.35 * size {
+        return None;
+    }
+    let r = g.size / size;
+    let script = if r > 0.9 {
+        if v.abs() > 0.1 * size {
+            return None;
+        }
+        Script::Normal
+    } else if v > 0.15 * size && v < 0.8 * size {
+        Script::Super
+    } else if v < -0.05 * size && v > -0.5 * size {
+        Script::Sub
+    } else {
+        return None;
+    };
+    Some((script, u, v))
 }
 
 fn display(parts: &[Part]) -> String {

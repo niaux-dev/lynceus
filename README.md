@@ -76,16 +76,19 @@ item = lynceus.extract_item("fig01.pdf", "line", confidentiality="internal:my-gr
 The test figures, and the numbers they were drawn from, are generated with
 [Perdix](https://github.com/niaux-dev/perdix), a generator of plots with known truth. Perdix is
 used only in the tests and the evaluation; Lynceus itself does not depend on it or know who drew
-a figure. The fixtures in `tests/fixtures/perdix` are committed, so the tests need no Perdix
-install.
+a figure. The fixtures in `tests/fixtures/perdix` (drawn by matplotlib) and
+`tests/fixtures/perdix-root` (the same figures drawn by ROOT) are committed, so the tests need no
+Perdix or ROOT install. Every extractor must read both.
 
 The evaluation generates fresh test figures (Perdix pinned in `tests/eval/perdix-commit.txt`) and
 scores Lynceus against their truth; CI runs it on every PR and the site shows the results:
 
 ```bash
-pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+pip install "perdix[root] @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
 python tools/eval_axes.py --seeds 1-50 --out eval/      # axis recovery per plot kind
 python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery  # data recovery per extractor
+python tools/eval_axes.py --style root --seeds 1-50 --out eval/root/ --kinds line,markers,hist1d  # ROOT-drawn
+python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery
 python tools/build_site.py --out _site/ --eval eval/
 ```
 

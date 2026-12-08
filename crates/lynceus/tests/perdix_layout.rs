@@ -1,5 +1,6 @@
 //! Layout checks against the committed Perdix fixtures: the axes' scale, limits and titles
-//! and the legend entries must match what Perdix recorded for the figure.
+//! and the legend entries must match what Perdix recorded for the figure, for the figures drawn
+//! by matplotlib (`perdix`) and by ROOT (`perdix-root`).
 
 use std::path::{Path, PathBuf};
 
@@ -11,8 +12,8 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn bundle(kind: &str) -> PathBuf {
-    root().join(format!("tests/fixtures/perdix/plot_{kind}_000003"))
+fn bundle(dir: &str, kind: &str) -> PathBuf {
+    root().join(format!("tests/fixtures/{dir}/plot_{kind}_000003"))
 }
 
 fn json(p: PathBuf) -> Value {
@@ -20,7 +21,11 @@ fn json(p: PathBuf) -> Value {
 }
 
 fn load(kind: &str) -> (Layout, Value, Value) {
-    let b = bundle(kind);
+    load_in("perdix", kind)
+}
+
+fn load_in(dir: &str, kind: &str) -> (Layout, Value, Value) {
+    let b = bundle(dir, kind);
     let l = lynceus::layout_file(b.join("figures/fig01.pdf"), &Options::default()).unwrap();
     (
         l,
@@ -37,8 +42,17 @@ fn lim_err(got: [f64; 2], want: &Value, scale: Scale) -> f64 {
     ((t(got[0]) - t(w[0])).abs()).max((t(got[1]) - t(w[1])).abs()) / span
 }
 
+/// Title without script markup (ROOT draws "V_bias" with a real subscript: "V_{bias}").
+fn plain(t: Option<&str>) -> Option<String> {
+    t.map(|t| t.replace(['{', '}'], ""))
+}
+
 fn check_axes(kind: &str) {
-    let (l, _, spec) = load(kind);
+    check_axes_in("perdix", kind, 1e-6);
+}
+
+fn check_axes_in(dir: &str, kind: &str, tol: f64) {
+    let (l, _, spec) = load_in(dir, kind);
     assert_eq!(l.frames.len(), 1, "{kind}: one axes frame");
     let f = &l.frames[0];
     for (side, key) in [(Side::Bottom, "x"), (Side::Left, "y")] {
@@ -65,14 +79,14 @@ fn check_axes(kind: &str) {
         );
         let err = lim_err(ax.lim.unwrap(), &want["lim"], scale);
         assert!(
-            err < 1e-6,
+            err < tol,
             "{kind} {key}: limits {:?} vs {}, error {err}",
             ax.lim,
             want["lim"]
         );
         assert_eq!(
-            ax.title.as_deref(),
-            want["label"].as_str(),
+            plain(ax.title.as_deref()),
+            plain(want["label"].as_str()),
             "{kind} {key}: title"
         );
     }
@@ -82,6 +96,40 @@ fn check_axes(kind: &str) {
 fn axes_match_truth() {
     for kind in ["line", "markers", "hist1d", "scatter"] {
         check_axes(kind);
+    }
+}
+
+/// ROOT draws without clip paths, with ticks inside the frame (on all sides), and writes
+/// coordinates with fewer digits.
+#[test]
+fn axes_match_truth_root() {
+    for kind in ["line", "markers", "hist1d"] {
+        check_axes_in("perdix-root", kind, 1e-5);
+    }
+}
+
+#[test]
+fn legend_names_root() {
+    for kind in ["line", "markers", "hist1d"] {
+        let (l, truth, spec) = load_in("perdix-root", kind);
+        if truth["figure"]["style_choices"]["legend"] == false {
+            assert!(l.legends.is_empty(), "{kind}: no legend drawn");
+            continue;
+        }
+        let want: Vec<String> = match truth["figure"]["style_choices"]["series"].as_array() {
+            Some(series) => series
+                .iter()
+                .map(|s| s["name"].as_str().unwrap().to_string())
+                .collect(),
+            None => vec![spec["series"][0]["name"].as_str().unwrap().to_string()],
+        };
+        assert_eq!(l.legends.len(), 1, "{kind}: one legend");
+        let names: Vec<String> = l.legends[0]
+            .entries
+            .iter()
+            .map(|e| e.label.clone())
+            .collect();
+        assert_eq!(names, want, "{kind}: legend labels");
     }
 }
 

@@ -64,14 +64,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: pip install .
-      - name: Install the test-figure generator (testing only)
-        run: pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+      - name: Install the test-figure generator, with its ROOT style (testing only)
+        run: pip install "perdix[root] @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
       - name: Axis recovery on every test plot kind
         run: python tools/eval_axes.py --seeds 1-50 --out eval/ --check tests/eval/axes-thresholds.json
       - name: Data recovery of every extractor
         run: >
           python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery
           --check tests/eval/extract-thresholds.json
+      # Every extractor reads figures drawn by ROOT as well (no clip paths, ticks inside the
+      # frame, error bars cut at the frame edge): same evaluations on ROOT-drawn test figures.
+      - name: Axis recovery, ROOT-drawn figures
+        run: >
+          python tools/eval_axes.py --style root --seeds 1-50 --out eval/root/
+          --kinds "$(python -c 'import json; print(",".join(json.load(open("tests/eval/axes-thresholds-root.json"))["all"]))')"
+          --check tests/eval/axes-thresholds-root.json
+      - name: Data recovery of every extractor, ROOT-drawn figures
+        run: >
+          python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery
+          --check tests/eval/extract-thresholds-root.json
       - uses: actions/upload-artifact@v4
         with:
           name: eval
