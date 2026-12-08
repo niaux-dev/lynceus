@@ -1,0 +1,72 @@
+{
+  "id": "fig01",
+  "kind": "ratio",
+  "x": {
+    "quantity": {
+      "name": "deposited charge",
+      "symbol": "Q",
+      "unit": "ke",
+      "lo": 0.0,
+      "hi": 60.0,
+      "log": false
+    },
+    "label": "Q [ke]",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      60.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 1998.0,
+      "log": true
+    },
+    "label": "Entries / 3 ke",
+    "scale": "log",
+    "lim": [
+      0.5,
+      9990.0
+    ]
+  },
+  "series": [
+    {
+      "name": "prediction",
+      "generator": {
+        "shape": "gauss_on_exp",
+        "mu": 0.6416568652447912,
+        "sigma": 0.04387188103167819,
+        "frac": 0.2664811306509757,
+        "tau": 0.5949110237278952,
+        "tilt": 0.08181156433765902,
+        "norm": 0.948796799422068,
+        "n_expected": 13095
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    6.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "data_name": "cosmic data",
+    "prediction_name": "nominal model",
+    "ratio_axis": {
+      "label": "Data / Pred.",
+      "lim": [
+        0.5,
+        1.5
+      ]
+    },
+    "height_ratios": [
+      3,
+      1
+    ]
+  }
+}

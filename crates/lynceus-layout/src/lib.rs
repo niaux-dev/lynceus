@@ -191,6 +191,42 @@ pub fn layout(scene: &Scene) -> Layout {
             title(f.bbox, ax, &texts, &mut used);
         }
     }
+    // grid lines run at ticks: a line across the frame elsewhere is data (an error bar as
+    // long as the frame is high)
+    for f in &mut frames {
+        let ticks = |sides: [Side; 2]| -> Vec<f64> {
+            f.axes
+                .iter()
+                .filter(|a| sides.contains(&a.side))
+                .flat_map(|a| a.ticks.iter().map(|t| t.pos))
+                .collect()
+        };
+        let (xt, yt) = (
+            ticks([Side::Bottom, Side::Top]),
+            ticks([Side::Left, Side::Right]),
+        );
+        let [x0, y0, x1, y1] = f.bbox;
+        // at a tick, or on the frame's own edge (frame outlines drawn as single strokes)
+        let near = |v: f64, ts: &[f64], e: [f64; 2]| {
+            ts.is_empty() || ts.iter().chain(&e).any(|t| (t - v).abs() < 0.05)
+        };
+        let (grid, moved): (Vec<usize>, Vec<usize>) =
+            f.grid.iter().partition(|z| match &scene.primitives[**z] {
+                Primitive::Path { segs, .. } => segment(segs).is_none_or(|(a, b)| {
+                    if (a[0] - b[0]).abs() < 1e-3 {
+                        near(a[0], &xt, [x0, x1])
+                    } else {
+                        near(a[1], &yt, [y0, y1])
+                    }
+                }),
+                _ => true,
+            });
+        if !moved.is_empty() {
+            f.grid = grid;
+            f.data.extend(moved);
+            f.data.sort_unstable();
+        }
+    }
     // in an unclipped frame the tick marks drawn inward sit among the data: take out every
     // mark at a tick (axes are often drawn twice, so not only the tick's own z)
     for f in frames.iter_mut().filter(|f| f.clips.is_empty()) {
@@ -726,11 +762,14 @@ fn axis(
             // tick length + label pad (matplotlib: 3.5 pt) + a little
             let reach = out_len + 0.6 * r.size + 4.0;
             let half_w = 0.5 * (rx1 - rx0) + 0.3 * r.size;
+            // a bottom/top label reaches into the frame's x span; the y labels of a
+            // panel below (ratio plots) end left of it
+            let inside_x = rx1 > x0 + 0.5 && rx0 < x1 - 0.5;
             let d = match side {
-                Side::Bottom if ry1 < y0 + 0.5 && ry1 > y0 - reach => {
+                Side::Bottom if ry1 < y0 + 0.5 && ry1 > y0 - reach && inside_x => {
                     ((cx - t.pos).abs() < half_w).then(|| (cx - t.pos).abs())
                 }
-                Side::Top if ry0 > y1 - 0.5 && ry0 < y1 + reach => {
+                Side::Top if ry0 > y1 - 0.5 && ry0 < y1 + reach && inside_x => {
                     ((cx - t.pos).abs() < half_w).then(|| (cx - t.pos).abs())
                 }
                 Side::Left if rx1 < x0 + 0.5 && rx1 > x0 - reach => {

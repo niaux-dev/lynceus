@@ -1,0 +1,169 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:f1e9a6f23debffaccd87258531e9feb50bb125f68425223e10a6fd844d697dfe",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T13:03:28Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_ratio_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_ratio_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_ratio_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_ratio_000003/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T13:03:28Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_ratio_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_ratio_000003/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:ccca65009eb96fe65a9b411c330794bf07614fc799b854ab67d4eebd1628079e",
+    "hash": "sha256:cdbaa8afbdef46c1153a5cd68c05a09ae986a6c0711cc755e62f1ed6d4af6556"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "ratio",
+  "panels": [
+   {
+    "x": {
+     "label": "Q [ke]",
+     "quantity": "deposited charge",
+     "symbol": "Q",
+     "unit": "ke",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      60.0
+     ]
+    },
+    "y": {
+     "label": "Entries / 3 ke",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "log",
+     "lim": [
+      0.5,
+      9990.0
+     ]
+    }
+   },
+   {
+    "x": {
+     "label": "Q [ke]",
+     "quantity": "deposited charge",
+     "symbol": "Q",
+     "unit": "ke",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      60.0
+     ]
+    },
+    "y": {
+     "label": "Data / Pred.",
+     "quantity": "data / prediction",
+     "scale": "linear",
+     "lim": [
+      0.5,
+      1.5
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "nominal model",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "cosmic data",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "cosmic data / nominal model",
+    "mark": "markers",
+    "panel": 1,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "height_ratios": [
+    3,
+    1
+   ]
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+  "x": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 1.5, 4.5, 7.5, 10.5, 13.5, 16.5, 19.5, 22.5, 25.5, 28.5, 31.5, 34.5, 37.5, 40.5, 43.5, 46.5, 49.5, 52.5, 55.5, 58.5, 1.5, 4.5, 7.5, 10.5, 13.5, 16.5, 19.5, 22.5, 25.5, 28.5, 31.5, 34.5, 37.5, 40.5, 43.5, 46.5, 49.5, 52.5, 55.5, 58.5],
+  "x_lo": [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  "x_hi": [3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0, 60.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  "y": [812.35, 758.05, 692.92, 652.39, 599.25, 551.4, 506.07, 459.75, 428.6, 396.42, 443.03, 934.77, 1883.95, 1580.6, 597.36, 273.0, 222.65, 208.87, 193.89, 179.58, 896.0, 870.0, 740.0, 696.0, 649.0, 578.0, 558.0, 510.0, 469.0, 387.0, 453.0, 984.0, 1998.0, 1611.0, 650.0, 249.0, 240.0, 206.0, 191.0, 165.0, 1.102973, 1.147682, 1.067944, 1.066847, 1.08302, 1.048241, 1.102614, 1.109299, 1.09426, 0.976237, 1.022504, 1.052665, 1.060538, 1.019233, 1.088121, 0.912088, 1.077925, 0.986259, 0.985095, 0.918811],
+  "ey_lo": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 29.93325909419153, 29.49576240750525, 27.202941017470888, 26.38181191654584, 25.475478405713993, 24.041630560342615, 23.62202362203543, 22.58317958127243, 21.656407827707714, 19.672315572906, 21.283796653792763, 31.368774282716245, 44.69899327725402, 40.13726448077895, 25.495097567963924, 15.7797338380595, 15.491933384829668, 14.352700094407323, 13.820274961085254, 12.84523257866513, 0.036848, 0.03891, 0.039258, 0.040439, 0.042512, 0.043601, 0.046677, 0.049121, 0.050528, 0.049625, 0.048041, 0.033558, 0.023726, 0.025394, 0.04268, 0.057801, 0.06958, 0.068716, 0.071279, 0.071529],
+  "ey_hi": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 29.93325909419153, 29.49576240750525, 27.202941017470888, 26.38181191654584, 25.475478405713993, 24.041630560342615, 23.62202362203543, 22.58317958127243, 21.656407827707714, 19.672315572906, 21.283796653792763, 31.368774282716245, 44.69899327725402, 40.13726448077895, 25.495097567963924, 15.7797338380595, 15.491933384829668, 14.352700094407323, 13.820274961085254, 12.84523257866513, 0.036848, 0.03891, 0.039258, 0.040439, 0.042512, 0.043601, 0.046677, 0.049121, 0.050528, 0.049625, 0.048041, 0.033558, 0.023726, 0.025394, 0.04268, 0.057801, 0.06958, 0.068716, 0.071279, 0.071529]
+ }
+}

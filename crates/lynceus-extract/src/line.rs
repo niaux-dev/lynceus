@@ -25,7 +25,7 @@ impl Extractor for Polyline {
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
         let mut out = Extraction::new(self.kind(), self.name(), scene);
         for frame in &layout.frames {
-            let Some(map) = Mapper::for_frame(frame) else {
+            let Some(map) = Mapper::for_frame_in(layout, frame) else {
                 continue;
             };
             let (series, ignored) = read_frame(scene, layout, frame.id, &frame.data, &map);
@@ -44,7 +44,11 @@ impl Extractor for Polyline {
         }
         if out.panels.is_empty() {
             return Err(
-                if layout.frames.iter().any(|f| Mapper::for_frame(f).is_some()) {
+                if layout
+                    .frames
+                    .iter()
+                    .any(|f| Mapper::for_frame_in(layout, f).is_some())
+                {
                     ExtractError::NoData("no polylines or markers in any frame".into())
                 } else {
                     ExtractError::NoFrame

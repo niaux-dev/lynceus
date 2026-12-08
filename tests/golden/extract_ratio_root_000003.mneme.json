@@ -1,0 +1,150 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor ratio/panels; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): 14 points of \"cosmic data\", 3 points of \"series 2\"",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:7237ad858961643545e627b12b96901d9beaf7c705fc38dd208926a6700ede27"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:cc0c4d1038b5ddb7809e8bbcd957c165edbd21b450ca3213d32fbd9d799697a5",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:50ec8010d50110deb6662a05eae23a20ed225e37696eee91dca81b05d76d1b8d",
+       "prev": "sha256:bc721b9d4d5b7843f0823c87cdeabe43e4496fb1b74a47297dc1e8235fc31771",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "ratio",
+   "panels": [
+     {
+       "x": {
+         "label": "Q [ke]",
+         "lim": [
+           2.46716227694e-15,
+           60.0
+         ],
+         "scale": "linear",
+         "symbol": "Q",
+         "unit": "ke"
+       },
+       "y": {
+         "label": "Entries / 3 ke",
+         "lim": [
+           0.499996282731,
+           9989.69025208
+         ],
+         "scale": "log",
+         "symbol": "Entries / 3 ke",
+         "unit": ""
+       }
+     },
+     {
+       "x": {
+         "label": "Q [ke]",
+         "lim": [
+           2.46716227694e-15,
+           60.0
+         ],
+         "scale": "linear",
+         "symbol": "Q",
+         "unit": "ke"
+       },
+       "y": {
+         "label": "Data / Pred.",
+         "lim": [
+           0.5,
+           1.5
+         ],
+         "scale": "linear",
+         "symbol": "Data / Pred.",
+         "unit": ""
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "hist",
+       "name": "nominal model",
+       "panel": 0,
+       "style": {
+         "color": "#5790fc"
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "cosmic data",
+       "panel": 0,
+       "style": {
+         "color": "#000000",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "series 2",
+       "panel": 1,
+       "style": {
+         "color": "#000000",
+         "marker": true
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+  "x": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1.5,4.5,7.5,10.5,13.5,16.5,19.5,22.5,25.5,28.5,31.5,34.5,37.5,40.5,43.5,46.5,49.5,52.5,55.5,58.5,1.5,4.5,7.5,10.5,13.5,16.5,19.5,22.5,25.5,28.5,31.5,34.5,37.5,40.5,43.5,46.5,49.5,52.5,55.5,58.5],
+  "x_lo": [2.46716227694e-15,3.0,6.0,9.0,12.0,15.0,18.0,21.0,24.0,27.0,30.0,33.0,36.0,39.0,42.0,45.0,48.0,51.0,54.0,57.0,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "x_hi": [3.0,6.0,9.0,12.0,15.0,18.0,21.0,24.0,27.0,30.0,33.0,36.0,39.0,42.0,45.0,48.0,51.0,54.0,57.0,60.0,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "y": [812.341407732,758.047530165,692.903265374,652.381843231,599.241361633,551.383618119,506.057444361,459.749543399,428.584741701,396.410602756,443.012758954,934.72890173,1883.94020164,1580.56137998,597.351827037,272.987824546,222.643296976,208.866214205,193.886440937,179.578069592,895.97047958,869.975417763,739.977880718,695.980789931,648.980367586,577.985621361,557.984574943,509.990886611,468.989209274,386.993358502,452.993528834,983.977124683,1997.9401827,1610.96136745,649.981147477,248.994818547,239.99607828,205.996200997,190.994712654,164.995508895,1.10297297297,1.14768158784,1.0679443506,1.06684684685,1.08302036411,1.04824089715,1.10261402027,1.10929945571,1.09426051051,0.976237331081,1.02250375375,1.05266516517,1.06053819444,1.01923282658,1.08812077703,0.912088494745,1.07792558183,0.986258915165,0.985095251502,0.918811467718],
+  "ey_lo": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,19.6685817912,null,null,null,null,null,15.7762704572,15.4964801404,14.348531547,13.815406035,12.8471875967,0.0368468468468,0.0389090653153,0.0392581644144,0.0404391891892,0.0425136073574,0.0436012575075,0.0466755818318,0.0491230292793,0.0505292792793,0.0496269707207,0.0480405405405,null,null,null,0.0426815878378,0.057801707958,0.0695809872372,0.0687176238739,0.0712776839339,0.0715291854354],
+  "ey_hi": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,19.6639298605,null,null,null,null,null,15.7758465498,15.4869748698,14.3567074105,13.8256882281,12.8438685878,0.0368468468468,0.0389100037538,0.0392591028529,0.0404391891892,0.0425126689189,0.0436021959459,0.0466765202703,0.049120213964,0.0505292792793,0.0496260322823,0.0480405405405,null,null,null,0.0426787725225,0.0577988926426,0.0695781719219,0.0687148085586,0.0712786223724,0.0715301238739]
+ }
+}
