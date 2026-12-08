@@ -1,0 +1,38 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "hist2d",
+    "style": "root",
+    "style_choices": {
+      "palette": "bird",
+      "font": "helvetica",
+      "font_size": 11.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "empty_bins_white": false,
+      "z_scale": "log"
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:c275356058930f2954f4952709a0845653309b074ac4fcfe91d3ac0c3b8ffe40",
+      "file": "mneme/fig01.mneme.parquet"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:209232d2b5f6e8235ff22ad5b5255fe65f651065461c174a97eb270d489effaa",
+    "specs/fig01.json": "sha256:38896d9050bfbb8d1b6ccbb7d53afa2d8c0c070f0b57521f2dd5d1ea8b57318b"
+  }
+}

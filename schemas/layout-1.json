@@ -4,6 +4,13 @@
   "description": "Layout of one figure.",
   "type": "object",
   "properties": {
+    "colour_bars": {
+      "description": "Colour bars (colour → value scales of 2D histograms, matrices, filled contours).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ColourBar"
+      }
+    },
     "frames": {
       "type": "array",
       "items": {
@@ -192,6 +199,48 @@
         "pos"
       ]
     },
+    "ColourBar": {
+      "description": "A colour bar.",
+      "type": "object",
+      "properties": {
+        "axis": {
+          "description": "The value axis along the strip.",
+          "$ref": "#/$defs/Axis"
+        },
+        "bbox": {
+          "description": "[x0, y0, x1, y1] of the strip.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "stops": {
+          "description": "Colours along the strip, low page coordinate first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Stop"
+          }
+        },
+        "z": {
+          "description": "z of the primitives the strip is drawn with.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "bbox",
+        "axis",
+        "stops",
+        "z"
+      ]
+    },
     "Frame": {
       "description": "An axes rectangle.",
       "type": "object",
@@ -357,6 +406,28 @@
         "left",
         "top",
         "right"
+      ]
+    },
+    "Stop": {
+      "description": "A colour and the page interval along the strip it covers.",
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string"
+        },
+        "hi": {
+          "type": "number",
+          "format": "double"
+        },
+        "lo": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "colour"
       ]
     },
     "Style": {

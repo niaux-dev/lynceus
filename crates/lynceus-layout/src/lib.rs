@@ -17,7 +17,9 @@ use lynceus_scene::{Primitive, Scene, Seg, round};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub mod colourbar;
 pub mod text;
+pub use colourbar::{ColourBar, Stop};
 pub use text::{Part, Script, TextRun};
 
 /// Schema identifier of the serialised layout.
@@ -30,6 +32,9 @@ pub struct Layout {
     pub texts: Vec<TextRun>,
     pub frames: Vec<Frame>,
     pub legends: Vec<Legend>,
+    /// Colour bars (colour → value scales of 2D histograms, matrices, filled contours).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colour_bars: Vec<ColourBar>,
     /// Text runs not used as tick label, axis title, offset or legend label (titles, annotations).
     pub other_texts: Vec<usize>,
 }
@@ -200,6 +205,12 @@ pub fn layout(scene: &Scene) -> Layout {
             }
         }
     }
+    // colour bars, with their own axes and titles (before the frames' titles: a frame's
+    // right axis looks into the same gap)
+    let mut colour_bars = colourbar::find(scene, &frames, &texts, &mut used);
+    for cb in &mut colour_bars {
+        title(cb.bbox, &mut cb.axis, &texts, &mut used);
+    }
     // text inside a frame (a legend, a panel label) is no axis title; bottom and left axes
     // take their titles first (the right axis of one panel and the left axis of the next
     // look for a title in the same gap)
@@ -354,6 +365,7 @@ pub fn layout(scene: &Scene) -> Layout {
         texts,
         frames,
         legends,
+        colour_bars,
         other_texts,
     }
 }
@@ -561,7 +573,7 @@ fn find_frames(scene: &Scene) -> Vec<Frame> {
         };
         for q in &scene.primitives {
             let (z, clip, qb) = match q {
-                Primitive::Path { z, clip, bbox, .. } | Primitive::Image { z, clip, bbox } => {
+                Primitive::Path { z, clip, bbox, .. } | Primitive::Image { z, clip, bbox, .. } => {
                     (*z, *clip, *bbox)
                 }
                 Primitive::Glyph { .. } => continue,
@@ -1177,11 +1189,12 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
                 let edge = labels.iter().map(|l| l.bbox[0]).fold(x0, f64::min);
                 (rx1 <= edge + 0.3 * r.size && rx1 > edge - 4.0 * r.size).then_some(edge - rx1)
             }
+            // ROOT's colour-bar title can reach into the widest labels' approximate boxes
             Side::Right
                 if (r.is_vertical() || (r.angle + 90.0).abs() < 1.0) && cy > y0 && cy < y1 =>
             {
                 let edge = labels.iter().map(|l| l.bbox[2]).fold(x1, f64::max);
-                (rx0 >= edge - 0.3 * r.size && rx0 < edge + 4.0 * r.size).then_some(rx0 - edge)
+                (rx0 >= edge - 0.6 * r.size && rx0 < edge + 4.0 * r.size).then_some(rx0 - edge)
             }
             _ => None,
         };
@@ -1581,6 +1594,23 @@ impl Layout {
                     labels
                 );
             }
+        }
+        for cb in &self.colour_bars {
+            let a = &cb.axis;
+            let cal = a.calibration.as_ref().map_or("-".into(), |c| {
+                let sc = match c.scale {
+                    Scale::Linear => "linear",
+                    Scale::Log => "log",
+                };
+                format!("{sc} residual={}pt n={}", c.residual_pt, c.n)
+            });
+            s += &format!(
+                "colour bar [{}] stops={} {cal} lim={} title={:?}\n",
+                cb.bbox.map(|v| v.to_string()).join(" "),
+                cb.stops.len(),
+                a.lim.map_or("-".into(), |l| format!("[{} {}]", l[0], l[1])),
+                a.title.as_deref().unwrap_or("-"),
+            );
         }
         for (i, l) in self.legends.iter().enumerate() {
             s += &format!("legend {i} frame={:?} box={:?}\n", l.frame, l.box_z);

@@ -26,7 +26,7 @@ See [PLAN.md](PLAN.md) for the plan.
   Shared by all extractors.
 - **Extractors** (milestone 3 on): one or more per plot kind, all on shared tooling (page→data
   mapping, primitive shapes, error bars, bin grids, series grouping, legend matching).
-  Available: `line`, `markers`, `hist1d`, `scatter`, `hist_stacked`, `band`, `profile`, `ratio`, `bar`, `twin_y` and `multipanel` (`lynceus extract --kind hist1d`); see
+  Available: `line`, `markers`, `hist1d`, `scatter`, `hist_stacked`, `band`, `profile`, `ratio`, `bar`, `twin_y`, `multipanel` and `hist2d` (`lynceus extract --kind hist1d`); see
   [docs/extractors.md](docs/extractors.md).
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,

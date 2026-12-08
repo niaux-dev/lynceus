@@ -78,6 +78,33 @@
         "is_rect"
       ]
     },
+    "ImagePixels": {
+      "description": "Pixel colours of an image, row by row from the top, as \"#rrggbb\".",
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rgb": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "width": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "rgb"
+      ]
+    },
     "Paint": {
       "description": "A colour with opacity.",
       "type": "object",
@@ -233,7 +260,7 @@
           ]
         },
         {
-          "description": "A raster image (content not kept, only where it is).",
+          "description": "A raster image: where it is, and the pixel colours of a small one (a colour bar).",
           "type": "object",
           "properties": {
             "bbox": {
@@ -252,6 +279,16 @@
               ],
               "format": "uint",
               "minimum": 0
+            },
+            "pixels": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ImagePixels"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "type": {
               "type": "string",

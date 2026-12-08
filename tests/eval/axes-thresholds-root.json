@@ -4,6 +4,7 @@
   "band": 1.0,
   "bar": 1.0,
   "hist1d": 1.0,
+  "hist2d": 1.0,
   "hist_stacked": 0.98,
   "line": 1.0,
   "markers": 1.0,

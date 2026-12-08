@@ -21,6 +21,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import sys
 import tempfile
 from collections import Counter
@@ -174,6 +175,13 @@ def multipanel_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return out
 
 
+def hist2d_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with x_edges, y_edges and counts[ix][iy]: one grid of cells, the colour scale in
+    the spec's extra (z_label, z_scale)."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    return [{"name": spec["series"][0]["name"], "cells": d}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -186,6 +194,7 @@ TRUTH = {
     "bar": bar_truth,
     "twin_y": twin_truth,
     "multipanel": multipanel_truth,
+    "hist2d": hist2d_truth,
 }
 
 
@@ -277,6 +286,8 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
     res["spurious"] = sum(1 for k in got if k not in names)
     if any("panel" in st for st in series_truth):
         return compare_panels(series_truth, ext, spec, res)
+    if any("cells" in st for st in series_truth):
+        return compare_cells(series_truth, got, ext, spec, res)
     if any("bars" in st for st in series_truth):
         return compare_bars(series_truth, got, ext, res)
     xs, ys = spec["x"], spec["y"]
@@ -391,6 +402,57 @@ def compare_bars(series_truth: list[dict], got: dict, ext: dict, res: dict) -> d
     return res
 
 
+def compare_cells(series_truth: list[dict], got: dict, ext: dict, spec: dict, res: dict) -> dict:
+    """A grid of cells: the same bins (edges within TOL of the axis span), and each value inside
+    the colour level the extractor read for it (colours quantise values, so only the level is
+    known): the error is how far outside the level the true value lies, in units of the colour
+    axis span (0 inside). Undrawn cells must be empty in the truth."""
+    st = series_truth[0]
+    s = got.get(st["name"])
+    if s is None:
+        res["max_err"] = 1.0
+        return res
+    res["found"] += 1
+    d = st["cells"]
+    xe, ye, counts = d["x_edges"], d["y_edges"], d["counts"]
+    nx, ny = len(xe) - 1, len(ye) - 1
+    cells = s.get("cells") or []
+    if len(cells) != nx * ny:
+        res["max_err"] = 1.0
+        return res
+    res["count_ok"] += 1
+    xs, ys = spec["x"], spec["y"]
+    z = next((p["z"] for p in ext["panels"] if p.get("z")), None)
+    if z is None:
+        res["max_err"] = 1.0
+        return res
+    t = _t(z["scale"])
+    span = abs(t(z["lim"][1]) - t(z["lim"][0])) or 1.0
+    floor = min(z["lim"])
+    # extracted cells in x-major order, as the truth's counts[ix][iy]
+    order = sorted(cells, key=lambda c: (c["x_lo"], c["y_lo"]))
+    worst = 0.0
+    for k, c in enumerate(order):
+        ix, iy = divmod(k, ny)
+        e = max(_err(c["x_lo"], xe[ix], xs["scale"], xs["lim"]), _err(c["x_hi"], xe[ix + 1], xs["scale"], xs["lim"]),
+                _err(c["y_lo"], ye[iy], ys["scale"], ys["lim"]), _err(c["y_hi"], ye[iy + 1], ys["scale"], ys["lim"]))
+        w = counts[ix][iy]
+        if c.get("empty"):
+            # nothing drawn: empty, or below the colour scale's floor
+            ez = 0.0 if w <= 0 or w < floor else 1.0
+        else:
+            lo, hi = c["z_range"]
+            if z["scale"] == "log" and w <= 0:
+                ez = 1.0
+            else:
+                ez = max(0.0, t(lo) - t(w), t(w) - t(hi)) / span
+        if max(e, ez) > worst:
+            res["worst"] = {"cell": c, "truth": w}
+        worst = max(worst, e, ez)
+    res["max_err"] = max(res["max_err"], worst)
+    return res
+
+
 def evaluate(bundle: Path, kind: str) -> dict:
     truth = json.loads((bundle / "truth.json").read_text())
     spec = json.loads((bundle / truth["figure"]["spec"]).read_text())
@@ -405,7 +467,7 @@ def evaluate(bundle: Path, kind: str) -> dict:
     # flagged without truth: bins the extractor itself marks as approximate, points whose
     # error bar is not fully drawn
     r["flagged"] = bool(ext) and any(
-        any(b.get("approx") for b in s.get("bins", [])) or any(q.get("err_partial") for q in s.get("points", []))
+        any(b.get("approx") for b in s.get("bins", []) + s.get("cells", [])) or any(q.get("err_partial") for q in s.get("points", []))
         for p in ext["panels"] for s in p["series"])
     r["ok"] = (not r.get("error") and r["found"] == r["series"] and r["count_ok"] == r["series"]
                and r["spurious"] == 0 and r["max_err"] < TOL)
@@ -437,6 +499,33 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
         mneme.write(x, d / "extracted.mneme.json")
     (d / "result.json").write_text(json.dumps({k: result[k] for k in
                                                ("seed", "ok", "max_err", "flagged", "extractor")}) + "\n")
+
+
+def keep_failed(bundle: Path, kind: str, out: Path, result: dict | None = None) -> None:
+    """Copy a failing test figure's bundle, with Lynceus's extraction of it."""
+    import shutil
+
+    truth = json.loads((bundle / "truth.json").read_text())
+    d = out / kind / f"{truth['seed']:06d}"
+    if d.exists():
+        shutil.rmtree(d)
+    shutil.copytree(bundle, d)
+    try:
+        ext = lynceus.extract(bundle / truth["figure"]["files"]["vector"], kind)
+        (d / "extraction.json").write_text(json.dumps(ext, indent=1) + "\n")
+    except ValueError as e:
+        (d / "extraction.json").write_text(json.dumps({"error": str(e)}) + "\n")
+    # CI logs keep this even where the artifact cannot be fetched
+    summary = lynceus.layout_summary(bundle / truth["figure"]["files"]["vector"])
+    print(f"failed {kind} seed {truth['seed']}: choices {truth['figure'].get('style_choices')}\n  "
+          + "\n  ".join(summary.splitlines()[:8])
+          + (f"\n  worst: {result.get('worst')}" if result and result.get("worst") else ""), file=sys.stderr)
+    if os.environ.get("LYNCEUS_EVAL_DUMP"):
+        # the failing figure itself, gzip + base64, for runs whose artifacts cannot be fetched
+        import base64
+        import gzip
+        blob = base64.b64encode(gzip.compress((bundle / truth["figure"]["files"]["vector"]).read_bytes())).decode()
+        print(f"pdf {kind} {truth['seed']} {blob}", file=sys.stderr)
 
 
 def summarise(results: list[dict]) -> dict:
@@ -493,6 +582,9 @@ def main(argv=None) -> int:
     ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
                     "with truth and extracted Mneme items, for the site")
     ap.add_argument("--gallery-n", type=int, default=3, help="figures per kind for --gallery")
+    ap.add_argument("--keep-failed", type=int, default=0,
+                    help="keep the first N failing test figures of each kind (bundle and extraction) "
+                    "in <out>/failed/, to look at what CI saw")
     args = ap.parse_args(argv)
     from perdix.items import generate_plot
 
@@ -509,6 +601,9 @@ def main(argv=None) -> int:
                 results.append(evaluate(bundle, kind))
                 if args.gallery and seed < a + args.gallery_n:
                     export_example(bundle, kind, results[-1], args.gallery)
+                failed = sum(1 for r in results if not r["ok"])
+                if not results[-1]["ok"] and failed <= args.keep_failed:
+                    keep_failed(bundle, kind, args.out / "failed", results[-1])
             report["kinds"][kind] = summarise(results)
             print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)

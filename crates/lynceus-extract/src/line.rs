@@ -39,6 +39,7 @@ impl Extractor for Polyline {
                     x: map.x_axis.clone(),
                     y: map.y_axis.clone(),
                     y2: None,
+                    z: None,
                     series,
                 });
             }
@@ -100,6 +101,7 @@ fn read_frame(
             bins: vec![],
             band: vec![],
             bars: vec![],
+            cells: vec![],
             y2: false,
         })
         .collect();
