@@ -41,6 +41,20 @@ enum Cmd {
         #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
         format: SceneFormat,
     },
+    /// Read the data of a plot of a given kind (schema lynceus/extraction/1).
+    Extract {
+        /// Input figure (PDF).
+        file: PathBuf,
+        /// Plot kind, e.g. line (see `lynceus list`).
+        #[arg(long)]
+        kind: String,
+        /// Page index (0-based).
+        #[arg(long, default_value_t = 0)]
+        page: usize,
+        /// Output: compact JSON, indented JSON, or one line per series and point.
+        #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
+        format: SceneFormat,
+    },
     /// List the plot kinds and the state of their extractors.
     List {
         #[arg(long, value_enum, default_value_t = ListFormat::Text)]
@@ -74,6 +88,7 @@ enum SceneFormat {
 enum SchemaKind {
     Scene,
     Layout,
+    Extraction,
 }
 
 fn fail(e: &lynceus::Error) -> ExitCode {
@@ -105,6 +120,19 @@ fn main() -> ExitCode {
                 Err(e) => return fail(&e),
             }
         }
+        Cmd::Extract {
+            file,
+            kind,
+            page,
+            format,
+        } => match lynceus::extract_file(&file, &kind, &lynceus::Options { page }) {
+            Ok(x) => match format {
+                SceneFormat::Json => println!("{}", x.to_json()),
+                SceneFormat::Pretty => println!("{}", x.to_json_pretty()),
+                SceneFormat::Text => print!("{}", x.to_text()),
+            },
+            Err(e) => return fail(&e),
+        },
         Cmd::List { format, markdown } => {
             let inv = lynceus::inventory();
             let format = if markdown {
@@ -131,6 +159,7 @@ fn main() -> ExitCode {
         Cmd::Schema { which } => match which {
             SchemaKind::Scene => print!("{}", lynceus::Scene::json_schema()),
             SchemaKind::Layout => print!("{}", lynceus::Layout::json_schema()),
+            SchemaKind::Extraction => print!("{}", lynceus::Extraction::json_schema()),
         },
     }
     ExitCode::SUCCESS

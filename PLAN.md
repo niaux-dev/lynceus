@@ -126,11 +126,17 @@ A flat, ordered list of primitives in page coordinates (points, y up):
 ### 5.3 Extractors (`lynceus-extract`)
 ```rust
 trait Extractor {
+    fn name(&self) -> &'static str;                       // "<kind>/<variant>", e.g. "line/polyline"
     fn kind(&self) -> &'static str;                       // plot kind name
-    fn detect(&self, s: &Scene, l: &Layout) -> f32;       // 0..1, used by --kind auto
-    fn extract(&self, s: &Scene, l: &Layout, o: &Options) -> Result<KindData, ExtractError>;
+    fn description(&self) -> &'static str;
+    fn extract(&self, s: &Scene, l: &Layout) -> Result<Extraction, ExtractError>;
 }
 ```
+A kind can have several extractors (one per way of drawing it); the registry tries them in
+order and the first success wins. Shared tooling in the crate root: `Mapper` (page → data via
+the layout's calibrations), `shapes` (polyline, segment, closed shape, marker centre),
+`group_by` / `series_style` (split a frame's data primitives into series), `assign_labels`
+(series ↔ legend entries by colour, dash and marker). Kind detection (`--kind auto`) comes later.
 Kinds register in a table; `lynceus list` prints every plot kind
 with the status of its vector and raster extractors.
 
@@ -150,18 +156,19 @@ kinds.
 ```json
 {
   "schema": "lynceus/extraction/1",
-  "lynceus_version": "0.1.0",
-  "source": {"file": "fig01.pdf", "sha256": "…", "page": 0, "format": "pdf"},
-  "params_hash": "…",
-  "kind": "line", "kind_detected": true, "kind_score": 0.97,
-  "axes": [{"id": "a0",
-            "x": {"label": "Phi [1e15 neq/cm2]", "name": "Phi", "unit": "1e15 neq/cm2",
-                  "scale": "log", "lim": [0.1, 10.0], "calib_residual_pt": 0.0004},
-            "y": {"…": "…"}}],
-  "data": {"format": "csv-columns", "columns": {"x": […], "Layout B": […]}},
-  "diagnostics": {"warnings": [], "unassigned_primitives": 0}
+  "kind": "line", "extractor": "line/polyline",
+  "source": {"format": "pdf", "page": 0, "sha256": "sha256:…"},
+  "panels": [{"frame": 0,
+              "x": {"side": "bottom", "scale": "log", "lim": [0.1, 10.0],
+                    "title": "Phi [1e15 neq/cm2]", "name": "Phi", "unit": "1e15 neq/cm2"},
+              "y": {"…": "…"},
+              "series": [{"label": "Layout B", "style": {"stroke": "#1b9e77", "…": "…"},
+                          "z": [117, 118], "points": [{"x": 0.1, "y": 5.386, "yerr": [0.2, 0.2]}]}]}],
+  "notes": []
 }
 ```
+Schema in `schemas/extraction-1.json`; `lynceus extract --format text` gives the line dump used
+by the golden tests. Kinds that need more than points (histogram bins) add optional fields.
 `data` is Lynceus's own per-kind format, documented with the schema. The evaluation harness converts
 Perdix truth into it before comparing; nothing in the output refers to Perdix.
 Input hash, version and parameter hash are there for Ariadne (provenance) later.
@@ -230,7 +237,8 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
 2. **Layout** (`lynceus-layout`): text runs, frames, ticks, calibration, titles, legend. Its own
    eval (`tools/eval_axes.py`): axis recovery on all 15 test plot kinds (scale, limits, titles),
    run in CI with per-kind thresholds and shown on the site.
-3. **`line`** + the eval harness + scoreboard on Pages.
+3. **`line`** + the shared extraction tooling (`lynceus-extract`) + the data eval
+   (`tools/eval_extract.py`, CI thresholds) + data scores on Pages.
 4. **`markers`**.
 5. **`hist1d`**.
 6. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the

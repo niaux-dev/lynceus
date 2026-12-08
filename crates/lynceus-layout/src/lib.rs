@@ -686,7 +686,8 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
 // ---------------------------------------------------------------- legends
 
 /// Marker signature: the segment ops and the size of a small closed path.
-fn marker_sig(segs: &[Seg], bbox: [f64; 4]) -> String {
+/// Marker shape signature: segment ops and bbox size, e.g. "MLLLZ:5.7x5.7".
+pub fn marker_sig(segs: &[Seg], bbox: [f64; 4]) -> String {
     let ops: String = segs
         .iter()
         .map(|s| match s {

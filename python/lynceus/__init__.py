@@ -17,7 +17,7 @@ import os
 from lynceus import _lynceus
 
 __version__ = _lynceus.__version__
-__all__ = ["__version__", "inventory", "layout", "layout_summary", "scene", "scene_dump", "scene_text"]
+__all__ = ["__version__", "extract", "extract_text", "inventory", "layout", "layout_summary", "scene", "scene_dump", "scene_text"]
 
 
 def scene(source: str | os.PathLike | bytes, page: int = 0) -> dict:
@@ -45,6 +45,16 @@ def layout(path: str | os.PathLike, page: int = 0) -> dict:
 def layout_summary(path: str | os.PathLike, page: int = 0) -> str:
     """Short text summary of the layout (same as `lynceus layout --format text`)."""
     return _lynceus.layout_text(os.fspath(path), page)
+
+
+def extract(path: str | os.PathLike, kind: str, page: int = 0) -> dict:
+    """Data of a plot of `kind`: panels, series and points (schema lynceus/extraction/1)."""
+    return json.loads(_lynceus.extract_json(os.fspath(path), kind, page))
+
+
+def extract_text(path: str | os.PathLike, kind: str, page: int = 0) -> str:
+    """Line-oriented dump of the extraction (same as `lynceus extract --format text`)."""
+    return _lynceus.extract_text(os.fspath(path), kind, page)
 
 
 def inventory() -> dict:

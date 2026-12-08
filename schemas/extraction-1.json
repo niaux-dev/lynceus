@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extraction",
+  "description": "Numbers read from one figure.",
+  "type": "object",
+  "properties": {
+    "extractor": {
+      "description": "Extractor that produced this, e.g. \"line/polyline\".",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Plot kind, e.g. \"line\".",
+      "type": "string"
+    },
+    "notes": {
+      "description": "Things the extractor skipped or was unsure about.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "panels": {
+      "description": "One panel per axes frame with data.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Panel"
+      }
+    },
+    "schema": {
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "extractor",
+    "source",
+    "panels",
+    "notes"
+  ],
+  "$defs": {
+    "AxisInfo": {
+      "description": "The axis a panel's values are expressed in.",
+      "type": "object",
+      "properties": {
+        "lim": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale"
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "side",
+        "scale",
+        "lim"
+      ]
+    },
+    "Panel": {
+      "description": "The data of one axes frame.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "Layout frame id.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Series"
+          }
+        },
+        "x": {
+          "$ref": "#/$defs/AxisInfo"
+        },
+        "y": {
+          "$ref": "#/$defs/AxisInfo"
+        }
+      },
+      "required": [
+        "frame",
+        "x",
+        "y",
+        "series"
+      ]
+    },
+    "Point": {
+      "description": "One data point.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "format": "double"
+        },
+        "xerr": {
+          "description": "Error bar left and right of x (as distances), if drawn.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "y": {
+          "type": "number",
+          "format": "double"
+        },
+        "yerr": {
+          "description": "Error bar below and above y (as distances), if drawn.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "Scale": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "log"
+      ]
+    },
+    "Series": {
+      "description": "One data series.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "Legend label, if the series has a legend entry.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "z": {
+          "description": "z of the scene primitives the series was read from.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "style",
+        "z",
+        "points"
+      ]
+    },
+    "Side": {
+      "type": "string",
+      "enum": [
+        "bottom",
+        "left",
+        "top",
+        "right"
+      ]
+    },
+    "Source": {
+      "description": "Input file the scene came from.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "description": "\"pdf\" or \"svg\".",
+          "type": "string"
+        },
+        "page": {
+          "description": "Page index (0-based); 0 for SVG.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "sha256": {
+          "description": "sha256 of the input bytes, as \"sha256:<hex>\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "page",
+        "sha256"
+      ]
+    },
+    "Style": {
+      "description": "Drawing style of a legend handle or of a data series.",
+      "type": "object",
+      "properties": {
+        "dash": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "fill": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "marker": {
+          "description": "Marker shape signature (segment ops and size), if the handle has a marker.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stroke": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stroke_width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "required": [
+        "dash"
+      ]
+    }
+  }
+}

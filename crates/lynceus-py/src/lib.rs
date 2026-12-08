@@ -44,6 +44,24 @@ fn layout_json(path: &str, page: usize) -> PyResult<String> {
         .map_err(to_py)
 }
 
+/// Data of a plot of `kind` as JSON (schema lynceus/extraction/1).
+#[pyfunction]
+#[pyo3(signature = (path, kind, page=0))]
+fn extract_json(path: &str, kind: &str, page: usize) -> PyResult<String> {
+    lynceus::extract_file(path, kind, &lynceus::Options { page })
+        .map(|x| x.to_json())
+        .map_err(to_py)
+}
+
+/// Data of a plot of `kind` as the line-oriented text dump.
+#[pyfunction]
+#[pyo3(signature = (path, kind, page=0))]
+fn extract_text(path: &str, kind: &str, page: usize) -> PyResult<String> {
+    lynceus::extract_file(path, kind, &lynceus::Options { page })
+        .map(|x| x.to_text())
+        .map_err(to_py)
+}
+
 /// Layout of a figure file as the short text summary.
 #[pyfunction]
 #[pyo3(signature = (path, page=0))]
@@ -67,6 +85,8 @@ fn _lynceus(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(scene_text, m)?)?;
     m.add_function(wrap_pyfunction!(layout_json, m)?)?;
     m.add_function(wrap_pyfunction!(layout_text, m)?)?;
+    m.add_function(wrap_pyfunction!(extract_json, m)?)?;
+    m.add_function(wrap_pyfunction!(extract_text, m)?)?;
     m.add_function(wrap_pyfunction!(inventory_json, m)?)?;
     Ok(())
 }

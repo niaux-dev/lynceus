@@ -77,3 +77,33 @@ def test_layout_summary_matches_rust_golden():
     golden = (GOLDEN.parent / "layout_000003.txt").read_text()
     got = "".join(f"# {k}\n" + lynceus.layout_summary(bundle(k) / "figures" / "fig01.pdf") for k in KINDS)
     assert got == golden
+
+
+def test_extract_line_matches_truth():
+    import csv
+
+    b = bundle("line")
+    ext = lynceus.extract(b / "figures" / "fig01.pdf", "line")
+    assert ext["schema"] == "lynceus/extraction/1"
+    assert ext["extractor"] == "line/polyline"
+    (panel,) = ext["panels"]
+    got = {s["label"]: s["points"] for s in panel["series"]}
+    with open(b / "data" / "fig01.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    names = [c for c in rows[0] if c != "x" and ":" not in c]
+    assert sorted(got) == sorted(names)
+    for n in names:
+        want = [(float(r["x"]), float(r[n])) for r in rows if r[n]]
+        assert len(got[n]) == len(want)
+        for p, (x, y) in zip(got[n], want):
+            assert p["x"] == pytest.approx(x, rel=1e-5) and p["y"] == pytest.approx(y, rel=1e-5)
+
+
+def test_extract_text_matches_rust_golden():
+    got = lynceus.extract_text(bundle("line") / "figures" / "fig01.pdf", "line")
+    assert got == (GOLDEN.parent / "extract_line_000003.txt").read_text()
+
+
+def test_extract_unknown_kind():
+    with pytest.raises(ValueError, match="unknown_kind"):
+        lynceus.extract(bundle("line") / "figures" / "fig01.pdf", "nope")
