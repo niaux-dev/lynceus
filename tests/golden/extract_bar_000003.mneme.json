@@ -1,0 +1,118 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor bar/rect",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:91c4791a481ea59a0427b36cc38fb435653e40a53d5b55ba58f1edbb3d41558c"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:6bba57556372b24c77bc8742710b35487afac801ad3bead41d3e9b4405e50b9b",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:4bf40e00d2f74ffc450c70ecba139952a439a265802964d70f5f1f1d4301ea2d",
+       "prev": "sha256:c9a77c57d94a31703f0b7b040135565c3d05c96cdc1cb370f6cc065e0ab550d4",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {
+     "mode": "stacked",
+     "orientation": "horizontal"
+   },
+   "kind": "bar",
+   "panels": [
+     {
+       "x": {
+         "categories": [
+           "A",
+           "B",
+           "C",
+           "D"
+         ],
+         "label": "Sector",
+         "scale": "category",
+         "symbol": "Sector",
+         "unit": ""
+       },
+       "y": {
+         "label": "rate [MHz/cm2]",
+         "lim": [
+           -1.8995995547e-8,
+           64.2600000116
+         ],
+         "scale": "linear",
+         "symbol": "rate",
+         "unit": "MHz/cm2"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "bar",
+       "name": "simulation",
+       "panel": 0,
+       "style": {
+         "color": "#1b9e77"
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "bar",
+       "name": "2026",
+       "panel": 0,
+       "style": {
+         "color": "#d95f02"
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,1,1,1,1],
+  "label": ["A","B","C","D","A","B","C","D"],
+  "y": [1.13999998651,28.2000000893,29.0999999117,0.678000026271,1.10999994938,33.0000000475,26.6000000399,0.777000017752]
+ }
+}

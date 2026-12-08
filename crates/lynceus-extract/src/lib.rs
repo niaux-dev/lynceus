@@ -17,6 +17,7 @@
 //! vectorises an image into a Scene reuses all of this unchanged.
 
 pub mod band;
+pub mod bar;
 pub mod bins;
 pub mod errorbars;
 pub mod hist1d;
@@ -73,6 +74,9 @@ pub struct AxisInfo {
     pub title: Option<String>,
     pub name: Option<String>,
     pub unit: Option<String>,
+    /// Category labels of a categorical axis, in page order; category i has value i.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<String>,
 }
 
 /// One data series.
@@ -91,6 +95,18 @@ pub struct Series {
     /// Lower and upper edge of a shaded band around the series (e.g. an uncertainty band).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub band: Vec<BandPoint>,
+    /// Bars over the categories of a categorical axis (bar charts).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bars: Vec<BarValue>,
+}
+
+/// One bar: its category and value (a stacked bar's own part, not the running sum).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BarValue {
+    pub category: String,
+    pub value: f64,
+    /// Where the bar starts: 0, or the sum of the parts below it in a stack.
+    pub base: f64,
 }
 
 /// One position of a shaded band: its lower and upper edge at x.
@@ -222,10 +238,10 @@ impl Mapper {
     fn from_axes(frame: &Frame, x: &Axis, y: &Axis) -> Option<Mapper> {
         Some(Mapper {
             bbox: frame.bbox,
-            x: x.calibration.clone()?,
-            y: y.calibration.clone()?,
-            x_axis: axis_info(x)?,
-            y_axis: axis_info(y)?,
+            x: calibration(x)?,
+            y: calibration(y)?,
+            x_axis: axis_info(x, frame.bbox)?,
+            y_axis: axis_info(y, frame.bbox)?,
             cut: frame.clips.is_empty(),
         })
     }
@@ -269,24 +285,67 @@ impl Mapper {
     }
 }
 
-/// The first calibrated axis of `frame` on one of `sides`.
+/// The first calibrated (or categorical) axis of `frame` on one of `sides`.
 fn pick(frame: &Frame, sides: [Side; 2]) -> Option<&Axis> {
     sides.iter().find_map(|s| {
         frame
             .axes
             .iter()
-            .find(|a| a.side == *s && a.calibration.is_some() && a.lim.is_some())
+            .find(|a| a.side == *s && calibration(a).is_some())
     })
 }
 
-fn axis_info(a: &Axis) -> Option<AxisInfo> {
+/// The axis calibration; a categorical axis maps category i (in page order) to value i.
+fn calibration(a: &Axis) -> Option<Calibration> {
+    if let (Some(c), Some(_)) = (&a.calibration, a.lim) {
+        return Some(c.clone());
+    }
+    if a.categories.len() < 2 {
+        return None;
+    }
+    let n = a.categories.len() as f64;
+    let mi = (n - 1.0) / 2.0;
+    let mp = a.categories.iter().map(|c| c.pos).sum::<f64>() / n;
+    let (mut sxy, mut sxx) = (0.0, 0.0);
+    for (i, c) in a.categories.iter().enumerate() {
+        sxy += (i as f64 - mi) * (c.pos - mp);
+        sxx += (i as f64 - mi).powi(2);
+    }
+    let slope = sxy / sxx;
+    let offset = mp - slope * mi;
+    let residual_pt = a
+        .categories
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (offset + slope * i as f64 - c.pos).abs())
+        .fold(0.0, f64::max);
+    Some(Calibration {
+        scale: Scale::Linear,
+        offset,
+        slope,
+        residual_pt,
+        n: a.categories.len(),
+    })
+}
+
+fn axis_info(a: &Axis, fb: [f64; 4]) -> Option<AxisInfo> {
+    let c = calibration(a)?;
+    // a categorical axis: values at the frame edges, as for a calibrated one
+    let (lo, hi) = match a.side {
+        Side::Bottom | Side::Top => (fb[0], fb[2]),
+        Side::Left | Side::Right => (fb[1], fb[3]),
+    };
+    let lim = a
+        .lim
+        .unwrap_or([round_sig(c.value(lo)), round_sig(c.value(hi))]);
     Some(AxisInfo {
         side: a.side,
-        scale: a.calibration.as_ref()?.scale,
-        lim: a.lim?,
+        scale: c.scale,
+        lim,
         title: a.title.clone(),
         name: a.name.clone(),
         unit: a.unit.clone(),
+        categories: a.categories.iter().map(|c| c.label.clone()).collect(),
     })
 }
 
@@ -393,6 +452,7 @@ pub struct Found {
     pub points: Vec<Point>,
     pub bins: Vec<Bin>,
     pub band: Vec<BandPoint>,
+    pub bars: Vec<BarValue>,
     /// Style to match legend entries with, if not that of all its primitives.
     pub style: Option<Style>,
 }
@@ -442,6 +502,7 @@ pub fn frame_panels(
                 points: f.points,
                 bins: f.bins,
                 band: f.band,
+                bars: f.bars,
             })
             .collect();
         out.panels.push(Panel {
@@ -517,6 +578,9 @@ impl Extraction {
                 if !se.band.is_empty() {
                     n += &format!(" band={}", se.band.len());
                 }
+                if !se.bars.is_empty() {
+                    n += &format!(" bars={}", se.bars.len());
+                }
                 s += &format!(
                     "  series {:?} {n} stroke={} dash={:?} fill={} marker={}\n",
                     se.label.as_deref().unwrap_or(""),
@@ -537,6 +601,9 @@ impl Extraction {
                 }
                 for b in &se.band {
                     s += &format!("    band {} [{} {}]\n", b.x, b.lo, b.hi);
+                }
+                for b in &se.bars {
+                    s += &format!("    bar {:?} {} base {}\n", b.category, b.value, b.base);
                 }
                 for pt in &se.points {
                     s += &format!("    {} {}", pt.x, pt.y);

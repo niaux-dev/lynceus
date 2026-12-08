@@ -90,9 +90,15 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     let mut approx: Vec<String> = Vec::new();
     let mut cut: Vec<String> = Vec::new();
     for (pi, p) in x.panels.iter().enumerate() {
+        // Mneme puts a bar chart's categories on x, also for horizontal bars
+        let (px, py) = if p.y.categories.is_empty() {
+            (&p.x, &p.y)
+        } else {
+            (&p.y, &p.x)
+        };
         panels.push(mneme::Panel {
-            x: axis(&p.x),
-            y: axis(&p.y),
+            x: axis(px),
+            y: axis(py),
             ..Default::default()
         });
         for s in &p.series {
@@ -117,6 +123,17 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 let bi = series.len() as i64 - 1;
                 for b in &s.band {
                     t.push_band(bi, b.x, b.lo, b.hi);
+                }
+                continue;
+            }
+            if !s.bars.is_empty() {
+                let mut ms = mneme::Series::new(&name, "bar");
+                ms.panel = pi;
+                ms.style = style(s);
+                series.push(ms);
+                for b in &s.bars {
+                    t.push(si, None, None, None, Some(b.value), None, None);
+                    *t.label.last_mut().expect("pushed") = Some(b.category.clone());
                 }
                 continue;
             }
@@ -156,6 +173,28 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         // y holds each component's own counts; the drawing stacks them in series order
         desc.extra.insert("stacked".into(), json!(true));
     }
+    if let Some(p) = x
+        .panels
+        .iter()
+        .find(|p| p.series.iter().any(|s| !s.bars.is_empty()))
+    {
+        // y holds each bar's own value; stacked bars sit on the ones before them
+        let stacked = p.series.iter().flat_map(|s| &s.bars).any(|b| b.base != 0.0);
+        let mode = if stacked {
+            "stacked"
+        } else if p.series.len() > 1 {
+            "grouped"
+        } else {
+            "single"
+        };
+        let orientation = if p.y.categories.is_empty() {
+            "vertical"
+        } else {
+            "horizontal"
+        };
+        desc.extra.insert("mode".into(), json!(mode));
+        desc.extra.insert("orientation".into(), json!(orientation));
+    }
     let mut detail = format!("lynceus extractor {}", x.extractor);
     if !approx.is_empty() {
         detail += &format!(
@@ -191,7 +230,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
 }
 
 fn axis(a: &AxisInfo) -> mneme::Axis {
-    mneme::Axis {
+    let mut m = mneme::Axis {
         label: a.title.clone().unwrap_or_default(),
         symbol: a.name.clone(),
         unit: a.unit.clone(),
@@ -202,7 +241,13 @@ fn axis(a: &AxisInfo) -> mneme::Axis {
         .into(),
         lim: Some(a.lim),
         ..Default::default()
+    };
+    if !a.categories.is_empty() {
+        m.scale = "category".into();
+        m.categories = Some(a.categories.clone());
+        m.lim = None;
     }
+    m
 }
 
 fn style(s: &Series) -> serde_json::Map<String, Value> {
@@ -223,6 +268,8 @@ fn style(s: &Series) -> serde_json::Map<String, Value> {
 #[derive(Default)]
 struct Rows {
     series: Vec<Option<i64>>,
+    /// Category of a bar.
+    label: Vec<Option<String>>,
     x: Vec<Option<f64>>,
     x_lo: Vec<Option<f64>>,
     x_hi: Vec<Option<f64>>,
@@ -248,6 +295,7 @@ impl Rows {
         ey: Option<[f64; 2]>,
     ) {
         self.series.push(Some(s));
+        self.label.push(None);
         self.x.push(x);
         self.x_lo.push(lo);
         self.x_hi.push(hi);
@@ -272,6 +320,12 @@ impl Rows {
             name: "series".into(),
             data: ColumnData::Int64(self.series),
         }];
+        if self.label.iter().any(Option::is_some) {
+            columns.push(Column {
+                name: "label".into(),
+                data: ColumnData::Utf8(self.label),
+            });
+        }
         for (name, v) in [
             ("x", self.x),
             ("x_lo", self.x_lo),

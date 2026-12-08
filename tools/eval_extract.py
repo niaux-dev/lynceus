@@ -143,6 +143,13 @@ def ratio_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
             {"name": None, "points": ratio, "y_axis": {"scale": "linear", "lim": ex["ratio_axis"]["lim"]}}]
 
 
+def bar_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with `categories` and `groups` {name: values}: a bar per category and group, each
+    group's own values (stacked bars: not the running sums the drawing shows)."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    return [{"name": g, "bars": dict(zip(d["categories"], v))} for g, v in d["groups"].items()]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -152,6 +159,7 @@ TRUTH = {
     "band": band_truth,
     "profile": profile_truth,
     "ratio": ratio_truth,
+    "bar": bar_truth,
 }
 
 
@@ -228,8 +236,13 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
         res["max_err"] = 1.0
         return res
     got = {s["label"]: s for p in ext["panels"] for s in p["series"]}
+    if len(series_truth) == 1 and list(got) == [None]:
+        # one series without a legend entry
+        got = {series_truth[0]["name"]: got[None]}
     names = {s["name"] for s in series_truth}
     res["spurious"] = sum(1 for k in got if k not in names)
+    if any("bars" in st for st in series_truth):
+        return compare_bars(series_truth, got, ext, res)
     xs, ys = spec["x"], spec["y"]
     below_want, below_got = None, None  # running sums of stacked components, in truth order
     y_main = ys
@@ -286,6 +299,28 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 e = max(e, _err(h["x"] - he[0], w["x"] - w["xerr"][0], xs["scale"], xs["lim"]),
                         _err(h["x"] + he[1], w["x"] + w["xerr"][1], xs["scale"], xs["lim"]))
             res["max_err"] = max(res["max_err"], e)
+    return res
+
+
+def compare_bars(series_truth: list[dict], got: dict, ext: dict, res: dict) -> dict:
+    """Bars: the same categories, values within TOL of the value axis span. Bar charts have no
+    axis truth: the span is that of the value axis as read (checked by the axis evaluation
+    for the other kinds)."""
+    p = ext["panels"][0]
+    val = p["y"] if p["x"].get("categories") else p["x"]
+    for st in series_truth:
+        s = got.get(st["name"])
+        if s is None:
+            res["max_err"] = 1.0
+            continue
+        res["found"] += 1
+        have = {b["category"]: b["value"] for b in s.get("bars") or []}
+        if set(have) != set(st["bars"]):
+            res["max_err"] = 1.0
+            continue
+        res["count_ok"] += 1
+        for c, w in st["bars"].items():
+            res["max_err"] = max(res["max_err"], _count_err(have[c], w, val))
     return res
 
 

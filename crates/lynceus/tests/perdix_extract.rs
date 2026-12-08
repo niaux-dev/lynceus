@@ -8,7 +8,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{bundle_in, item_file, root, rows, series_of, truth_item};
+use common::{bundle_in, item_file, labelled, root, rows, series_of, truth_item};
 use lynceus::mneme::{self, Item};
 use lynceus::{Confidentiality, Extraction, ItemOptions, Options};
 use serde_json::Value;
@@ -23,6 +23,7 @@ const KINDS: &[(&str, &str)] = &[
     ("band", "band/fill"),
     ("profile", "profile/errorbar"),
     ("ratio", "ratio/panels"),
+    ("bar", "bar/rect"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -35,6 +36,7 @@ const ROOT_KINDS: &[&str] = &[
     "band",
     "profile",
     "ratio",
+    "bar",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -173,6 +175,21 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             })
             .unwrap_or_else(|| panic!("{what}: no {mark} series {name:?} in {gs:?}"));
         let p = &panels[gs[gi].2];
+        if mark == "bar" {
+            // bars by category: the same categories, each value within TOL of the value axis
+            let (want, have) = (labelled(truth, ti), labelled(got, gi));
+            assert_eq!(
+                want.keys().collect::<Vec<_>>(),
+                have.keys().collect::<Vec<_>>(),
+                "{what} {name}: categories"
+            );
+            for (c, w) in &want {
+                let e = rel(have[c], *w, &p["y"]);
+                assert!(e < TOL, "{what} {name} {c}: {} vs {w}", have[c]);
+                worst = worst.max(e);
+            }
+            continue;
+        }
         let (ax, ay) = (&p["x"], &p["y"]);
         let want = rows(truth, ti);
         let have = rows(got, gi);
@@ -353,6 +370,16 @@ fn ratio_matches_truth() {
 #[test]
 fn ratio_matches_golden() {
     check_golden("ratio");
+}
+
+#[test]
+fn bar_matches_truth() {
+    check_truth("bar");
+}
+
+#[test]
+fn bar_matches_golden() {
+    check_golden("bar");
 }
 
 #[test]

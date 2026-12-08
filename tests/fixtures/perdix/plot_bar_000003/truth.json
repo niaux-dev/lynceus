@@ -1,0 +1,45 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "bar",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "value_labels": true,
+      "edges": true,
+      "legend_frame": false,
+      "groups": [
+        {
+          "name": "simulation",
+          "color": "#1b9e77"
+        },
+        {
+          "name": "2026",
+          "color": "#d95f02"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:72b93949674a40dab0f1326e37f1d24dae451a1a769ff9f747afa44369db95b4",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:ec055ba339049a455509f52d61a0fd98b0b06068bc874ff3d230f65359433a2c",
+    "specs/fig01.json": "sha256:ad68fe1a8088a6e9ec191784a02e5f6a8cc9126c40da6f4dda342939a973d327"
+  }
+}

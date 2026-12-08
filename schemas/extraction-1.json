@@ -46,6 +46,13 @@
       "description": "The axis a panel's values are expressed in.",
       "type": "object",
       "properties": {
+        "categories": {
+          "description": "Category labels of a categorical axis, in page order; category i has value i.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "lim": {
           "type": "array",
           "items": {
@@ -107,6 +114,29 @@
         "x",
         "lo",
         "hi"
+      ]
+    },
+    "BarValue": {
+      "description": "One bar: its category and value (a stacked bar's own part, not the running sum).",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "Where the bar starts: 0, or the sum of the parts below it in a stack.",
+          "type": "number",
+          "format": "double"
+        },
+        "category": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "category",
+        "value",
+        "base"
       ]
     },
     "Bin": {
@@ -243,6 +273,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/BandPoint"
+          }
+        },
+        "bars": {
+          "description": "Bars over the categories of a categorical axis (bar charts).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BarValue"
           }
         },
         "bins": {

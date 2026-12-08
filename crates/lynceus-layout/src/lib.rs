@@ -141,8 +141,22 @@ pub struct Axis {
     pub unit: Option<String>,
     /// Scale factor from an offset text like "1e3" or "×10^{3}" at the axis end.
     pub multiplier: Option<f64>,
-    /// Labels of the major ticks are text, not numbers (categories).
+    /// The axis labels are text, not numbers (categories).
     pub categorical: bool,
+    /// Categories in axis order: on labelled ticks (matplotlib), or centred between two
+    /// ticks at the bin edges (ROOT).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub categories: Vec<Category>,
+}
+
+/// A category of a categorical axis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Category {
+    pub label: String,
+    /// Text run of the label.
+    pub run: usize,
+    /// Page coordinate of the category centre along the axis.
+    pub pos: f64,
 }
 
 /// Drawing style of a legend handle or of a data series.
@@ -808,7 +822,28 @@ fn axis(
     for r in &labelled {
         used[*r] = true;
     }
-    let categorical = !labelled.is_empty() && labelled.iter().all(|r| texts[*r].value.is_none());
+    let mut categorical =
+        !labelled.is_empty() && labelled.iter().all(|r| texts[*r].value.is_none());
+    let mut categories: Vec<Category> = if categorical {
+        ticks
+            .iter()
+            .filter_map(|t| {
+                t.label.map(|r| Category {
+                    label: texts[r].text.clone(),
+                    run: r,
+                    pos: t.pos,
+                })
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    if labelled.is_empty() {
+        // ROOT labels the bins of a category axis: ticks at the bin edges, each label centred
+        // between two neighbouring ticks
+        categories = between_ticks(frame.bbox, side, &ticks, texts, used, out_len);
+        categorical = !categories.is_empty();
+    }
 
     // offset text at the axis end ("1e3", "×10^{3}")
     let multiplier = offset_text(frame.bbox, side, texts, used);
@@ -836,7 +871,61 @@ fn axis(
         unit: None,
         multiplier,
         categorical,
+        categories,
     })
+}
+
+/// Text labels centred between neighbouring major ticks, just outside `side` (category bins
+/// drawn with ticks at their edges). Every bin but at most one must carry a label; the labels
+/// are marked used.
+fn between_ticks(
+    fb: [f64; 4],
+    side: Side,
+    ticks: &[Tick],
+    texts: &[TextRun],
+    used: &mut [bool],
+    out_len: f64,
+) -> Vec<Category> {
+    let [x0, y0, x1, y1] = fb;
+    let edges: Vec<f64> = ticks.iter().filter(|t| t.major).map(|t| t.pos).collect();
+    if edges.len() < 3 {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for w in edges.windows(2) {
+        let (mid, half) = (0.5 * (w[0] + w[1]), 0.5 * (w[1] - w[0]));
+        let best = texts
+            .iter()
+            .filter(|r| !used[r.id] && r.is_horizontal() && r.value.is_none())
+            .filter_map(|r| {
+                let [rx0, ry0, rx1, ry1] = r.bbox;
+                let [cx, cy] = r.center();
+                let reach = out_len + 1.2 * r.size + 6.0;
+                let (outside, c) = match side {
+                    Side::Bottom => (ry1 < y0 + 0.5 && ry1 > y0 - reach, cx),
+                    Side::Top => (ry0 > y1 - 0.5 && ry0 < y1 + reach, cx),
+                    Side::Left => (rx1 < x0 + 0.5 && rx1 > x0 - reach, cy),
+                    Side::Right => (rx0 > x1 - 0.5 && rx0 < x1 + reach, cy),
+                };
+                let d = (c - mid).abs();
+                (outside && d < 0.25 * half.abs()).then_some((d, r.id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, r)) = best {
+            found.push(Category {
+                label: texts[r].text.clone(),
+                run: r,
+                pos: mid,
+            });
+        }
+    }
+    if found.len() + 1 < edges.len() - 1 || found.len() < 2 {
+        return Vec::new();
+    }
+    for c in &found {
+        used[c.run] = true;
+    }
+    found
 }
 
 /// Round to 12 significant digits (hides float noise of the inverse map).
@@ -1151,6 +1240,26 @@ pub fn style_of(scene: &Scene, zs: &[usize]) -> Style {
 /// Does a legend box `b` hold an entry with bounding box `e`? It must enclose its left edge
 /// and its height; long labels may run past the right edge of a box sized too small (ROOT
 /// sizes the box from its own text estimate), so most but not all of it is enough.
+/// Is segment a-b perpendicular to an edge of frame `f`, with one end on it?
+fn tick_like(f: [f64; 4], a: [f64; 2], b: [f64; 2]) -> bool {
+    let on = |v: f64, e: f64| (v - e).abs() < 0.05;
+    let within = |v: f64, lo: f64, hi: f64| v > lo - 0.05 && v < hi + 0.05;
+    if (a[0] - b[0]).abs() < 1e-3 && within(a[0], f[0], f[2]) {
+        [a[1], b[1]].iter().any(|y| on(*y, f[1]) || on(*y, f[3]))
+    } else if (a[1] - b[1]).abs() < 1e-3 && within(a[1], f[1], f[3]) {
+        [a[0], b[0]].iter().any(|x| on(*x, f[0]) || on(*x, f[2]))
+    } else {
+        false
+    }
+}
+
+/// Does box `b` lie inside frame `f` with a side on one of its edges (bars on their
+/// baseline)? Legend boxes and handles float inside the frame.
+fn on_edge(f: [f64; 4], b: [f64; 4]) -> bool {
+    let inside = b[0] > f[0] - 0.5 && b[1] > f[1] - 0.5 && b[2] < f[2] + 0.5 && b[3] < f[3] + 0.5;
+    inside && (0..4).any(|i| (b[i] - f[i]).abs() < 0.5)
+}
+
 fn holds(b: [f64; 4], e: [f64; 4]) -> bool {
     b[0] < e[0] && b[1] < e[1] && b[3] > e[3] && b[2] - e[0] > 0.6 * (e[2] - e[0])
 }
@@ -1193,7 +1302,9 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                     ..
                 } if segs.iter().any(|s| matches!(s, Seg::Z))
                     && holds(*bbox, r.bbox)
-                    && !frames.iter().any(|f| same_box(f.bbox, *bbox))
+                    && !frames
+                        .iter()
+                        .any(|f| same_box(f.bbox, *bbox) || on_edge(f.bbox, *bbox))
                     && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
                 {
                     Some(*z)
@@ -1202,6 +1313,11 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
             })
             .max()
             .unwrap_or(0);
+        // a legend draws its labels after its box: text drawn before the box is data text the
+        // legend covers (e.g. the value labels of bars)
+        if r.glyphs.iter().all(|g| *g < box_before) {
+            continue;
+        }
         let mut handle = Vec::new();
         for p in &scene.primitives {
             let Primitive::Path { z, bbox, segs, .. } = p else {
@@ -1220,9 +1336,17 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
             if unclipped_data.contains(z) && !after && !(*z < g0 && g0 - *z <= HANDLE_Z) {
                 continue;
             }
+            // data standing on a frame edge (a bar on its baseline) is not a handle
+            if unclipped_data.contains(z) && frames.iter().any(|f| on_edge(f.bbox, *bbox)) {
+                continue;
+            }
             // a short straight segment is a tick mark (e.g. of a colour bar), not a handle;
             // legend line handles are about two font sizes long
             if segment(segs).is_some_and(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < s) {
+                continue;
+            }
+            // nor is a segment standing on a frame edge (a tick mark, maybe drawn again)
+            if segment(segs).is_some_and(|(a, b)| frames.iter().any(|f| tick_like(f.bbox, a, b))) {
                 continue;
             }
             let cy = (bbox[1] + bbox[3]) / 2.0;
@@ -1285,7 +1409,9 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                 ..
             } if segs.iter().any(|s| matches!(s, Seg::Z))
                 && holds(*bbox, bb)
-                && !frames.iter().any(|f| f.bbox == *bbox)
+                && !frames
+                    .iter()
+                    .any(|f| f.bbox == *bbox || on_edge(f.bbox, *bbox))
                 && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
             {
                 Some(*z)
@@ -1368,6 +1494,11 @@ impl Layout {
                     .iter()
                     .filter_map(|t| t.label.map(|r| self.texts[r].text.clone()))
                     .collect();
+                let labels = if labels.is_empty() {
+                    a.categories.iter().map(|c| c.label.clone()).collect()
+                } else {
+                    labels
+                };
                 let side = match a.side {
                     Side::Bottom => "bottom",
                     Side::Left => "left",
