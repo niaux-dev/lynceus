@@ -4,7 +4,7 @@ Standalone Perdix plot bundles, committed so the Rust and Python tests run witho
 Made with niaux-dev/perdix at commit `a970f32118e5b65e7afa5f6d3f77ed6a3bd19c8f`:
 
 ```bash
-for k in line markers hist1d scatter; do  # hist_stacked: Perdix 58200ba, see below perdix plot --kind $k --seed 3 --out tests/fixtures/perdix/; done
+for k in line markers hist1d scatter; do perdix plot --kind $k --seed 3 --out tests/fixtures/perdix/; done
 ```
 
 `plot_hist_stacked_000003` was added later, with Perdix at commit
