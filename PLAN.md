@@ -261,7 +261,8 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
   - legends: handle further left of the label, inside the data, drawn right after the label;
   - error bars as two arms leaving the marker free (`errorbars`); a bar cut at the frame edge,
     or left out because it is shorter than the marker, is read as drawn and the point is
-    marked `err_partial` (the true error may be larger).
+    marked `err_partial` (the true error may be larger);
+  - empty bins on a log axis drawn on the frame floor read as 0 (`Mapper::y_value`).
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
