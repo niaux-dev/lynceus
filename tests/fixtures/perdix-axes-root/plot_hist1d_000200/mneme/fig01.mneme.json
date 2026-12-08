@@ -1,0 +1,143 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:cf9ae9ff7abe9dcd08f20e7c93cda49cec72c923d23e1c30a42ff32925f99585",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:45Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 200,
+     "locator": {
+      "bundle": "plot_hist1d_000200",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_hist1d_000200 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000200/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000200/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000200/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000200/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:45Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000200/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000200/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000200/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000200/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:e967dc48baeba710db8dbc0e4181011a75f069a520ee42d90b5dedc2c4ecbd36",
+    "hash": "sha256:06a154c5d3951d5d191faaf09ebaea79f419de1aaa024f601dffc9a38cb17f91"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "hist1d",
+  "panels": [
+   {
+    "x": {
+     "label": "pT [GeV]",
+     "quantity": "track transverse momentum",
+     "symbol": "pT",
+     "unit": "GeV",
+     "scale": "log",
+     "lim": [
+      0.5,
+      100.0
+     ]
+    },
+    "y": {
+     "label": "Entries / bin",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      7987.749999999999
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "minimum bias",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "x_binning": "variable"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "x_lo": [0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0, 20.0, 30.0, 50.0, 70.0],
+  "x_hi": [0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0, 20.0, 30.0, 50.0, 70.0, 100.0],
+  "y": [0.0, 64.0, 2342.0, 5861.0, 5801.0, 587.0, 4.0, 11.0, 637.0, 3282.0, 6945.0, 1507.0, 8.0, 0.0]
+ }
+}

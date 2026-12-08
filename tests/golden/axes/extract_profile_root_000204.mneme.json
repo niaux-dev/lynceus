@@ -1,0 +1,119 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor profile/errorbar; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): 6 points of \"pitch 50 um\", 3 points of \"Layout D\"",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:d6d580b4bf87b87922727c117a792d9b8ca485a093896979fc41f34d4e318f59"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:801a751724eab1b8320518321bc7ea4076d8ac603ee13db0755aceca3293fa92",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:7b1b44615fa81e6441626e90b7fce10ab3633b8024ef536ee040262bd97e357d",
+       "prev": "sha256:337e396dd49d3e09738631f5e6f6a5930a3cef2283a6c9be6b1b70a5ba9aa6f1",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "profile",
+   "panels": [
+     {
+       "x": {
+         "label": "V_{bias} [V]",
+         "lim": [
+           -7.401486830829999e-14,
+           600.0
+         ],
+         "scale": "linear",
+         "symbol": "V_{bias}",
+         "unit": "V"
+       },
+       "y": {
+         "label": "<efficiency [%]>",
+         "lim": [
+           80.9830699811,
+           95.9158782509
+         ],
+         "scale": "linear",
+         "symbol": "<efficiency [%]>",
+         "unit": ""
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "markers",
+       "name": "pitch 50 um",
+       "panel": 0,
+       "style": {
+         "color": "#1f77b4",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "Layout D",
+       "panel": 0,
+       "style": {
+         "color": "#ff7f0e",
+         "marker": true
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,1,1,1,1,1,1],
+  "x": [10.5151041667,131.815104167,245.25,317.799479167,470.0,576.151041667,10.5151041667,131.815104167,245.25,317.799479167,470.0,576.151041667],
+  "y": [94.5819952416,87.0640036098,84.4280014767,83.4160021331,82.6990015588,82.3160004922,84.32,83.7879990155,84.0980031176,84.4950036919,86.1279711215,87.9870243662],
+  "ex_lo": [10.5151041667,110.78515625,null,69.8984375,82.2994791667,23.8515625,10.5151041667,110.78515625,null,69.8984375,82.2994791667,23.8515625],
+  "ex_hi": [10.51484375,110.783854167,null,69.9010416667,82.2994791667,23.8489583333,10.51484375,110.783854167,null,69.9010416667,82.2994791667,23.8489583333],
+  "ey_lo": [null,null,null,null,null,null,0.15389613586,0.157499384691,0.150798260727,0.163301337271,0.155484453195,0.149905652638],
+  "ey_hi": [null,null,null,null,null,null,0.153902699155,0.157499384691,0.150798260727,0.163301337271,0.155550086143,0.149905652638]
+ }
+}

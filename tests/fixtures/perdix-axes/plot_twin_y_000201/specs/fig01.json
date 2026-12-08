@@ -1,0 +1,87 @@
+{
+  "id": "fig01",
+  "kind": "twin_y",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "linear",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "material budget",
+      "symbol": "x/X0",
+      "unit": "%",
+      "lo": 0.5,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "x/X0 [%]",
+    "scale": "log",
+    "lim": [
+      0.5676,
+      5.313035
+    ]
+  },
+  "series": [
+    {
+      "name": "left",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1266,
+          "b": 0.5799,
+          "tau": 0.1939
+        },
+        "noise_frac": 0.01,
+        "log": true
+      }
+    },
+    {
+      "name": "right",
+      "generator": {
+        "shape": "inverse_sqrt",
+        "params": {
+          "a": 0.1746,
+          "b": 0.1997
+        },
+        "noise_frac": 0.0,
+        "log": true
+      }
+    }
+  ],
+  "legend_loc": "upper center",
+  "figsize": [
+    5.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "y2": {
+      "quantity": {
+        "name": "relative energy resolution",
+        "symbol": "sigma(E)/E",
+        "unit": "%",
+        "lo": 1.0,
+        "hi": 30.0,
+        "log": false
+      },
+      "label": "sigma(E)/E [%]",
+      "scale": "log",
+      "lim": [
+        1.8730999999999998,
+        28.71531
+      ]
+    }
+  }
+}

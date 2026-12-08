@@ -1,0 +1,45 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 201,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "multipanel",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "set1",
+      "fontsize": 10.0,
+      "grid": true,
+      "marker": "^",
+      "panel_label_position": "inside",
+      "legend_panel": 0,
+      "series": [
+        {
+          "name": "single electrons",
+          "color": "#e41a1c"
+        },
+        {
+          "name": "baseline",
+          "color": "#377eb8"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:4ff5b8f1c3706c83f8d49266b33244103d6455301eb969c984a62b53587fb963",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:9b7c0238e3840e69035a6f9123247c719cc1501d33251922023bd0cf0b0a610c",
+    "specs/fig01.json": "sha256:ff01a541cc713b6ffb7c73c94844ca878e2ff7f9787512f65b0a5abf14c0ead6"
+  }
+}

@@ -1,0 +1,170 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:e7c30437890b84625ab5af7ea2531ffc3a57660d3262d88150de2ad4a8a279af",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:38Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 200,
+     "locator": {
+      "bundle": "plot_ratio_000200",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_ratio_000200 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_ratio_000200/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_ratio_000200/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:38Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_ratio_000200/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_ratio_000200/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:05ffb22ad9059806d98de86421fc9fbed26119b15e554ce40122209b1ce74066",
+    "hash": "sha256:6f04f01c528b9242753bf746868b5e3208309b79d469fc63832b3fd471843fcf"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "ratio",
+  "panels": [
+   {
+    "x": {
+     "label": "pT [GeV]",
+     "quantity": "track transverse momentum",
+     "symbol": "pT",
+     "unit": "GeV",
+     "scale": "log",
+     "lim": [
+      0.5,
+      100.0
+     ]
+    },
+    "y": {
+     "label": "Entries / bin",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      17599.4
+     ]
+    }
+   },
+   {
+    "x": {
+     "label": "pT [GeV]",
+     "quantity": "track transverse momentum",
+     "symbol": "pT",
+     "unit": "GeV",
+     "scale": "log",
+     "lim": [
+      0.5,
+      100.0
+     ]
+    },
+    "y": {
+     "label": "Data / Pred.",
+     "quantity": "data / prediction",
+     "scale": "linear",
+     "lim": [
+      0.2,
+      1.8
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "simulation",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "Run 3 data",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "Run 3 data / simulation",
+    "mark": "markers",
+    "panel": 1,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "height_ratios": [
+    3,
+    1
+   ],
+   "x_binning": "variable"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+  "x": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0.85, 1.25, 1.75, 2.5, 4.0, 6.0, 8.5, 12.5, 17.5, 25.0, 40.0, 60.0, 0.85, 1.25, 1.75, 2.5, 4.0, 6.0, 8.5, 12.5, 17.5, 25.0, 40.0, 60.0],
+  "x_lo": [0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0, 20.0, 30.0, 50.0, 70.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  "x_hi": [0.7, 1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0, 20.0, 30.0, 50.0, 70.0, 100.0, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  "y": [0.5, 125.23, 4231.59, 10775.2, 10724.21, 1022.24, 2.24, 12.29, 1174.92, 5998.05, 12582.15, 2926.91, 17.38, 0.12, 132.0, 4446.0, 11503.0, 11219.0, 1081.0, 2.0, 9.0, 1218.0, 6366.0, 13538.0, 3203.0, 25.0, 1.054061, 1.050669, 1.067544, 1.046138, 1.057482, 0.892857, 0.732303, 1.036666, 1.061345, 1.075969, 1.094328, 1.438435],
+  "ey_lo": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, 11.489125293076057, 66.6783323126786, 107.25203960764568, 105.9197809665409, 32.87856444554719, 1.4142135623730951, 3.0, 34.899856733230294, 79.78721702127478, 116.35291143757426, 56.595052787324086, 5.0, 0.091744, 0.015757, 0.009954, 0.009877, 0.032163, 0.631345, 0.244101, 0.029704, 0.013302, 0.009247, 0.019336, 0.287687],
+  "ey_hi": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, 11.489125293076057, 66.6783323126786, 107.25203960764568, 105.9197809665409, 32.87856444554719, 1.4142135623730951, 3.0, 34.899856733230294, 79.78721702127478, 116.35291143757426, 56.595052787324086, 5.0, 0.091744, 0.015757, 0.009954, 0.009877, 0.032163, 0.631345, 0.244101, 0.029704, 0.013302, 0.009247, 0.019336, 0.287687]
+ }
+}

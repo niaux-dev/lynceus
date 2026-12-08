@@ -1,0 +1,147 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:310fa6c6023337a60c2190c2493c05d68ab4bd48a1d100ffaff08a1eb9e5390c",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:42Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 201,
+     "locator": {
+      "bundle": "plot_band_000201",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_band_000201 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_band_000201/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_band_000201/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:42Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_band_000201/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_band_000201/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:4f1d722986502e70f8916342adb03f2aeee741e2f5e8de6d307bdd4e2aa4f83f",
+    "hash": "sha256:fab661cad6f8b4a15523d04796aa37fafceb002530b59f7c7a2d5613ceb16306"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "band",
+  "panels": [
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(t) [ps]",
+     "quantity": "time resolution",
+     "symbol": "sigma(t)",
+     "unit": "ps",
+     "scale": "log",
+     "lim": [
+      16.183846153846154,
+      173.63580000000002
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "parametrisation",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "parametrisation (systematic uncertainty)",
+    "mark": "band",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "fit",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "fit (systematic uncertainty)",
+    "mark": "band",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {}
+ },
+ "data": {
+  "series": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3],
+  "x": [0.1, 0.1, 0.122168, 0.122168, 0.14925, 0.14925, 0.182335, 0.182335, 0.222754, 0.222754, 0.272134, 0.272134, 0.33246, 0.33246, 0.406159, 0.406159, 0.496195, 0.496195, 0.60619, 0.60619, 0.740568, 0.740568, 0.904736, 0.904736, 1.1053, 1.1053, 1.35031, 1.35031, 1.64965, 1.64965, 2.01534, 2.01534, 2.46209, 2.46209, 3.00788, 3.00788, 3.67466, 3.67466, 4.48925, 4.48925, 5.48442, 5.48442, 6.70019, 6.70019, 8.18547, 8.18547, 10.0, 10.0, 0.1, 0.1, 0.122168, 0.122168, 0.14925, 0.14925, 0.182335, 0.182335, 0.222754, 0.222754, 0.272134, 0.272134, 0.33246, 0.33246, 0.406159, 0.406159, 0.496195, 0.496195, 0.60619, 0.60619, 0.740568, 0.740568, 0.904736, 0.904736, 1.1053, 1.1053, 1.35031, 1.35031, 1.64965, 1.64965, 2.01534, 2.01534, 2.46209, 2.46209, 3.00788, 3.00788, 3.67466, 3.67466, 4.48925, 4.48925, 5.48442, 5.48442, 6.70019, 6.70019, 8.18547, 8.18547, 10.0, 10.0],
+  "y": [101.749, null, 77.8117, null, 62.7999, null, 52.9142, null, 46.1453, null, 41.3639, null, 37.9017, null, 35.3445, null, 33.4256, null, 31.9672, null, 30.8477, null, 29.9813, null, 29.3065, null, 28.7782, null, 28.3628, null, 28.0352, null, 27.7761, null, 27.5708, null, 27.4078, null, 27.2782, null, 27.1752, null, 27.0931, null, 27.0276, null, 26.9754, null, 28.3626, null, 28.4842, null, 28.6513, null, 28.8804, null, 29.1944, null, 29.6245, null, 30.2125, null, 31.0147, null, 32.1056, null, 33.5824, null, 35.5682, null, 38.2126, null, 41.685, null, 46.1551, null, 51.7577, null, 58.5371, null, 66.3929, null, 75.0489, null, 84.0763, null, 92.9763, null, 101.288, null, 108.676, null, 114.967, null, 120.135, null],
+  "y_lo": [null, 80.8, null, 61.7423, null, 49.7914, null, 41.9203, null, 36.529, null, 32.7182, null, 29.9561, null, 27.913, null, 26.3768, null, 25.2062, null, 24.3044, null, 23.6032, null, 23.0539, null, 22.6206, null, 22.2767, null, 22.0022, null, 21.7818, null, 21.604, null, 21.4595, null, 21.3414, null, 21.2443, null, 21.1636, null, 21.0961, null, 21.039, null, 22.0024, null, 22.2347, null, 22.5058, null, 22.8292, null, 23.2243, null, 23.7175, null, 24.3442, null, 25.1528, null, 26.2076, null, 27.5934, null, 29.4185, null, 31.8162, null, 34.9402, null, 38.9483, null, 43.973, null, 50.0732, null, 57.1846, null, 65.0887, null, 73.4277, null, 81.772, null, 89.7135, null, 96.9444, null, 103.294, null, 108.719],
+  "y_hi": [null, 127.9, null, 97.8872, null, 79.0643, null, 66.6705, null, 58.1873, null, 52.199, null, 47.8672, null, 44.6725, null, 42.2801, null, 40.4669, null, 39.0801, null, 38.0121, null, 37.1854, null, 36.5435, null, 36.0439, null, 35.6552, null, 35.3531, null, 35.119, null, 34.9384, null, 34.8, null, 34.6954, null, 34.6173, null, 34.5603, null, 34.5201, null, 37.1353, null, 37.0488, null, 37.0191, null, 37.0662, null, 37.2177, null, 37.5109, null, 37.9953, null, 38.7373, null, 39.8236, null, 41.3667, null, 43.5071, null, 46.4135, null, 50.2731, null, 55.2679, null, 61.5326, null, 69.0903, null, 77.7931, null, 87.2922, null, 97.0721, null, 106.552, null, 115.21, null, 122.684, null, 128.803, null, 133.566]
+ }
+}

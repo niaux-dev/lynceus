@@ -1,0 +1,50 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 204,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "profile",
+    "style": "root",
+    "style_choices": {
+      "palette": "tab10",
+      "font": "times",
+      "font_size": 8.0,
+      "grid": true,
+      "ticks_all_sides": true,
+      "open_markers": false,
+      "legend_frame": true,
+      "series": [
+        {
+          "name": "pitch 50 um",
+          "color": "#1f77b4",
+          "marker": 20
+        },
+        {
+          "name": "Layout D",
+          "color": "#ff7f0e",
+          "marker": 21
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:60aa49034a31d876fb5a6251cc1b8c30341e41913fc467b7b944cdbabc338ead",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:831a6a1228dc1090e91707496a777c991f1e56f14d290308224932421f7cc73b",
+    "specs/fig01.json": "sha256:40aea3a147bb3e80bce2c8a53e7da31f768d538e38c926689a53231954665eb0"
+  }
+}

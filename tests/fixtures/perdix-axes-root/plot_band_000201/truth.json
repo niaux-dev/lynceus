@@ -1,0 +1,49 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 201,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "band",
+    "style": "root",
+    "style_choices": {
+      "palette": "tab10",
+      "font": "times",
+      "font_size": 11.0,
+      "grid": true,
+      "ticks_all_sides": true,
+      "band_alpha": 0.25,
+      "hatched": false,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "parametrisation",
+          "color": "#1f77b4"
+        },
+        {
+          "name": "fit",
+          "color": "#ff7f0e"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:310fa6c6023337a60c2190c2493c05d68ab4bd48a1d100ffaff08a1eb9e5390c",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:6b84b0312c483efb668f102e2e4f1e8af30c5e6ac62dfc9a51438aeb6f119845",
+    "specs/fig01.json": "sha256:8e07ac3364147e6f66a27abefa244c17633ec864ee6c7282837ce4748c824ec2"
+  }
+}

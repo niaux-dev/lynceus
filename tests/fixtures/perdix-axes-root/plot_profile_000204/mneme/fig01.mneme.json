@@ -1,0 +1,173 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:60aa49034a31d876fb5a6251cc1b8c30341e41913fc467b7b944cdbabc338ead",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:53Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 204,
+     "locator": {
+      "bundle": "plot_profile_000204",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_profile_000204 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_profile_000204/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_profile_000204/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_profile_000204/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_profile_000204/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:53Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_profile_000204/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_profile_000204/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_profile_000204/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_profile_000204/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:d48149a6449b189158b5b779e777cafa60b20a9869c695521ed5ec88c6873c25",
+    "hash": "sha256:053e47b104474bdc8bd6adb5d350de819fa3448e3bbccf53e37919eb305c39e4"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "profile",
+  "panels": [
+   {
+    "x": {
+     "label": "V_bias [V]",
+     "quantity": "bias voltage",
+     "symbol": "V_bias",
+     "unit": "V",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      600.0
+     ]
+    },
+    "y": {
+     "label": "<efficiency [%]>",
+     "quantity": "hit efficiency",
+     "symbol": "efficiency",
+     "unit": "%",
+     "scale": "linear",
+     "lim": [
+      80.98307,
+      95.91587
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "pitch 50 um",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "Layout D",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "entries": {
+    "pitch 50 um": [
+     846,
+     904,
+     901,
+     853,
+     897,
+     864
+    ],
+    "Layout D": [
+     670,
+     640,
+     698,
+     595,
+     656,
+     706
+    ]
+   },
+   "x_binning": "variable"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+  "x": [10.515, 131.815, 245.25, 317.8, 470.0, 576.15, 10.515, 131.815, 245.25, 317.8, 470.0, 576.15],
+  "x_lo": [0.0, 21.03, 242.6, 247.9, 387.7, 552.3, 0.0, 21.03, 242.6, 247.9, 387.7, 552.3],
+  "x_hi": [21.03, 242.6, 247.9, 387.7, 552.3, 600.0, 21.03, 242.6, 247.9, 387.7, 552.3, 600.0],
+  "y": [94.582, 87.064, 84.428, 83.416, 82.699, 82.316, 84.32, 83.788, 84.098, 84.495, 86.128, 87.987],
+  "ex_lo": [10.515, 110.785, 2.6500000000000057, 69.89999999999999, 82.29999999999998, 23.850000000000023, 10.515, 110.785, 2.6500000000000057, 69.89999999999999, 82.29999999999998, 23.850000000000023],
+  "ex_hi": [10.515, 110.785, 2.6500000000000057, 69.89999999999999, 82.29999999999998, 23.850000000000023, 10.515, 110.785, 2.6500000000000057, 69.89999999999999, 82.29999999999998, 23.850000000000023],
+  "ey_lo": [0.08947, 0.08655, 0.08669, 0.0891, 0.08689, 0.08853, 0.1539, 0.1575, 0.1508, 0.1633, 0.1555, 0.1499],
+  "ey_hi": [0.08947, 0.08655, 0.08669, 0.0891, 0.08689, 0.08853, 0.1539, 0.1575, 0.1508, 0.1633, 0.1555, 0.1499]
+ }
+}

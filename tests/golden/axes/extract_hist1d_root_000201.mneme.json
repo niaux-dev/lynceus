@@ -1,0 +1,105 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor hist1d/stairs",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:838dd09f50c1772597c78772fd80094947f4cffaf5fb8ec921cb1b16ed0a1be6"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:999720aaa413b7061d8725c95ee67e83c9512b1c620fbb95b095afdf44ee17d6",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:5491c34f8f855a4de0099425627c9856fd2f6b425e9fb457b1e66b982c47c998",
+       "prev": "sha256:7678a3e814593d7393bd89378297065e74afa049bed4f47535bf867f13cef4a2",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "hist1d",
+   "panels": [
+     {
+       "x": {
+         "label": "ToT [ns]",
+         "lim": [
+           0.99999860086,
+           1000.00039975
+         ],
+         "scale": "log",
+         "symbol": "ToT",
+         "unit": "ns"
+       },
+       "y": {
+         "label": "Entries / bin",
+         "lim": [
+           0.0000936707092172,
+           99.8999050413
+         ],
+         "scale": "linear",
+         "symbol": "Entries / bin",
+         "unit": ""
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "hist",
+       "name": "series 0",
+       "panel": 0,
+       "style": {
+         "color": "#1f77b4"
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  "x_lo": [0.99999860086,1.58488799721,2.51188351951,3.98106756776,6.30956764356,9.99999200491,15.848921154,25.1188502572,39.8106995494,63.0957142698,99.9999800123,158.489306575,251.188653192,398.107234212,630.95752104],
+  "x_hi": [1.58488799721,2.51188351951,3.98106756776,6.30956764356,9.99999200491,15.848921154,25.1188502572,39.8106995494,63.0957142698,99.9999800123,158.489306575,251.188653192,398.107234212,630.95752104,1000.00039975],
+  "y": [0.0000936707092172,0.0000936707092172,0.0000936707092172,19.0000846939,62.0001506537,55.999956287,15.0000526898,1.0000870357,13.0000659598,54.0000866454,85.9997572367,35.000037078,1.0000870357,0.0000936707092172,0.0000936707092172]
+ }
+}

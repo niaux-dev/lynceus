@@ -1,0 +1,47 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 201,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "markers",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "set1",
+      "fontsize": 10.0,
+      "grid": true,
+      "capsize": 2.0,
+      "open_markers": true,
+      "legend_frame": true,
+      "series": [
+        {
+          "name": "single muons",
+          "color": "#e41a1c",
+          "marker": "o"
+        },
+        {
+          "name": "baseline",
+          "color": "#377eb8",
+          "marker": "s"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:7474a391bb897c2f42e521bf6b82d6233ecb7b23d595c29afc16798f77f3d6f4",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:4879331360842a229225efba88f4f19a9bf408188497a31abc07eb22775f3fbb",
+    "specs/fig01.json": "sha256:8fe9798f69684a7cc69ca3f0ac789e3213cb248e655416eadeeb74aac482d480"
+  }
+}

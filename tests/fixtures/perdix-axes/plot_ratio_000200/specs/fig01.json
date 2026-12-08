@@ -1,0 +1,73 @@
+{
+  "id": "fig01",
+  "kind": "ratio",
+  "x": {
+    "quantity": {
+      "name": "track transverse momentum",
+      "symbol": "pT",
+      "unit": "GeV",
+      "lo": 0.5,
+      "hi": 100.0,
+      "log": true
+    },
+    "label": "pT [GeV]",
+    "scale": "log",
+    "lim": [
+      0.5,
+      100.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 13538.0,
+      "log": false
+    },
+    "label": "Entries / bin",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      17599.4
+    ]
+  },
+  "series": [
+    {
+      "name": "prediction",
+      "generator": {
+        "shape": "double_gauss",
+        "mu1": 0.2542607406311058,
+        "mu2": 0.7190038481602699,
+        "sigma": 0.04738772631200444,
+        "frac": 0.540079073696533,
+        "tilt": -0.02640130612857336,
+        "norm": 0.9394529008996576,
+        "n_expected": 52696
+      }
+    }
+  ],
+  "legend_loc": "upper left",
+  "figsize": [
+    4.5,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "data_name": "Run 3 data",
+    "prediction_name": "simulation",
+    "ratio_axis": {
+      "label": "Data / Pred.",
+      "lim": [
+        0.2,
+        1.8
+      ]
+    },
+    "height_ratios": [
+      3,
+      1
+    ],
+    "x_binning": "variable"
+  }
+}

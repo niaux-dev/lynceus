@@ -1,0 +1,39 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 200,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "hist1d",
+    "style": "root",
+    "style_choices": {
+      "palette": "petroff6",
+      "font": "helvetica",
+      "font_size": 9.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "mode": "step",
+      "color": "#e42536",
+      "legend": false
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:cf9ae9ff7abe9dcd08f20e7c93cda49cec72c923d23e1c30a42ff32925f99585",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:9926e0241786e958dc19cdfa1812970bf33c8ab061c16bad0bb168a44e199f45",
+    "specs/fig01.json": "sha256:6446577259071955f466cb30da1f248c3a8f17bbfdc283883fff60cd54f3c137"
+  }
+}

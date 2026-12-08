@@ -1,0 +1,129 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor twin_y/lines",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:7329c020852cc11348f91029c8c02821e089ed770f40d51230a1358003806b33"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:9cb9341920d2663114e14e908d39e76f1f6286748eefe2282230390f694f92bc",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:5df82fe9812c8365936d96dd0ce031739b6c166108da53ee8e46dfd5cba449b6",
+       "prev": "sha256:7cfb4f30bc49bac914887c0265ffbde86b62e5fdeef533278198c034eca92fcc",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "twin_y",
+   "panels": [
+     {
+       "x": {
+         "label": "Phi [1e15 neq/cm2]",
+         "lim": [
+           0.100000007611,
+           9.99999999105
+         ],
+         "scale": "linear",
+         "symbol": "Phi",
+         "unit": "1e15 neq/cm2"
+       },
+       "y": {
+         "label": "x/X0 [%]",
+         "lim": [
+           0.567599999668,
+           5.31303500515
+         ],
+         "scale": "log",
+         "symbol": "x/X0",
+         "unit": "%"
+       },
+       "y2": {
+         "label": "sigma(E)/E [%]",
+         "lim": [
+           1.87310000169,
+           28.7153101206
+         ],
+         "scale": "log",
+         "symbol": "sigma(E)/E",
+         "unit": "%"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "line",
+       "name": "material budget",
+       "panel": 0,
+       "style": {
+         "color": "#e41a1c",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "line",
+       "name": "relative energy resolution",
+       "panel": 0,
+       "style": {
+         "color": "#377eb8",
+         "dash": [
+           5.55,
+           2.4
+         ],
+         "marker": true
+       },
+       "y_axis": "y2"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1],
+  "x": [0.100000007611,1.089999997,2.07999998639,3.07000002055,4.06000000994,5.04999999933,6.03999998872,7.03000002288,8.02000001227,9.01000000166,9.99999999105,0.100000007611,1.089999997,2.07999998639,3.07000002055,4.06000000994,5.04999999933,6.03999998872,7.03000002288,8.02000001227,9.01000000166,9.99999999105],
+  "y": [4.08695001417,2.18496000424,1.41175000164,1.06554999391,0.917770999393,0.874429994998,0.755220000541,0.767877997568,0.75495200083,0.737879997725,0.76661399766,22.088700181,6.3697000126,4.40425001544,3.64218001675,3.23432001159,2.9788499806,2.80312000979,2.6744799824,2.57606000976,2.49821000473,2.43502999247]
+ }
+}

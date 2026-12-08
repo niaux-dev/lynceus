@@ -1,0 +1,57 @@
+{
+  "id": "fig01",
+  "kind": "hist1d",
+  "x": {
+    "quantity": {
+      "name": "dijet invariant mass",
+      "symbol": "m_jj",
+      "unit": "GeV",
+      "lo": 100.0,
+      "hi": 5000.0,
+      "log": true
+    },
+    "label": "m_jj [GeV]",
+    "scale": "log",
+    "lim": [
+      100.0,
+      5000.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 27723.0,
+      "log": false
+    },
+    "label": "Entries / bin",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      31882.449999999997
+    ]
+  },
+  "series": [
+    {
+      "name": "data",
+      "generator": {
+        "shape": "flat_with_peak",
+        "mu": 0.442541501480199,
+        "sigma": 0.011065971419496062,
+        "frac": 0.27074018132831557,
+        "n_generated": 84916
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    6.0,
+    3.0
+  ],
+  "title": null,
+  "extra": {
+    "x_binning": "variable"
+  }
+}

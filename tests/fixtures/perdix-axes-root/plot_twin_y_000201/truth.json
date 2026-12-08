@@ -1,0 +1,46 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 201,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "twin_y",
+    "style": "root",
+    "style_choices": {
+      "palette": "tab10",
+      "font": "times",
+      "font_size": 11.0,
+      "grid": true,
+      "ticks_all_sides": true,
+      "color_axes": true,
+      "legend": false,
+      "markers": [
+        20,
+        21
+      ],
+      "colors": [
+        "#1f77b4",
+        "#ff7f0e"
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:6437931d9e4284f39152d59f93da9a34c632871f5ce43372aaa27669cd881587",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:31591d633344bcdd56bc8a538ad1456fb8286041d08722a0987a7d13c561ba9a",
+    "specs/fig01.json": "sha256:ad7836deb5038c18092e441c3ca719673efff4d90ca0b8562d04e5db9450edd9"
+  }
+}

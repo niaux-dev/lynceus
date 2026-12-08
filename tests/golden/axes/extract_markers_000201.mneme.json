@@ -1,0 +1,117 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor markers/errorbar",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:4fc636b1510585c8c2cacfc6c5ed1b28acb54fc7951998019c7fb8b155653840"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:466d3efe2af6825f63bef1461a27e93a80fd66d3d9a1e3f1dd341102a09e7588",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:103fe22070f37fe73bbaebd4b081cce2ef2f82f15fe20b96713c2f21a98099a7",
+       "prev": "sha256:f504c74896ff33b162bcd5e7029ada0bc68151b190a3479cccc3f44b345c09da",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "markers",
+   "panels": [
+     {
+       "x": {
+         "label": "Phi [1e15 neq/cm2]",
+         "lim": [
+           0.0869565224502,
+           11.5000000644
+         ],
+         "scale": "log",
+         "symbol": "Phi",
+         "unit": "1e15 neq/cm2"
+       },
+       "y": {
+         "label": "sigma(t) [ps]",
+         "lim": [
+           18.622700175,
+           117.820689296
+         ],
+         "scale": "log",
+         "symbol": "sigma(t)",
+         "unit": "ps"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "markers",
+       "name": "single muons",
+       "panel": 0,
+       "style": {
+         "color": "#e41a1c",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "baseline",
+       "panel": 0,
+       "style": {
+         "color": "#377eb8",
+         "marker": true
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,1,1,1,1,1,1,1],
+  "x": [0.1,0.215443001134,0.464159002701,1.0,2.15443001134,4.64159002701,10.0,0.1,0.215443001134,0.464159002701,1.0,2.15443001134,4.64159002701,10.0],
+  "y": [56.3497995983,41.119199772,34.2875999003,33.2312998813,27.2962000406,31.2673001634,35.5600999412,79.070100022,54.33090011,49.5206996474,35.5603998689,31.762800049,31.4054999585,28.4768001551],
+  "ey_lo": [7.48933939046,7.63926968098,3.37442978668,5.9500199357,3.08669009418,6.39066001692,5.75507000413,11.5612003688,11.491400105,9.73734948707,4.99714978846,6.41399995889,2.87574007915,3.68322010887],
+  "ey_hi": [7.48934040622,7.63927006274,3.37442994972,5.95002015661,3.08668993098,6.39065971252,5.75507023721,11.561199454,11.4913998511,9.73735020367,4.9971500438,6.41400016074,2.87574022744,3.68321994638]
+ }
+}

@@ -1,0 +1,99 @@
+{
+  "id": "fig01",
+  "kind": "hist_stacked",
+  "x": {
+    "quantity": {
+      "name": "deposited charge",
+      "symbol": "Q",
+      "unit": "ke",
+      "lo": 0.0,
+      "hi": 60.0,
+      "log": false
+    },
+    "label": "Q [ke]",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      60.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 675.0,
+      "log": false
+    },
+    "label": "Entries / bin",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      844.75
+    ]
+  },
+  "series": [
+    {
+      "name": "beam halo",
+      "generator": {
+        "shape": "exp",
+        "tau": 0.3254763041026085,
+        "n_generated": 162
+      }
+    },
+    {
+      "name": "conversions",
+      "generator": {
+        "shape": "flat_with_peak",
+        "mu": 0.41935140409353555,
+        "sigma": 0.01147920824272003,
+        "frac": 0.23433985653510453,
+        "n_generated": 242
+      }
+    },
+    {
+      "name": "signal",
+      "generator": {
+        "shape": "exp",
+        "tau": 0.2992831538978009,
+        "n_generated": 1026
+      }
+    },
+    {
+      "name": "cosmics",
+      "generator": {
+        "shape": "landau",
+        "mpv": 0.16505600550924476,
+        "width": 0.042982439033544456,
+        "n_generated": 170
+      }
+    },
+    {
+      "name": "QCD multijet",
+      "generator": {
+        "shape": "exp",
+        "tau": 0.18205806288319443,
+        "n_generated": 154
+      }
+    },
+    {
+      "name": "single top",
+      "generator": {
+        "shape": "landau",
+        "mpv": 0.25679514413969134,
+        "width": 0.02432170777627672,
+        "n_generated": 202
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    5.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "x_binning": "variable"
+  }
+}

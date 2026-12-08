@@ -1,0 +1,85 @@
+{
+  "id": "fig01",
+  "kind": "band",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time resolution",
+      "symbol": "sigma(t)",
+      "unit": "ps",
+      "lo": 20.0,
+      "hi": 200.0,
+      "log": false
+    },
+    "label": "sigma(t) [ps]",
+    "scale": "log",
+    "lim": [
+      16.183846153846154,
+      173.63580000000002
+    ]
+  },
+  "series": [
+    {
+      "name": "parametrisation",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1266,
+          "b": 0.5799,
+          "tau": 0.1939
+        },
+        "noise_frac": 0.0,
+        "log": true,
+        "width": [
+          15.556213879898158,
+          16.929808152804
+        ],
+        "asym": 0.9922265500634067
+      }
+    },
+    {
+      "name": "fit",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.1467,
+          "b": 0.6893,
+          "c": 0.672,
+          "w": 0.1367
+        },
+        "noise_frac": 0.0,
+        "log": true,
+        "width": [
+          17.344256840462172,
+          6.300476699965912
+        ],
+        "asym": 1.0613338935861556
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    4.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "band_label": "systematic uncertainty",
+    "points_name": null
+  }
+}
