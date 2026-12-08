@@ -349,6 +349,15 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      holding a whole frame (a ROOT pad background) is no legend box; a marker on a data
      curve's vertex is no legend handle (a panel label next to the last point). Text runs:
      a gap between two digits parts two numbers (crowded ROOT tick labels "900" "1000").
+   - `hist2d` (`hist2d/cells`): filled rectangles on an equal-width grid, each cell's value
+     from its fill colour through the colour bar (`colours::ZMap`, shared with matrix and
+     filled contours). Layout finds colour bars (`Layout.colour_bars`): a small image whose
+     pixels the scene keeps (`Primitive::Image.pixels`, matplotlib) or a run of filled
+     rectangles (ROOT's palette), outside the frames, with their own calibrated axis and
+     title; an image strip's levels are put back on the equal-width grid (the image is
+     resampled to whole pixels). Colours quantise values, so each cell carries the value
+     interval of its colour level (`Cell.z_range`, z = its middle); undrawn bins are empty.
+     Mneme items: mark `cells`, `extra.z_label/z_scale/z_lim`.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

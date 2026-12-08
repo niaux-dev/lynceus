@@ -218,6 +218,22 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
             c = _e((se.get("style") or {}).get("color") or PALETTE[si % len(PALETTE)])
             rows = [r for r in range(n) if data["series"][r] == si]
             mark = se.get("mark")
+            if mark == "cells":
+                # a value per cell, as a grey-to-orange scale over the colour axis (extra.z_*)
+                zs = data.get("z") or [None] * n
+                zl = extra.get("z_lim") or [min((zs[r] for r in rows if zs[r]), default=0),
+                                            max((zs[r] or 0 for r in rows), default=1)]
+                lz = extra.get("z_scale") == "log"
+                for r in rows:
+                    t = f(zs[r], zl[0], zl[1], lz) if zs[r] else None
+                    a, b, yy0, yy1 = X(xlo[r]), X(xhi[r]), Y(ylo[r]), Y(yhi[r])
+                    if t is None or None in (a, b, yy0, yy1):
+                        continue
+                    t = min(max(t, 0.0), 1.0)
+                    rgb = [round(u + (v - u) * t) for u, v in ((236, 232), (238, 93), (240, 22))]
+                    g.append(f'<rect x="{min(a, b):.1f}" y="{min(yy0, yy1):.1f}" width="{abs(b - a):.1f}" '
+                             f'height="{abs(yy1 - yy0):.1f}" fill="rgb({rgb[0]},{rgb[1]},{rgb[2]})" stroke="none"/>')
+                continue
             if mark == "hist":
                 d = []
                 for r in sorted(rows, key=lambda r: xlo[r]):

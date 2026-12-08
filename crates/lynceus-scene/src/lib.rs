@@ -125,12 +125,22 @@ pub enum Primitive {
         angle: f64,
         paint: Paint,
     },
-    /// A raster image (content not kept, only where it is).
+    /// A raster image: where it is, and the pixel colours of a small one (a colour bar).
     Image {
         z: usize,
         clip: Option<usize>,
         bbox: [f64; 4],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pixels: Option<ImagePixels>,
     },
+}
+
+/// Pixel colours of an image, row by row from the top, as "#rrggbb".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ImagePixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgb: Vec<String>,
 }
 
 impl Primitive {
@@ -253,8 +263,17 @@ impl Scene {
                         paint(p)
                     );
                 }
-                Primitive::Image { z, clip, bbox } => {
-                    out += &format!("image {z} clip={} [{}]\n", opt(*clip), nums(bbox));
+                Primitive::Image {
+                    z,
+                    clip,
+                    bbox,
+                    pixels,
+                } => {
+                    out += &format!("image {z} clip={} [{}]", opt(*clip), nums(bbox));
+                    if let Some(px) = pixels {
+                        out += &format!(" pixels={}x{}", px.width, px.height);
+                    }
+                    out.push('\n');
                 }
             }
         }

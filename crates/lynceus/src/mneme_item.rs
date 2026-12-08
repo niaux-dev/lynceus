@@ -127,6 +127,21 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 }
                 continue;
             }
+            if !s.cells.is_empty() {
+                let mut ms = mneme::Series::new(&name, "cells");
+                ms.panel = pi;
+                series.push(ms);
+                for c in &s.cells {
+                    t.push_cell(si, c);
+                }
+                let n = s.cells.iter().filter(|c| c.approx).count();
+                if n > 0 {
+                    approx.push(format!(
+                        "{n} cells of {name:?} (colour not on the colour bar)"
+                    ));
+                }
+                continue;
+            }
             if !s.bars.is_empty() {
                 let mut ms = mneme::Series::new(&name, "bar");
                 ms.panel = pi;
@@ -199,7 +214,28 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         desc.extra.insert("mode".into(), json!(mode));
         desc.extra.insert("orientation".into(), json!(orientation));
     }
+    if let Some(z) = x.panels.iter().find_map(|p| p.z.as_ref()) {
+        // the colour axis: Mneme panels have x and y only
+        desc.extra
+            .insert("z_label".into(), json!(z.title.clone().unwrap_or_default()));
+        desc.extra.insert(
+            "z_scale".into(),
+            json!(match z.scale {
+                Scale::Linear => "linear",
+                Scale::Log => "log",
+            }),
+        );
+        desc.extra.insert("z_lim".into(), json!(z.lim));
+    }
     let mut detail = format!("lynceus extractor {}", x.extractor);
+    if x.panels
+        .iter()
+        .any(|p| p.series.iter().any(|s| !s.cells.is_empty()))
+    {
+        detail += "; z read from fill colours through the colour bar: the colour levels quantise \
+                   it, so a true value lies anywhere in its colour's level (z is the level's \
+                   middle); undrawn cells are empty (z = 0)";
+    }
     if !approx.is_empty() {
         detail += &format!(
             "; approximate (drawing merged steps): {}",
@@ -284,6 +320,7 @@ struct Rows {
     ex_hi: Vec<Option<f64>>,
     ey_lo: Vec<Option<f64>>,
     ey_hi: Vec<Option<f64>>,
+    z: Vec<Option<f64>>,
 }
 
 impl Rows {
@@ -310,6 +347,15 @@ impl Rows {
         self.ex_hi.push(ex.map(|e| e[1]));
         self.ey_lo.push(ey.map(|e| e[0]));
         self.ey_hi.push(ey.map(|e| e[1]));
+        self.z.push(None);
+    }
+
+    /// A row of a 2D grid: a cell's edges and value.
+    fn push_cell(&mut self, s: i64, c: &lynceus_extract::Cell) {
+        self.push(s, None, Some(c.x_lo), Some(c.x_hi), None, None, None);
+        *self.y_lo.last_mut().expect("pushed") = Some(c.y_lo);
+        *self.y_hi.last_mut().expect("pushed") = Some(c.y_hi);
+        *self.z.last_mut().expect("pushed") = Some(c.z);
     }
 
     /// A row of a band: lower and upper edge at x.
@@ -337,6 +383,7 @@ impl Rows {
             ("y", self.y),
             ("y_lo", self.y_lo),
             ("y_hi", self.y_hi),
+            ("z", self.z),
             ("ex_lo", self.ex_lo),
             ("ex_hi", self.ex_hi),
             ("ey_lo", self.ey_lo),

@@ -10,10 +10,15 @@ use hayro_interpret::hayro_cmap::BfString;
 use hayro_interpret::hayro_syntax::Pdf;
 use hayro_interpret::kurbo::{Affine, BezPath, Cap, Join, PathEl, Point, Rect, Shape};
 use hayro_interpret::{
-    BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
+    BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageData, ImageDrawProps,
     InterpreterCache, InterpreterSettings, Paint as HPaint, SoftMask, interpret_page,
 };
-use lynceus_scene::{Clip, Paint, Primitive, SCENE_SCHEMA, Scene, Seg, Source, Stroke, round};
+use lynceus_scene::{
+    Clip, ImagePixels, Paint, Primitive, SCENE_SCHEMA, Scene, Seg, Source, Stroke, round,
+};
+
+/// Images up to this many pixels keep their pixel colours in the scene.
+const MAX_IMAGE_PIXELS: u64 = 1 << 16;
 
 /// Why a PDF could not be read.
 #[derive(Debug, thiserror::Error)]
@@ -247,13 +252,46 @@ impl<'a> Device<'a> for SceneDevice {
         }
     }
 
-    fn draw_image(&mut self, _image: Image<'a, '_>, props: ImageDrawProps<'a>) {
-        // Images are drawn into the unit square of their transform.
-        let r = (props.transform * Rect::new(0.0, 0.0, 1.0, 1.0).to_path(0.1)).bounding_box();
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        // The transform maps the image's pixel space (width x height) to the page.
+        let (w, h) = (image.width() as f64, image.height() as f64);
+        let r = (props.transform * Rect::new(0.0, 0.0, w, h).to_path(0.1)).bounding_box();
+        // small images (a colour bar's gradient) keep their pixels: colours are data there
+        let mut pixels = None;
+        if let Image::Raster(raster) = &image
+            && image.width() as u64 * image.height() as u64 <= MAX_IMAGE_PIXELS
+        {
+            raster.with_rgba(
+                |data, _| {
+                    pixels = Some(match data {
+                        ImageData::Rgb(d) => ImagePixels {
+                            width: d.width,
+                            height: d.height,
+                            rgb: d
+                                .data
+                                .chunks(3)
+                                .map(|c| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]))
+                                .collect(),
+                        },
+                        ImageData::Luma(d) => ImagePixels {
+                            width: d.width,
+                            height: d.height,
+                            rgb: d
+                                .data
+                                .iter()
+                                .map(|v| format!("#{v:02x}{v:02x}{v:02x}"))
+                                .collect(),
+                        },
+                    })
+                },
+                None,
+            );
+        }
         self.prims.push(Primitive::Image {
             z: self.prims.len(),
             clip: self.clip(),
             bbox: rect4(r),
+            pixels,
         });
     }
 

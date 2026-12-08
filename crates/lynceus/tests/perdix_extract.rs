@@ -26,6 +26,7 @@ const KINDS: &[(&str, &str)] = &[
     ("bar", "bar/rect"),
     ("twin_y", "twin_y/lines"),
     ("multipanel", "multipanel/lines"),
+    ("hist2d", "hist2d/cells"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -41,6 +42,7 @@ const ROOT_KINDS: &[&str] = &[
     "bar",
     "twin_y",
     "multipanel",
+    "hist2d",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -216,6 +218,23 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             }
             continue;
         }
+        if mark == "cells" {
+            // the same grid; z is checked against its colour level in check_cells
+            let key = |r: &Row| (r["x_lo"], r["y_lo"]);
+            let mut want = rows(truth, ti);
+            let mut have = rows(got, gi);
+            assert_eq!(have.len(), want.len(), "{what} {name}: cell count");
+            want.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap());
+            have.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap());
+            for (w, h) in want.iter().zip(&have) {
+                for (col, axis) in [("x_lo", "x"), ("x_hi", "x"), ("y_lo", "y"), ("y_hi", "y")] {
+                    let e = rel(h[col], w[col], &p[axis]);
+                    assert!(e < TOL, "{what} {name}: {col} {} vs {}", h[col], w[col]);
+                    worst = worst.max(e);
+                }
+            }
+            continue;
+        }
         let y_axis = got.description["series"][gi]["y_axis"]
             .as_str()
             .unwrap_or("y");
@@ -288,6 +307,50 @@ fn check_truth(kind: &str) {
             &format!("{dir} {kind}"),
             partial,
         );
+        check_cells(&truth_item(dir, kind), &x, &format!("{dir} {kind}"));
+    }
+}
+
+/// Values read from colours: each truth z lies in the colour level read for its cell, and
+/// undrawn cells are empty in the truth (0, or below the colour scale).
+fn check_cells(truth: &Item, x: &Extraction, what: &str) {
+    let Some(ti) = series_of(truth).iter().position(|s| s.1 == "cells") else {
+        return;
+    };
+    let p = &x.panels[0];
+    let z = p.z.as_ref().expect("a colour axis");
+    let key = |a: f64, b: f64| ((a * 1e6).round() as i64, (b * 1e6).round() as i64);
+    let want: BTreeMap<_, f64> = rows(truth, ti)
+        .iter()
+        .map(|r| (key(r["x_lo"], r["y_lo"]), r["z"]))
+        .collect();
+    let mut have: Vec<_> = p.series.iter().flat_map(|s| &s.cells).collect();
+    have.sort_by(|a, b| (a.x_lo, a.y_lo).partial_cmp(&(b.x_lo, b.y_lo)).unwrap());
+    let mut want: Vec<_> = want.into_iter().collect();
+    want.sort_by_key(|a| a.0);
+    assert_eq!(have.len(), want.len(), "{what}: cells");
+    let floor = z.lim[0].min(z.lim[1]);
+    for (c, (_, w)) in have.iter().zip(&want) {
+        if c.empty {
+            assert!(
+                *w <= 0.0 || *w < floor,
+                "{what}: cell {c:?} empty, truth {w}"
+            );
+        } else {
+            // inside the level, up to TOL of the colour axis span (the level's ends are read
+            // from the page like any axis value)
+            let log = matches!(z.scale, lynceus::layout_ir::Scale::Log);
+            let t = |v: f64| if log { v.log10() } else { v };
+            let tol = TOL * (t(z.lim[1]) - t(z.lim[0])).abs();
+            assert!(
+                *w > 0.0 || !log,
+                "{what}: cell {c:?} drawn on a log scale, truth {w}"
+            );
+            assert!(
+                t(c.z_range[0]) - tol <= t(*w) && t(*w) <= t(c.z_range[1]) + tol,
+                "{what}: cell {c:?} truth {w}"
+            );
+        }
     }
 }
 
@@ -429,6 +492,16 @@ fn multipanel_matches_truth() {
 #[test]
 fn multipanel_matches_golden() {
     check_golden("multipanel");
+}
+
+#[test]
+fn hist2d_matches_truth() {
+    check_truth("hist2d");
+}
+
+#[test]
+fn hist2d_matches_golden() {
+    check_golden("hist2d");
 }
 
 #[test]

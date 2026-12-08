@@ -1,0 +1,64 @@
+{
+  "id": "fig01",
+  "kind": "hist2d",
+  "x": {
+    "quantity": {
+      "name": "invariant mass",
+      "symbol": "m",
+      "unit": "GeV",
+      "lo": 60.0,
+      "hi": 140.0,
+      "log": false
+    },
+    "label": "m [GeV]",
+    "scale": "linear",
+    "lim": [
+      60.0,
+      140.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "hit time",
+      "symbol": "t",
+      "unit": "ns",
+      "lo": -5.0,
+      "hi": 25.0,
+      "log": false
+    },
+    "label": "t [ns]",
+    "scale": "linear",
+    "lim": [
+      -5.0,
+      25.0
+    ]
+  },
+  "series": [
+    {
+      "name": "entries",
+      "generator": {
+        "n_generated": 428827,
+        "mean": [
+          0.5387188103167819,
+          0.46648113065097563
+        ],
+        "sigma": [
+          0.1980916338979607,
+          0.19989346532849767
+        ],
+        "rho": -0.2844044472919872,
+        "background_frac": 0.3
+      }
+    }
+  ],
+  "legend_loc": null,
+  "figsize": [
+    5.0,
+    4.5
+  ],
+  "title": null,
+  "extra": {
+    "z_label": "Entries",
+    "z_scale": "log"
+  }
+}

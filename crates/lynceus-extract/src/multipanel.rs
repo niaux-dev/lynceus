@@ -52,6 +52,7 @@ impl Extractor for Lines {
                     bins: vec![],
                     band: vec![],
                     bars: vec![],
+                    cells: vec![],
                     y2: false,
                 })
                 .collect();
@@ -60,6 +61,7 @@ impl Extractor for Lines {
                 x: map.x_axis.clone(),
                 y: map.y_axis.clone(),
                 y2: None,
+                z: None,
                 series,
             });
         }

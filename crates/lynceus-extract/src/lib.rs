@@ -8,6 +8,7 @@
 //! - [`shapes`]: what a primitive is (polyline, segment, closed shape, marker centre),
 //! - [`errorbars`]: error bars and caps through point centres,
 //! - [`bins`]: stairs outlines and equal-width bin grids,
+//! - [`colours`]: colour → value through a colour bar,
 //! - [`group_by`] and [`series_style`]: split a frame's data primitives into series,
 //! - [`assign_labels`]: match series to legend entries by style,
 //! - [`Extraction`]: the common output (`lynceus/extraction/1`),
@@ -19,8 +20,10 @@
 pub mod band;
 pub mod bar;
 pub mod bins;
+pub mod colours;
 pub mod errorbars;
 pub mod hist1d;
+pub mod hist2d;
 pub mod hist_stacked;
 pub mod line;
 pub mod markers;
@@ -67,6 +70,9 @@ pub struct Panel {
     /// Second y axis (on the right), for series drawn against it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub y2: Option<AxisInfo>,
+    /// Colour axis (a colour bar), for values drawn as colours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<AxisInfo>,
     pub series: Vec<Series>,
 }
 
@@ -103,9 +109,30 @@ pub struct Series {
     /// Bars over the categories of a categorical axis (bar charts).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bars: Vec<BarValue>,
+    /// Cells of a 2D grid with a value each (2D histograms, matrices).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<Cell>,
     /// The values are on the panel's second y axis.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub y2: bool,
+}
+
+/// One cell of a 2D grid: its x and y edges and its value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Cell {
+    pub x_lo: f64,
+    pub x_hi: f64,
+    pub y_lo: f64,
+    pub y_hi: f64,
+    pub z: f64,
+    /// The values the cell's colour stands for (a colour level); [z, z] if not drawn.
+    pub z_range: [f64; 2],
+    /// Not drawn (empty).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub empty: bool,
+    /// The colour is not exactly one of the colour bar's levels (the nearest was taken).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approx: bool,
 }
 
 /// One bar: its category and value (a stacked bar's own part, not the running sum).
@@ -489,6 +516,7 @@ pub struct Found {
     pub bins: Vec<Bin>,
     pub band: Vec<BandPoint>,
     pub bars: Vec<BarValue>,
+    pub cells: Vec<Cell>,
     /// Style to match legend entries with, if not that of all its primitives.
     pub style: Option<Style>,
 }
@@ -539,6 +567,7 @@ pub fn frame_panels(
                 bins: f.bins,
                 band: f.band,
                 bars: f.bars,
+                cells: f.cells,
                 y2: false,
             })
             .collect();
@@ -547,6 +576,7 @@ pub fn frame_panels(
             x: map.x_axis.clone(),
             y: map.y_axis.clone(),
             y2: None,
+            z: None,
             series,
         });
     }
@@ -610,6 +640,9 @@ impl Extraction {
             if let Some(y2) = &p.y2 {
                 s += &format!(" y2={}", ax(y2));
             }
+            if let Some(z) = &p.z {
+                s += &format!(" z={}", ax(z));
+            }
             s.push('\n');
             for se in &p.series {
                 let st = &se.style;
@@ -622,6 +655,9 @@ impl Extraction {
                 }
                 if !se.bars.is_empty() {
                     n += &format!(" bars={}", se.bars.len());
+                }
+                if !se.cells.is_empty() {
+                    n += &format!(" cells={}", se.cells.len());
                 }
                 if se.y2 {
                     n += " y2";
@@ -646,6 +682,20 @@ impl Extraction {
                 }
                 for b in &se.band {
                     s += &format!("    band {} [{} {}]\n", b.x, b.lo, b.hi);
+                }
+                for c in &se.cells {
+                    s += &format!(
+                        "    cell [{} {}] [{} {}] {} in [{} {}]{}{}\n",
+                        c.x_lo,
+                        c.x_hi,
+                        c.y_lo,
+                        c.y_hi,
+                        c.z,
+                        c.z_range[0],
+                        c.z_range[1],
+                        if c.empty { " empty" } else { "" },
+                        if c.approx { " approx" } else { "" }
+                    );
                 }
                 for b in &se.bars {
                     s += &format!("    bar {:?} {} base {}\n", b.category, b.value, b.base);

@@ -179,6 +179,58 @@
         "value"
       ]
     },
+    "Cell": {
+      "description": "One cell of a 2D grid: its x and y edges and its value.",
+      "type": "object",
+      "properties": {
+        "approx": {
+          "description": "The colour is not exactly one of the colour bar's levels (the nearest was taken).",
+          "type": "boolean"
+        },
+        "empty": {
+          "description": "Not drawn (empty).",
+          "type": "boolean"
+        },
+        "x_hi": {
+          "type": "number",
+          "format": "double"
+        },
+        "x_lo": {
+          "type": "number",
+          "format": "double"
+        },
+        "y_hi": {
+          "type": "number",
+          "format": "double"
+        },
+        "y_lo": {
+          "type": "number",
+          "format": "double"
+        },
+        "z": {
+          "type": "number",
+          "format": "double"
+        },
+        "z_range": {
+          "description": "The values the cell's colour stands for (a colour level); [z, z] if not drawn.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        }
+      },
+      "required": [
+        "x_lo",
+        "x_hi",
+        "y_lo",
+        "y_hi",
+        "z",
+        "z_range"
+      ]
+    },
     "Panel": {
       "description": "The data of one axes frame.",
       "type": "object",
@@ -203,6 +255,17 @@
         },
         "y2": {
           "description": "Second y axis (on the right), for series drawn against it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AxisInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "z": {
+          "description": "Colour axis (a colour bar), for values drawn as colours.",
           "anyOf": [
             {
               "$ref": "#/$defs/AxisInfo"
@@ -298,6 +361,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Bin"
+          }
+        },
+        "cells": {
+          "description": "Cells of a 2D grid with a value each (2D histograms, matrices).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Cell"
           }
         },
         "label": {
