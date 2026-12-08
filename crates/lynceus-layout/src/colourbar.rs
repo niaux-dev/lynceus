@@ -57,13 +57,14 @@ fn merged(mut stops: Vec<Stop>) -> Vec<Stop> {
 /// moves each level boundary by up to a pixel (`step`). The level count is the smallest one
 /// (at least the number of stops; neighbouring levels of one colour merge into one stop) on
 /// whose equal-width grid every stop boundary lies within a pixel; the boundaries are then put
-/// back on that grid. Rounding each stop's width to a typical level width instead fails when
-/// levels are only a little wider than a pixel (runs of one and two pixels).
-fn equal_levels(stops: Vec<Stop>, step: f64) -> Vec<Stop> {
+/// back on that grid, from `lo` to `hi` (the outline the levels fill: the image itself is
+/// snapped to whole pixels, so its ends are not the levels' ends). Rounding each stop's
+/// width to a typical level width instead fails when levels are only a little wider than a
+/// pixel (runs of one and two pixels).
+fn equal_levels(stops: Vec<Stop>, lo: f64, hi: f64, step: f64) -> Vec<Stop> {
     if stops.len() < MIN_STOPS || step <= 0.0 {
         return stops;
     }
-    let (lo, hi) = (stops[0].lo, stops[stops.len() - 1].hi);
     let len = hi - lo;
     if len <= 0.0 {
         return stops;
@@ -101,8 +102,8 @@ fn equal_levels(stops: Vec<Stop>, step: f64) -> Vec<Stop> {
         .collect()
 }
 
-/// A colour strip: bbox, vertical, stops, z of its primitives.
-type Strip = ([f64; 4], bool, Vec<Stop>, Vec<usize>);
+/// A colour strip: bbox, vertical, stops, z of its primitives, pixel size (an image).
+type Strip = ([f64; 4], bool, Vec<Stop>, Vec<usize>, Option<f64>);
 
 /// Colour strips.
 fn strips(scene: &Scene, frames: &[Frame]) -> Vec<Strip> {
@@ -147,9 +148,9 @@ fn strips(scene: &Scene, frames: &[Frame]) -> Vec<Strip> {
                 Stop { lo, hi, colour }
             })
             .collect();
-        let stops = equal_levels(merged(stops), step);
+        let stops = merged(stops);
         if stops.len() >= MIN_STOPS {
-            out.push((*bbox, vertical, stops, vec![*z]));
+            out.push((*bbox, vertical, stops, vec![*z], Some(step)));
         }
     }
     // runs of filled rectangles sharing their extent across the strip
@@ -237,6 +238,7 @@ fn strips(scene: &Scene, frames: &[Frame]) -> Vec<Strip> {
                 vertical,
                 stops,
                 best.iter().map(|i| rects[*i].0).collect(),
+                None,
             ));
         }
     }
@@ -251,7 +253,7 @@ pub fn find(
     used: &mut [bool],
 ) -> Vec<ColourBar> {
     let mut out = Vec::new();
-    for (bbox, vertical, stops, z) in strips(scene, frames) {
+    for (bbox, vertical, stops, z, step) in strips(scene, frames) {
         // the outline drawn around the strip (matplotlib) is where the ticks start
         let outline = scene
             .primitives
@@ -285,25 +287,28 @@ pub fn find(
             used.copy_from_slice(&trial);
             Some(a)
         });
-        // a strip drawn as an image is snapped to whole device pixels: its levels fill the
-        // outline, which the axis is drawn along
-        let (bbox, stops) = match outline {
-            Some(o) => {
-                let (a, b) = if vertical { (1, 3) } else { (0, 2) };
-                let k = (o[b] - o[a]) / (bbox[b] - bbox[a]);
-                let m = |v: f64| o[a] + (v - bbox[a]) * k;
-                let stops = stops
-                    .into_iter()
-                    .map(|s| Stop {
-                        lo: m(s.lo),
-                        hi: m(s.hi),
-                        colour: s.colour,
-                    })
-                    .collect();
-                (o, stops)
+        // a strip drawn as an image is snapped to whole device pixels: its levels are equal
+        // parts of the outline, which the axis is drawn along; pixels are where the levels
+        // were sampled, within a pixel
+        let (a, b) = if vertical { (1, 3) } else { (0, 2) };
+        let range = outline.unwrap_or(bbox);
+        let stops = match step {
+            Some(step) => {
+                let mut st = equal_levels(stops, range[a], range[b], step);
+                if let (Some(f), Some(l)) = (st.first().map(|s| s.lo), st.last().map(|s| s.hi))
+                    && (f != range[a] || l != range[b])
+                {
+                    // no equal grid fits: the pixels as drawn, stretched over the outline
+                    let k = (range[b] - range[a]) / (l - f);
+                    for s in &mut st {
+                        (s.lo, s.hi) = (range[a] + (s.lo - f) * k, range[a] + (s.hi - f) * k);
+                    }
+                }
+                st
             }
-            None => (bbox, stops),
+            None => stops,
         };
+        let bbox = range;
         if let Some(axis) = ax {
             out.push(ColourBar {
                 bbox,
@@ -350,7 +355,7 @@ mod tests {
             (37, 50),
         ] {
             let len = 235.0;
-            let stops = equal_levels(resampled(n, pixels, len), len / pixels as f64);
+            let stops = equal_levels(resampled(n, pixels, len), 0.0, len, len / pixels as f64);
             assert_eq!(stops.len(), n, "{n} levels on {pixels} pixels");
             for (i, s) in stops.iter().enumerate() {
                 assert!(
