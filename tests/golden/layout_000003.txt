@@ -1,0 +1,29 @@
+# line
+frame 0 [35.448359 40.524219 306.36 242.28] data=76 grid=11
+  axis bottom (x) ticks=19 major=3 log residual=0pt n=3 lim=[0.0999999997167 9.99999997167] title="Phi [1e15 neq/cm2]" labels=["10^{−1}", "10^{0}", "10^{1}"]
+  axis left (y) ticks=8 major=8 linear residual=0pt n=8 lim=[0.367643356519 8.24851864437] title="sigma(pT)/pT [%]" labels=["1", "2", "3", "4", "5", "6", "7", "8"]
+legend 0 frame=Some(0) box=None
+  "Layout B" Style { stroke: Some("#1b9e77"), stroke_width: Some(1.5), dash: [], fill: Some("#1b9e77"), marker: Some("MLLZ:4.0x4.0") }
+  "Layout D" Style { stroke: Some("#d95f02"), stroke_width: Some(1.5), dash: [5.55, 2.4], fill: Some("#d95f02"), marker: Some("MLLZ:4.0x4.0") }
+  "test beam" Style { stroke: Some("#7570b3"), stroke_width: Some(1.5), dash: [9.6, 2.4, 1.5, 2.4], fill: Some("#7570b3"), marker: Some("MLLZ:4.0x4.0") }
+  "single electrons" Style { stroke: Some("#e7298a"), stroke_width: Some(1.5), dash: [1.5, 2.475], fill: Some("#e7298a"), marker: Some("MLLZ:4.0x4.0") }
+# markers
+frame 0 [35.448359 40.524219 313.544528 242.28] data=216 grid=11
+  axis bottom (x) ticks=20 major=3 log residual=0pt n=3 lim=[0.0869565215019 11.4999998294] title="Phi [1e15 neq/cm2]" labels=["10^{−1}", "10^{0}", "10^{1}"]
+  axis left (y) ticks=8 major=8 linear residual=0pt n=8 lim=[-0.680662194449 7.74446420342] title="sigma(pT)/pT [%]" labels=["0", "1", "2", "3", "4", "5", "6", "7"]
+legend 0 frame=Some(0) box=None
+  "pitch 25 um" Style { stroke: None, stroke_width: None, dash: [], fill: Some("#1b9e77"), marker: Some("MCCCCCCCCZ:4.0x4.0") }
+  "Layout B" Style { stroke: None, stroke_width: None, dash: [], fill: Some("#d95f02"), marker: Some("MLLLZ:4.0x4.0") }
+  "single electrons" Style { stroke: None, stroke_width: None, dash: [], fill: Some("#7570b3"), marker: Some("MLLZ:4.0x4.0") }
+# hist1d
+frame 0 [46.900859 38.722109 308.55375 242.28] data=1 grid=16
+  axis bottom (x) ticks=7 major=7 linear residual=0pt n=7 lim=[-0.0000000409484732777 59.9999999427] title="Q [ke]" labels=["0", "10", "20", "30", "40", "50", "60"]
+  axis left (y) ticks=9 major=9 linear residual=0pt n=9 lim=[-0.000000639545088474 418.44999981] title="Entries / 2.4 ke" labels=["0", "50", "100", "150", "200", "250", "300", "350", "400"]
+legend 0 frame=Some(0) box=Some(114)
+  "single muons" Style { stroke: Some("#1b9e77"), stroke_width: Some(1.5), dash: [], fill: None, marker: None }
+# scatter
+frame 0 [41.174609 38.722109 314.28 314.28] data=960 grid=10
+  axis bottom (x) ticks=5 major=5 linear residual=0pt n=5 lim=[5.03980950114 10.6471804947] title="Phi [1e15 neq/cm2]" labels=["6", "7", "8", "9", "10"]
+  axis left (y) ticks=5 major=5 linear residual=0pt n=5 lim=[0.361501975013 10.7529380086] title="sigma(pT)/pT [%]" labels=["2", "4", "6", "8", "10"]
+legend 0 frame=Some(0) box=None
+  "protons" Style { stroke: None, stroke_width: None, dash: [], fill: Some("#1b9e77"), marker: Some("MLLZ:4.0x4.0") }

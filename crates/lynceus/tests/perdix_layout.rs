@@ -1,0 +1,137 @@
+//! Layout checks against the committed Perdix fixtures: the axes' scale, limits and titles
+//! and the legend entries must match what Perdix recorded for the figure.
+
+use std::path::{Path, PathBuf};
+
+use lynceus::layout_ir::{Scale, Side};
+use lynceus::{Layout, Options};
+use serde_json::Value;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn bundle(kind: &str) -> PathBuf {
+    root().join(format!("tests/fixtures/perdix/plot_{kind}_000003"))
+}
+
+fn json(p: PathBuf) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+
+fn load(kind: &str) -> (Layout, Value, Value) {
+    let b = bundle(kind);
+    let l = lynceus::layout_file(b.join("figures/fig01.pdf"), &Options::default()).unwrap();
+    (
+        l,
+        json(b.join("truth.json")),
+        json(b.join("specs/fig01.json")),
+    )
+}
+
+/// Relative error of a limit, measured against the axis span (in log10 for log axes).
+fn lim_err(got: [f64; 2], want: &Value, scale: Scale) -> f64 {
+    let w = [want[0].as_f64().unwrap(), want[1].as_f64().unwrap()];
+    let t = |v: f64| if scale == Scale::Log { v.log10() } else { v };
+    let span = (t(w[1]) - t(w[0])).abs();
+    ((t(got[0]) - t(w[0])).abs()).max((t(got[1]) - t(w[1])).abs()) / span
+}
+
+fn check_axes(kind: &str) {
+    let (l, _, spec) = load(kind);
+    assert_eq!(l.frames.len(), 1, "{kind}: one axes frame");
+    let f = &l.frames[0];
+    for (side, key) in [(Side::Bottom, "x"), (Side::Left, "y")] {
+        let ax = f
+            .axes
+            .iter()
+            .find(|a| a.side == side)
+            .unwrap_or_else(|| panic!("{kind}: no {key} axis"));
+        let want = &spec[key];
+        let cal = ax
+            .calibration
+            .as_ref()
+            .unwrap_or_else(|| panic!("{kind} {key}: not calibrated"));
+        let scale = if want["scale"] == "log" {
+            Scale::Log
+        } else {
+            Scale::Linear
+        };
+        assert_eq!(cal.scale, scale, "{kind} {key}: scale");
+        assert!(
+            cal.residual_pt < 0.01,
+            "{kind} {key}: residual {}",
+            cal.residual_pt
+        );
+        let err = lim_err(ax.lim.unwrap(), &want["lim"], scale);
+        assert!(
+            err < 1e-6,
+            "{kind} {key}: limits {:?} vs {}, error {err}",
+            ax.lim,
+            want["lim"]
+        );
+        assert_eq!(
+            ax.title.as_deref(),
+            want["label"].as_str(),
+            "{kind} {key}: title"
+        );
+    }
+}
+
+#[test]
+fn axes_match_truth() {
+    for kind in ["line", "markers", "hist1d", "scatter"] {
+        check_axes(kind);
+    }
+}
+
+#[test]
+fn legend_names_and_colours() {
+    for kind in ["line", "markers", "scatter"] {
+        let (l, truth, _) = load(kind);
+        let series = truth["figure"]["style_choices"]["series"]
+            .as_array()
+            .unwrap();
+        assert_eq!(l.legends.len(), 1, "{kind}: one legend");
+        let entries = &l.legends[0].entries;
+        let names: Vec<&str> = entries.iter().map(|e| e.label.as_str()).collect();
+        let want: Vec<&str> = series.iter().map(|s| s["name"].as_str().unwrap()).collect();
+        assert_eq!(names, want, "{kind}: legend labels");
+        for (e, s) in entries.iter().zip(series) {
+            let c = s["color"].as_str();
+            let got = if kind == "line" {
+                e.style.stroke.as_deref()
+            } else {
+                e.style.fill.as_deref()
+            };
+            assert_eq!(got, c, "{kind} {}: handle colour", e.label);
+        }
+    }
+    // hist1d (step mode) has a one-entry legend with a line handle
+    let (l, truth, spec) = load("hist1d");
+    let e = &l.legends[0].entries[0];
+    assert_eq!(e.label, spec["series"][0]["name"].as_str().unwrap());
+    assert_eq!(
+        e.style.stroke.as_deref(),
+        truth["figure"]["style_choices"]["color"].as_str()
+    );
+}
+
+#[test]
+fn layout_matches_golden() {
+    let mut a = String::new();
+    for kind in ["line", "markers", "hist1d", "scatter"] {
+        a += &format!("# {kind}\n{}", load(kind).0.to_text());
+    }
+    let golden = root().join("tests/golden/layout_000003.txt");
+    if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
+        std::fs::write(&golden, &a).unwrap();
+    }
+    let want =
+        std::fs::read_to_string(&golden).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
+    assert!(
+        a == want,
+        "layout differs from {}; if intended, rerun with LYNCEUS_UPDATE_GOLDEN=1",
+        golden.display()
+    );
+}

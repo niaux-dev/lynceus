@@ -57,3 +57,23 @@ def test_inventory_lists_every_perdix_kind():
     kinds = {k["kind"] for k in inv["plots"]}
     assert {"line", "markers", "hist1d", "scatter"} <= kinds
     assert inv["lynceus_version"] == lynceus.__version__
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_layout_axes_match_truth(kind):
+    b = bundle(kind)
+    lay = lynceus.layout(b / "figures" / "fig01.pdf")
+    spec = json.loads((b / "specs" / "fig01.json").read_text())
+    (frame,) = lay["frames"]
+    axes = {a["side"]: a for a in frame["axes"]}
+    for side, key in (("bottom", "x"), ("left", "y")):
+        ax = axes[side]
+        assert ax["calibration"]["scale"] == spec[key]["scale"]
+        assert ax["title"] == spec[key]["label"]
+        assert ax["lim"] == pytest.approx(spec[key]["lim"], rel=1e-6, abs=1e-6 * abs(spec[key]["lim"][1]))
+
+
+def test_layout_summary_matches_rust_golden():
+    golden = (GOLDEN.parent / "layout_000003.txt").read_text()
+    got = "".join(f"# {k}\n" + lynceus.layout_summary(bundle(k) / "figures" / "fig01.pdf") for k in KINDS)
+    assert got == golden

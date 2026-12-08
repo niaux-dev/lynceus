@@ -119,6 +119,8 @@ pub enum Primitive {
         origin: [f64; 2],
         /// Font size in page points.
         size: f64,
+        /// Advance width in page points (distance to the next glyph's origin), if the font gives it.
+        advance: Option<f64>,
         /// Rotation of the baseline in degrees, counter-clockwise (90 for y-axis labels).
         angle: f64,
         paint: Paint,
@@ -238,11 +240,13 @@ impl Scene {
                     text,
                     origin,
                     size,
+                    advance,
                     angle,
                     paint: p,
                 } => {
+                    let adv = advance.map_or("-".into(), |a| a.to_string());
                     out += &format!(
-                        "glyph {z} clip={} {:?} at {} size={size} angle={angle} {}\n",
+                        "glyph {z} clip={} {:?} at {} size={size} adv={adv} angle={angle} {}\n",
                         opt(*clip),
                         text,
                         nums(origin),

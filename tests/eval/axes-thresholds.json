@@ -1,0 +1,17 @@
+{
+ "_comment": "Minimum pass rate of the 'all' check per kind; CI fails below it. Kinds not listed are reported only.",
+ "all": {
+  "band": 1.0,
+  "contour": 1.0,
+  "hist1d": 1.0,
+  "hist2d": 1.0,
+  "hist_stacked": 1.0,
+  "line": 1.0,
+  "markers": 1.0,
+  "multipanel": 1.0,
+  "profile": 1.0,
+  "ratio": 1.0,
+  "scatter": 1.0,
+  "twin_y": 1.0
+ }
+}

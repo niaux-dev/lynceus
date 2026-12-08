@@ -112,7 +112,32 @@ def _chip(label: str, status: str) -> str:
     return f'<span class="{cls}" title="{_e(label)}: {_e(status)}">{_e(label)} · {_e(status)}</span>'
 
 
-def _kind_card(k: dict, fx: list) -> str:
+def _axes_table(ev: dict | None) -> str:
+    """Axis recovery of one kind from eval/axes.json."""
+    if not ev:
+        return ""
+    head = (f'<p class="evalhead">Axis recovery on {ev["plots"]} test figures '
+            f'(layout step, shared by all extractors)</p>')
+    rows = []
+    for key in ("x", "y"):
+        cells = []
+        for c in ("found", "scale", "lim", "title"):
+            v = ev["checks"].get(f"{key}_{c}")
+            if not v:
+                continue
+            cls = "ok" if v["pass"] == v["n"] else "bad"
+            cells.append(f'<td class="{cls}">{v["pass"]}/{v["n"]}</td>')
+        if cells:
+            err = ev.get("lim_err", {}).get(key)
+            e = f'<td class="num">{err["p95"]:.1e}</td>' if err else "<td></td>"
+            rows.append(f"<tr><th>{key}</th>{''.join(cells)}{e}</tr>")
+    if not rows:
+        return head.replace("</p>", ": no x/y axes in this kind's truth.</p>")
+    return (head + '<table class="eval"><tr><th></th><th>found</th><th>scale</th><th>limits</th>'
+            '<th>title</th><th>limit error p95</th></tr>' + "".join(rows) + "</table>")
+
+
+def _kind_card(k: dict, fx: list, ev: dict | None = None) -> str:
     chips = _chip("vector", k["vector"]) + _chip("raster", k["raster"])
     ms = f'<span class="count">{_e(k["milestone"])}</span>' if k["milestone"] else ""
     body = ""
@@ -128,7 +153,7 @@ def _kind_card(k: dict, fx: list) -> str:
             f'{st["paths"]} paths · {st["glyphs"]} glyphs · <a href="{f["dir"]}/scene.json">JSON</a></figcaption></figure></div>')
     if not body:
         body = '<p class="empty">No fixture for this kind yet.</p>'
-    score = '<p class="empty">Scores against the known numbers of the test figures appear here once the extractor exists.</p>'
+    score = _axes_table(ev) + '<p class="empty">Data scores against the known numbers of the test figures appear here once the extractor exists.</p>'
     return (f'<article class="kind" id="plots-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
             f'{ms}<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}.</p>'
             f'{body}{score}</article>')
@@ -142,11 +167,12 @@ def _logo() -> str:
     return f'<div class="logo light">{svg("light")}</div><div class="logo dark">{svg("dark")}</div>'
 
 
-def render(found: dict, commit: str, run_url: str) -> str:
+def render(found: dict, commit: str, run_url: str, evals: dict | None = None) -> str:
     inv = lynceus.inventory()
     kinds = inv["plots"]
     nav = "".join(f'<a href="#plots-{_e(k["kind"])}">{_e(k["kind"])}</a>' for k in kinds)
-    cards = "".join(_kind_card(k, found.get(k["kind"], [])) for k in kinds)
+    ev = (evals or {}).get("kinds", {})
+    cards = "".join(_kind_card(k, found.get(k["kind"], []), ev.get(k["kind"])) for k in kinds)
     n_avail = sum(k["vector"] == "available" for k in kinds)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     short = commit[:7] if commit else "local"
@@ -157,11 +183,15 @@ def render(found: dict, commit: str, run_url: str) -> str:
                            built=built, commit=commit_link, run=run_link, repo=REPO, testgen=TESTGEN)
 
 
-def build(out: Path, commit: str = "", run_url: str = "") -> Path:
+def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None = None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ASSETS, out / "assets", dirs_exist_ok=True)
     found = fixtures(out)
-    (out / "index.html").write_text(render(found, commit, run_url))
+    evals = None
+    if eval_dir and (eval_dir / "axes.json").is_file():
+        evals = json.loads((eval_dir / "axes.json").read_text())
+        shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
+    (out / "index.html").write_text(render(found, commit, run_url, evals))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
 
@@ -222,6 +252,12 @@ figure {{ margin:0; }}
 figcaption {{ font-family:var(--mono); font-size:11px; color:var(--muted); margin-top:4px; display:flex; flex-wrap:wrap; gap:2px 8px; }}
 figcaption .seed {{ color:var(--ink); }}
 .empty {{ font-size:12px; color:var(--muted); margin:10px 0 0; }}
+.evalhead {{ font-size:12px; color:var(--muted); margin:12px 0 4px; }}
+table.eval {{ border-collapse:collapse; font-family:var(--mono); font-size:12px; }}
+table.eval th, table.eval td {{ border:1px solid var(--line); padding:2px 8px; text-align:center; }}
+table.eval th {{ font-weight:500; color:var(--muted); }}
+table.eval td.ok {{ color:var(--ink); }}
+table.eval td.bad {{ color:var(--accent); font-weight:600; }}
 footer {{ border-top:1px solid var(--line); color:var(--muted); font-size:12px; font-family:var(--mono); }}
 footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
 </style>
@@ -257,8 +293,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("_site"))
     ap.add_argument("--commit", default="")
     ap.add_argument("--run-url", default="")
+    ap.add_argument("--eval", type=Path, help="evaluation folder (eval/axes.json from tools/eval_axes.py)")
     args = ap.parse_args(argv)
-    print(build(args.out, args.commit, args.run_url))
+    print(build(args.out, args.commit, args.run_url, args.eval))
     return 0
 
 

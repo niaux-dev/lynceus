@@ -30,6 +30,17 @@ enum Cmd {
         #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
         format: SceneFormat,
     },
+    /// Axes frames, ticks, axis calibration and legends of a figure (schema lynceus/layout/1).
+    Layout {
+        /// Input figure (PDF).
+        file: PathBuf,
+        /// Page index (0-based).
+        #[arg(long, default_value_t = 0)]
+        page: usize,
+        /// Output: compact JSON, indented JSON, or a short text summary.
+        #[arg(long, value_enum, default_value_t = SceneFormat::Json)]
+        format: SceneFormat,
+    },
     /// List the plot kinds and the state of their extractors.
     List {
         #[arg(long, value_enum, default_value_t = ListFormat::Text)]
@@ -62,6 +73,7 @@ enum SceneFormat {
 #[derive(Clone, Copy, ValueEnum)]
 enum SchemaKind {
     Scene,
+    Layout,
 }
 
 fn fail(e: &lynceus::Error) -> ExitCode {
@@ -79,6 +91,16 @@ fn main() -> ExitCode {
                     SceneFormat::Json => println!("{}", s.to_json()),
                     SceneFormat::Pretty => println!("{}", s.to_json_pretty()),
                     SceneFormat::Text => print!("{}", s.to_text()),
+                },
+                Err(e) => return fail(&e),
+            }
+        }
+        Cmd::Layout { file, page, format } => {
+            match lynceus::layout_file(&file, &lynceus::Options { page }) {
+                Ok(l) => match format {
+                    SceneFormat::Json => println!("{}", l.to_json()),
+                    SceneFormat::Pretty => println!("{}", l.to_json_pretty()),
+                    SceneFormat::Text => print!("{}", l.to_text()),
                 },
                 Err(e) => return fail(&e),
             }
@@ -106,9 +128,10 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Cmd::Schema {
-            which: SchemaKind::Scene,
-        } => print!("{}", lynceus::Scene::json_schema()),
+        Cmd::Schema { which } => match which {
+            SchemaKind::Scene => print!("{}", lynceus::Scene::json_schema()),
+            SchemaKind::Layout => print!("{}", lynceus::Layout::json_schema()),
+        },
     }
     ExitCode::SUCCESS
 }

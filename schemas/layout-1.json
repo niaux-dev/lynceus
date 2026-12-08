@@ -1,0 +1,507 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Layout",
+  "description": "Layout of one figure.",
+  "type": "object",
+  "properties": {
+    "frames": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Frame"
+      }
+    },
+    "legends": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Legend"
+      }
+    },
+    "other_texts": {
+      "description": "Text runs not used as tick label, axis title, offset or legend label (titles, annotations).",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "format": "uint",
+        "minimum": 0
+      }
+    },
+    "schema": {
+      "type": "string"
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/TextRun"
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "texts",
+    "frames",
+    "legends",
+    "other_texts"
+  ],
+  "$defs": {
+    "Axis": {
+      "type": "object",
+      "properties": {
+        "calibration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Calibration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categorical": {
+          "description": "Labels of the major ticks are text, not numbers (categories).",
+          "type": "boolean"
+        },
+        "lim": {
+          "description": "Data values at the frame edges [low, high] (left→right, bottom→top).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "multiplier": {
+          "description": "Scale factor from an offset text like \"1e3\" or \"×10^{3}\" at the axis end.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "name": {
+          "description": "Title split into quantity name and unit (\"Q\", \"ke\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "ticks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tick"
+          }
+        },
+        "title": {
+          "description": "Axis title, e.g. \"Q [ke]\".",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title_run": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "side",
+        "ticks",
+        "categorical"
+      ]
+    },
+    "Calibration": {
+      "description": "Page coordinate along the axis = `offset + slope * t`, with t = value (linear) or\nlog10(value) (log).",
+      "type": "object",
+      "properties": {
+        "n": {
+          "description": "Number of labelled ticks used.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "number",
+          "format": "double"
+        },
+        "residual_pt": {
+          "description": "Largest distance (points) between a labelled tick and the fitted line.",
+          "type": "number",
+          "format": "double"
+        },
+        "scale": {
+          "$ref": "#/$defs/Scale"
+        },
+        "slope": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "scale",
+        "offset",
+        "slope",
+        "residual_pt",
+        "n"
+      ]
+    },
+    "Frame": {
+      "description": "An axes rectangle.",
+      "type": "object",
+      "properties": {
+        "axes": {
+          "description": "Axes found on the frame's sides (bottom, left, top, right), only sides with ticks.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Axis"
+          }
+        },
+        "bbox": {
+          "description": "[x0, y0, x1, y1] in page coordinates.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "clips": {
+          "description": "Scene clip indices that make up this frame.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "data": {
+          "description": "z of data primitives (clipped to the frame, not grid).",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "grid": {
+          "description": "z of grid lines.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "id": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "bbox",
+        "clips",
+        "axes",
+        "grid",
+        "data"
+      ]
+    },
+    "Legend": {
+      "type": "object",
+      "properties": {
+        "box_z": {
+          "description": "z of the legend box, if drawn.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LegendEntry"
+          }
+        },
+        "frame": {
+          "description": "Frame the legend sits in (or is nearest to).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "entries"
+      ]
+    },
+    "LegendEntry": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "description": "z of the handle primitives.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "label": {
+          "type": "string"
+        },
+        "run": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        }
+      },
+      "required": [
+        "label",
+        "run",
+        "handle",
+        "style"
+      ]
+    },
+    "Part": {
+      "description": "A piece of a run in one script position.",
+      "type": "object",
+      "properties": {
+        "script": {
+          "$ref": "#/$defs/Script"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "script"
+      ]
+    },
+    "Scale": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "log"
+      ]
+    },
+    "Script": {
+      "description": "Position of a part of a run relative to its baseline.",
+      "type": "string",
+      "enum": [
+        "normal",
+        "super",
+        "sub"
+      ]
+    },
+    "Side": {
+      "type": "string",
+      "enum": [
+        "bottom",
+        "left",
+        "top",
+        "right"
+      ]
+    },
+    "Style": {
+      "description": "Drawing style of a legend handle or of a data series.",
+      "type": "object",
+      "properties": {
+        "dash": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "fill": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "marker": {
+          "description": "Marker shape signature (segment ops and size), if the handle has a marker.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stroke": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stroke_width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "required": [
+        "dash"
+      ]
+    },
+    "TextRun": {
+      "description": "One line of text.",
+      "type": "object",
+      "properties": {
+        "angle": {
+          "description": "Baseline rotation in degrees (90 for y-axis titles).",
+          "type": "number",
+          "format": "double"
+        },
+        "bbox": {
+          "description": "[x0, y0, x1, y1] in page coordinates (approximate vertically: baseline-based).",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "color": {
+          "type": "string"
+        },
+        "glyphs": {
+          "description": "z of the glyphs.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0
+          }
+        },
+        "id": {
+          "description": "Index in `Layout::texts`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "origin": {
+          "description": "Baseline origin of the first glyph.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Part"
+          }
+        },
+        "size": {
+          "description": "Font size of the normal-script glyphs.",
+          "type": "number",
+          "format": "double"
+        },
+        "text": {
+          "description": "Text with superscripts as `^{…}` and subscripts as `_{…}`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Numeric value, if the text is a number (`0.5`, `−2`, `10^{−1}`, `2×10^{3}`).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "parts",
+        "bbox",
+        "origin",
+        "angle",
+        "size",
+        "color",
+        "glyphs"
+      ]
+    },
+    "Tick": {
+      "type": "object",
+      "properties": {
+        "inward": {
+          "description": "Drawn into the frame rather than out of it.",
+          "type": "boolean"
+        },
+        "label": {
+          "description": "Text run of the label.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "length": {
+          "type": "number",
+          "format": "double"
+        },
+        "major": {
+          "type": "boolean"
+        },
+        "pos": {
+          "description": "Page coordinate along the axis (x for bottom/top, y for left/right).",
+          "type": "number",
+          "format": "double"
+        },
+        "value": {
+          "description": "Label value (times the axis multiplier).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "z": {
+          "description": "z of the tick mark.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "z",
+        "pos",
+        "length",
+        "major",
+        "inward"
+      ]
+    }
+  }
+}
