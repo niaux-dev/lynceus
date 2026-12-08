@@ -1,0 +1,45 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "hist_stacked",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "outline": true,
+      "legend_frame": true,
+      "reverse_legend": false,
+      "components": [
+        {
+          "name": "QCD multijet",
+          "color": "#1b9e77"
+        },
+        {
+          "name": "Z+jets",
+          "color": "#d95f02"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:a7731cc07a09a819b201490a30b71d05745397d4cb0a0de1ea52b5cd1962c322",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:44a990bf9335b5a3521c32f461ad0b07b3afa662b5083318d2cc47ff8e286c8f",
+    "specs/fig01.json": "sha256:8e62a0b9331ea462d09c17f7f29e793af92f9082bc3a4688722280f141932651"
+  }
+}

@@ -289,6 +289,15 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      (`markers::marker_panels`, without error bars); `shapes::marker` also reads "x" and "+"
      crosses (two strokes through a common centre). Points have no order; the eval matches
      them one to one by nearest neighbour.
+   - `hist_stacked` (`hist_stacked/stairs`): filled stairs areas, one colour per component.
+     matplotlib draws each component as the band between its base and its top, ROOT (`THStack`)
+     each cumulative sum as an area from zero, largest first; either way the upper outline of
+     each colour is a cumulative sum, and sorted from low to high their differences are the
+     components' own counts (bottom of the stack first). Areas painted over by an identical
+     later area (ROOT clears them in white first) are left out (`shapes::hidden`). The per-frame
+     driver of the binned extractors (`frame_panels`) and the per-bin heights of stairs drawn
+     by several primitives (`bins::bin_heights`) moved into the shared tooling. The eval holds
+     stacked components to the precision of the drawing: it compares the cumulative sums.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

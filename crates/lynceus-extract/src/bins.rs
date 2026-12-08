@@ -162,6 +162,34 @@ pub fn heights(edges: &[f64], steps: &[Step]) -> Vec<Option<(f64, Step)>> {
         .collect()
 }
 
+/// Per bin, the height and whether it is exact, from stairs drawn by several primitives (an
+/// outline, a filled area), best first: the first part with a step over the bin gives it.
+/// A bin is exact if a flat step at its height covers that bin alone. Drawn stairs have a
+/// vertex at every bin edge, so a step over several bins (or a slanted one) means the
+/// renderer merged steps and may hide a change there.
+pub fn bin_heights(edges: &[f64], parts: &[Vec<Step>]) -> Vec<Option<(f64, bool)>> {
+    let per_part: Vec<_> = parts.iter().map(|p| heights(edges, p)).collect();
+    edges
+        .windows(2)
+        .enumerate()
+        .map(|(i, e)| {
+            parts.iter().zip(&per_part).find_map(|(p, h)| {
+                h[i].map(|(y, _)| {
+                    let mid = 0.5 * (e[0] + e[1]);
+                    let one_bin = p.iter().any(|st| {
+                        st.exact()
+                            && (st.y0 - y).abs() < 1e-6
+                            && st.x0 <= mid
+                            && st.x1 >= mid
+                            && st.x1 - st.x0 <= e[1] - e[0] + 2.0 * EDGE_TOL
+                    });
+                    (y, one_bin)
+                })
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

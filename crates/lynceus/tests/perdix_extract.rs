@@ -19,10 +19,11 @@ const KINDS: &[(&str, &str)] = &[
     ("markers", "markers/errorbar"),
     ("hist1d", "hist1d/stairs"),
     ("scatter", "scatter/markers"),
+    ("hist_stacked", "hist_stacked/stairs"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
-const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter"];
+const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter", "hist_stacked"];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
 const TOL: f64 = 1e-4;
@@ -264,6 +265,16 @@ fn scatter_matches_truth() {
 #[test]
 fn scatter_matches_golden() {
     check_golden("scatter");
+}
+
+#[test]
+fn hist_stacked_matches_truth() {
+    check_truth("hist_stacked");
+}
+
+#[test]
+fn hist_stacked_matches_golden() {
+    check_golden("hist_stacked");
 }
 
 #[test]

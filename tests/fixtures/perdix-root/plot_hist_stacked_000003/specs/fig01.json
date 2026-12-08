@@ -1,0 +1,63 @@
+{
+  "id": "fig01",
+  "kind": "hist_stacked",
+  "x": {
+    "quantity": {
+      "name": "deposited charge",
+      "symbol": "Q",
+      "unit": "ke",
+      "lo": 0.0,
+      "hi": 60.0,
+      "log": false
+    },
+    "label": "Q [ke]",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      60.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 12097.0,
+      "log": false
+    },
+    "label": "Entries / 3 ke",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      15122.25
+    ]
+  },
+  "series": [
+    {
+      "name": "QCD multijet",
+      "generator": {
+        "shape": "gauss",
+        "mu": 0.46648113065097563,
+        "sigma": 0.14860053152517116,
+        "n_generated": 42063
+      }
+    },
+    {
+      "name": "Z+jets",
+      "generator": {
+        "shape": "landau",
+        "mpv": 0.2904442354709347,
+        "width": 0.03667352784741855,
+        "n_generated": 29937
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    6.0,
+    3.5
+  ],
+  "title": null,
+  "extra": {}
+}

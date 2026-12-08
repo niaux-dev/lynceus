@@ -129,7 +129,11 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             }
         }
     }
-    let desc = PlotDescription::new(&x.kind, panels, series);
+    let mut desc = PlotDescription::new(&x.kind, panels, series);
+    if x.kind == "hist_stacked" {
+        // y holds each component's own counts; the drawing stacks them in series order
+        desc.extra.insert("stacked".into(), json!(true));
+    }
     let mut detail = format!("lynceus extractor {}", x.extractor);
     if !approx.is_empty() {
         detail += &format!(

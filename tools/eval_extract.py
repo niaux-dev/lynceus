@@ -82,11 +82,21 @@ def groups_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
             for s in spec["series"]]
 
 
+def stacked_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with bin `edges` and `components` {name: counts}, bottom of the stack first; each
+    component's own counts (not the cumulative sums the drawing shows). Values are compared
+    as drawn: the cumulative sum up to each component (`stacked`), so a small component on
+    top of large ones is held to the precision of the drawing, not to its own size."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    return [{"name": n, "edges": d["edges"], "counts": c, "stacked": True} for n, c in d["components"].items()]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
     "hist1d": hist_truth,
     "scatter": groups_truth,
+    "hist_stacked": stacked_truth,
 }
 
 
@@ -152,6 +162,7 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
     names = {s["name"] for s in series_truth}
     res["spurious"] = sum(1 for k in got if k not in names)
     xs, ys = spec["x"], spec["y"]
+    below_want, below_got = None, None  # running sums of stacked components, in truth order
     for st in series_truth:
         s = got.get(st["name"])
         if s is None:
@@ -164,9 +175,15 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 res["max_err"] = 1.0
                 continue
             res["count_ok"] += 1
-            for b, lo, hi, c in zip(bins, st["edges"], st["edges"][1:], st["counts"]):
+            want_v, got_v = list(st["counts"]), [b["value"] for b in bins]
+            if st.get("stacked"):
+                if below_want is not None:
+                    want_v = [a + w for a, w in zip(below_want, want_v)]
+                    got_v = [a + g for a, g in zip(below_got, got_v)]
+                below_want, below_got = want_v, got_v
+            for b, lo, hi, c, v in zip(bins, st["edges"], st["edges"][1:], want_v, got_v):
                 e = max(_err(b["lo"], lo, xs["scale"], xs["lim"]), _err(b["hi"], hi, xs["scale"], xs["lim"]))
-                e = max(e, _count_err(b["value"], c, ys))
+                e = max(e, _count_err(v, c, ys))
                 res["max_err"] = max(res["max_err"], e)
             continue
         if len(st["points"]) != len(s["points"]):

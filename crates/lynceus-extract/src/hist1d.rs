@@ -7,14 +7,11 @@
 //! Bins that are not drawn (empty bins on a log axis, empty bins in points mode) are
 //! recovered from the equal bin width, up to the frame edges where they fall on the grid.
 
-use crate::bins::{
-    EDGE_TOL, Step, complete_grid, heights, stairs, straight_vertices, unique_sorted,
-};
+use crate::bins::{Step, bin_heights, complete_grid, stairs, straight_vertices, unique_sorted};
 use crate::errorbars::{error_bars, partial};
 use crate::shapes::{colour, marker};
 use crate::{
-    Bin, ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels,
-    group_by, series_style,
+    Bin, ExtractError, Extraction, Extractor, Mapper, Point, Read, frame_panels, group_by,
 };
 use lynceus_layout::{Frame, Layout, Scale};
 use lynceus_scene::Scene;
@@ -36,7 +33,7 @@ impl Extractor for Stairs {
         "stairs outline or filled stairs area per histogram"
     }
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
-        run(self, scene, layout, read_stairs)
+        frame_panels(self, scene, layout, read_stairs)
     }
 }
 
@@ -51,75 +48,12 @@ impl Extractor for Points {
         "a marker per bin with vertical error bars, empty bins not drawn"
     }
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
-        run(self, scene, layout, read_points)
+        frame_panels(self, scene, layout, read_points)
     }
-}
-
-/// (series z, points, bins) found in one frame.
-type Found = Vec<(Vec<usize>, Vec<Point>, Vec<Bin>)>;
-
-/// What a reader found in one frame, and notes about it.
-type Read = (Found, Vec<String>);
-
-fn run(
-    e: &dyn Extractor,
-    scene: &Scene,
-    layout: &Layout,
-    read: fn(&Scene, &Frame, &Mapper) -> Read,
-) -> Result<Extraction, ExtractError> {
-    let mut out = Extraction::new(e.kind(), e.name(), scene);
-    for frame in &layout.frames {
-        let Some(map) = Mapper::for_frame(frame) else {
-            continue;
-        };
-        let (found, notes) = read(scene, frame, &map);
-        out.notes.extend(notes);
-        if found.is_empty() {
-            continue;
-        }
-        let used: usize = found.iter().map(|f| f.0.len()).sum();
-        if frame.data.len() > used {
-            out.notes.push(format!(
-                "frame {}: ignored {} primitives",
-                frame.id,
-                frame.data.len() - used
-            ));
-        }
-        let styles: Vec<_> = found.iter().map(|f| series_style(scene, &f.0)).collect();
-        let labels = assign_labels(layout, frame.id, &styles);
-        let series = found
-            .into_iter()
-            .zip(styles)
-            .zip(labels)
-            .map(|(((z, points, bins), style), label)| Series {
-                label,
-                style,
-                z,
-                points,
-                bins,
-            })
-            .collect();
-        out.panels.push(Panel {
-            frame: frame.id,
-            x: map.x_axis.clone(),
-            y: map.y_axis.clone(),
-            series,
-        });
-    }
-    if out.panels.is_empty() {
-        return Err(
-            if layout.frames.iter().any(|f| Mapper::for_frame(f).is_some()) {
-                ExtractError::NoData(format!("{}: nothing of this drawing found", e.name()))
-            } else {
-                ExtractError::NoFrame
-            },
-        );
-    }
-    Ok(out)
 }
 
 /// Frame x range, for completing bin grids up to the frame edges.
-fn x_span(map: &Mapper) -> [f64; 2] {
+pub fn x_span(map: &Mapper) -> [f64; 2] {
     [map.bbox[0], map.bbox[2]]
 }
 
@@ -152,29 +86,8 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             parts.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
             // undrawn empty bins only exist where zero cannot be drawn (log y)
             let edges = complete_grid(&unique_sorted(xs), log_y.then(|| x_span(map)));
-            let per_part: Vec<_> = parts.iter().map(|p| heights(&edges, &p.2)).collect();
-            // A bin is exact if a flat step at its height covers that bin alone. Drawn
-            // stairs have a vertex at every bin edge, so a step over several bins (or a
-            // slanted one) means the renderer merged steps and may hide a change there.
-            let hs: Vec<Option<(f64, bool)>> = edges
-                .windows(2)
-                .enumerate()
-                .map(|(i, e)| {
-                    parts.iter().zip(&per_part).find_map(|(p, h)| {
-                        h[i].map(|(y, _)| {
-                            let mid = 0.5 * (e[0] + e[1]);
-                            let one_bin = p.2.iter().any(|st| {
-                                st.exact()
-                                    && (st.y0 - y).abs() < 1e-6
-                                    && st.x0 <= mid
-                                    && st.x1 >= mid
-                                    && st.x1 - st.x0 <= e[1] - e[0] + 2.0 * EDGE_TOL
-                            });
-                            (y, one_bin)
-                        })
-                    })
-                })
-                .collect();
+            let steps: Vec<Vec<Step>> = parts.into_iter().map(|p| p.2).collect();
+            let hs = bin_heights(&edges, &steps);
             let merged: Vec<usize> = hs
                 .iter()
                 .enumerate()
@@ -199,7 +112,7 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     approx: h.is_some_and(|(_, exact)| !exact),
                 })
                 .collect();
-            (zs, vec![], bins)
+            (zs, vec![], bins, None)
         })
         .collect();
     (found, notes)
@@ -253,13 +166,13 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         let mut all = zs.clone();
         all.extend(&bars.used);
         all.sort_unstable();
-        out.push((all, points, bins));
+        out.push((all, points, bins, None));
     }
     (out, vec![])
 }
 
 /// "0-3,7,9-10" from sorted indices.
-fn ranges(ix: &[usize]) -> String {
+pub fn ranges(ix: &[usize]) -> String {
     let mut parts: Vec<String> = Vec::new();
     let mut i = 0;
     while i < ix.len() {

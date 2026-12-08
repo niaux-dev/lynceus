@@ -19,6 +19,7 @@
 pub mod bins;
 pub mod errorbars;
 pub mod hist1d;
+pub mod hist_stacked;
 pub mod line;
 pub mod markers;
 pub mod registry;
@@ -335,6 +336,77 @@ pub fn assign_labels(layout: &Layout, frame: usize, styles: &[Style]) -> Vec<Opt
         }
     }
     out
+}
+
+// ---------------------------------------------------------------- frames
+
+/// (series z, points, bins, style if not that of its primitives) found in one frame, series
+/// in output order.
+pub type Found = Vec<(Vec<usize>, Vec<Point>, Vec<Bin>, Option<Style>)>;
+
+/// What a reader found in one frame, and notes about it.
+pub type Read = (Found, Vec<String>);
+
+/// Run `read` on every frame with calibrated axes and label the series it finds from the
+/// legend: the common driver of the binned extractors.
+pub fn frame_panels(
+    e: &dyn Extractor,
+    scene: &Scene,
+    layout: &Layout,
+    read: fn(&Scene, &Frame, &Mapper) -> Read,
+) -> Result<Extraction, ExtractError> {
+    let mut out = Extraction::new(e.kind(), e.name(), scene);
+    for frame in &layout.frames {
+        let Some(map) = Mapper::for_frame(frame) else {
+            continue;
+        };
+        let (found, notes) = read(scene, frame, &map);
+        out.notes.extend(notes);
+        if found.is_empty() {
+            continue;
+        }
+        let used: usize = found.iter().map(|f| f.0.len()).sum();
+        if frame.data.len() > used {
+            out.notes.push(format!(
+                "frame {}: ignored {} primitives",
+                frame.id,
+                frame.data.len() - used
+            ));
+        }
+        let styles: Vec<_> = found
+            .iter()
+            .map(|f| f.3.clone().unwrap_or_else(|| series_style(scene, &f.0)))
+            .collect();
+        let labels = assign_labels(layout, frame.id, &styles);
+        let series = found
+            .into_iter()
+            .zip(styles)
+            .zip(labels)
+            .map(|(((z, points, bins, _), style), label)| Series {
+                label,
+                style,
+                z,
+                points,
+                bins,
+            })
+            .collect();
+        out.panels.push(Panel {
+            frame: frame.id,
+            x: map.x_axis.clone(),
+            y: map.y_axis.clone(),
+            series,
+        });
+    }
+    if out.panels.is_empty() {
+        return Err(
+            if layout.frames.iter().any(|f| Mapper::for_frame(f).is_some()) {
+                ExtractError::NoData(format!("{}: nothing of this drawing found", e.name()))
+            } else {
+                ExtractError::NoFrame
+            },
+        );
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------- output
