@@ -1,0 +1,41 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "multipanel",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "marker": "v",
+      "panel_label_position": "inside",
+      "legend_panel": 0,
+      "series": [
+        {
+          "name": "pitch 50 um",
+          "color": "#1b9e77"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:b10b5c401392419d81e25e5fb5fd2f6af820fd7b5daee6b4a813b309847fa648",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:3db3b5a3c65f36ca1b9f256dcea0f991e11203100eb8972490a6d6c7ed507358",
+    "specs/fig01.json": "sha256:dfd4cb57017e435729d4917b6442cc2f4d7ef4e89ec504055cb24112c12077a2"
+  }
+}

@@ -28,6 +28,7 @@ static EXTRACTORS: &[&dyn Extractor] = &[
     &crate::ratio::Panels,
     &crate::bar::Rect,
     &crate::twin_y::Lines,
+    &crate::multipanel::Lines,
 ];
 
 /// All extractors, in the order they are tried.

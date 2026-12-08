@@ -162,6 +162,18 @@ def twin_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
              "points": [{"x": _num(r["x"]), "y": _num(r["right"])} for r in rows]}]
 
 
+def multipanel_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with a shared `x` and `panels` [{label, series {name: y}}]: the same line series in
+    every panel, each panel with its own y axis (in the spec's extra.panels)."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    out = []
+    for i, (p, ps) in enumerate(zip(d["panels"], spec["extra"]["panels"])):
+        for n, ys in p["series"].items():
+            out.append({"name": n, "panel": i, "y_axis": ps["y"],
+                        "points": [{"x": x, "y": y} for x, y in zip(d["x"], ys)]})
+    return out
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -173,6 +185,7 @@ TRUTH = {
     "ratio": ratio_truth,
     "bar": bar_truth,
     "twin_y": twin_truth,
+    "multipanel": multipanel_truth,
 }
 
 
@@ -262,6 +275,8 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 got[st["name"]] = hits[0]
     names = {s["name"] for s in series_truth}
     res["spurious"] = sum(1 for k in got if k not in names)
+    if any("panel" in st for st in series_truth):
+        return compare_panels(series_truth, ext, spec, res)
     if any("bars" in st for st in series_truth):
         return compare_bars(series_truth, got, ext, res)
     xs, ys = spec["x"], spec["y"]
@@ -320,6 +335,37 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 e = max(e, _err(h["x"] - he[0], w["x"] - w["xerr"][0], xs["scale"], xs["lim"]),
                         _err(h["x"] + he[1], w["x"] + w["xerr"][1], xs["scale"], xs["lim"]))
             res["max_err"] = max(res["max_err"], e)
+    return res
+
+
+def compare_panels(series_truth: list[dict], ext: dict, spec: dict, res: dict) -> dict:
+    """Series in several panels: each truth panel is matched with the extracted panel of the
+    same y-axis title (else the next one in order), then each panel is compared on its own."""
+    panels = ext["panels"]
+    n = max(st["panel"] for st in series_truth) + 1
+    free = list(range(len(panels)))
+    pick = {}
+    for i in range(n):
+        want = next(st["y_axis"] for st in series_truth if st["panel"] == i)
+        same = [j for j in free if (panels[j]["y"].get("title") or "").replace("{", "").replace("}", "")
+                == want["label"].replace("{", "").replace("}", "")]
+        j = same[0] if len(same) == 1 else (free[0] if free else None)
+        if j is not None:
+            free.remove(j)
+            pick[i] = j
+    res["spurious"] = 0
+    for i in range(n):
+        sts = [dict(st) for st in series_truth if st["panel"] == i]
+        for st in sts:
+            del st["panel"]
+        if i not in pick:
+            res["max_err"] = 1.0
+            continue
+        sub = compare(sts, {"panels": [panels[pick[i]]]}, {"x": spec["x"], "y": sts[0]["y_axis"]})
+        for k in ("found", "count_ok", "spurious"):
+            res[k] += sub[k]
+        res["max_err"] = max(res["max_err"], sub["max_err"])
+    res["spurious"] += sum(len(panels[j]["series"]) for j in free)
     return res
 
 
