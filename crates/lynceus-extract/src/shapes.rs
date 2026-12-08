@@ -1,7 +1,7 @@
 //! What a scene primitive is, geometrically. Shared by every extractor.
 
 use lynceus_layout::marker_sig;
-use lynceus_scene::{Primitive, Seg};
+use lynceus_scene::{Primitive, Scene, Seg};
 
 /// Markers are small: both sides of the bounding box below this many points.
 pub const MARKER_MAX: f64 = 20.0;
@@ -77,6 +77,28 @@ fn cross(p: &Primitive) -> Option<Marker> {
         centre: [0.5 * (m1[0] + m2[0]), 0.5 * (m1[1] + m2[1])],
         open: true,
     })
+}
+
+/// The filled primitives among `zs` that a later one of the same outline paints over
+/// entirely (renderers may clear an area in white before filling it).
+pub fn hidden(scene: &Scene, zs: &[usize]) -> std::collections::BTreeSet<usize> {
+    let segs = |z: usize| match &scene.primitives[z] {
+        Primitive::Path {
+            segs,
+            fill: Some(f),
+            ..
+        } if f.alpha >= 1.0 => Some(segs),
+        _ => None,
+    };
+    zs.iter()
+        .copied()
+        .filter(|a| {
+            let Primitive::Path { segs: sa, .. } = &scene.primitives[*a] else {
+                return false;
+            };
+            zs.iter().any(|b| b > a && segs(*b) == Some(sa))
+        })
+        .collect()
 }
 
 /// Stroke (else fill) colour of a primitive.

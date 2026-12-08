@@ -18,7 +18,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked"]
 
 
 def on(renderer, kind):
@@ -132,7 +132,7 @@ def test_extract_matches_truth(kind, renderer):
 
 
 @pytest.mark.parametrize("renderer", RENDERERS)
-@pytest.mark.parametrize("kind", [*EXTRACTORS, "hist1d", "scatter"])
+@pytest.mark.parametrize("kind", [*EXTRACTORS, "hist1d", "scatter", "hist_stacked"])
 def test_extract_text_matches_rust_golden(kind, renderer):
     on(renderer, kind)
     got = lynceus.extract_text(bundle(kind, renderer) / "figures" / "fig01.pdf", kind)
@@ -182,6 +182,20 @@ def test_extract_scatter_matches_truth(renderer):
                 raise AssertionError(f"{name}: no point at ({x}, {y})")
 
 
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_extract_hist_stacked_matches_truth(renderer):
+    on(renderer, "hist_stacked")
+    b = bundle("hist_stacked", renderer)
+    ext = lynceus.extract(b / "figures" / "fig01.pdf", "hist_stacked")
+    truth = json.loads((b / "data" / "fig01.json").read_text())
+    series = ext["panels"][0]["series"]
+    # bottom of the stack first, each component with its own counts
+    assert [s["label"] for s in series] == list(truth["components"])
+    for s in series:
+        assert [round(x["value"]) for x in s["bins"]] == truth["components"][s["label"]]
+        assert [x["lo"] for x in s["bins"]] + [s["bins"][-1]["hi"]] == pytest.approx(truth["edges"], abs=1e-6)
+
+
 def test_extract_hist1d_text_matches_rust_golden():
     got = lynceus.extract_text(bundle("hist1d") / "figures" / "fig01.pdf", "hist1d")
     assert got == (GOLDEN.parent / "extract_hist1d_000003.txt").read_text()
@@ -192,7 +206,7 @@ def test_extract_unknown_kind():
         lynceus.extract(bundle("line") / "figures" / "fig01.pdf", "nope")
 
 
-@pytest.mark.parametrize("kind", ["line", "markers", "hist1d", "scatter"])
+@pytest.mark.parametrize("kind", ["line", "markers", "hist1d", "scatter", "hist_stacked"])
 def test_extract_item_is_a_valid_mneme_item(kind, tmp_path):
     mneme = pytest.importorskip("mneme")
     out = tmp_path / "x.mneme.json"

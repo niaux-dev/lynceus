@@ -11,7 +11,7 @@ fn root() -> PathBuf {
 }
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
-const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter"];
+const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter", "hist_stacked"];
 
 /// Renderers of the committed test figures for a kind: fixture folder and golden-file suffix.
 fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
@@ -249,6 +249,59 @@ fn scatter_matches_truth() {
 #[test]
 fn scatter_matches_golden() {
     check_golden("scatter");
+}
+
+#[test]
+fn hist_stacked_matches_truth() {
+    for (dir, _) in styles("hist_stacked") {
+        let x = extract_in(dir, "hist_stacked");
+        assert_eq!(x.extractor, "hist_stacked/stairs");
+        let truth = truth_json(dir, "hist_stacked");
+        let edges: Vec<f64> = serde_json::from_value(truth["edges"].clone()).unwrap();
+        let comps = truth["components"].as_object().unwrap();
+        let p = &x.panels[0];
+        // bottom of the stack first, each component with its own counts
+        let labels: Vec<&str> = p
+            .series
+            .iter()
+            .map(|s| s.label.as_deref().unwrap())
+            .collect();
+        let names: Vec<&str> = comps.keys().map(String::as_str).collect();
+        let mut sorted_names = names.clone();
+        sorted_names.sort_unstable();
+        let mut sorted_labels = labels.clone();
+        sorted_labels.sort_unstable();
+        assert_eq!(sorted_labels, sorted_names, "{dir}: components");
+        let mut order: Vec<usize> = comps
+            .keys()
+            .map(|n| labels.iter().position(|l| l == n).unwrap())
+            .collect();
+        let stack_order = order.clone();
+        order.sort_unstable();
+        assert_eq!(order, stack_order, "{dir}: stacking order");
+        for s in &p.series {
+            let name = s.label.as_deref().unwrap();
+            let counts: Vec<f64> = serde_json::from_value(comps[name].clone()).unwrap();
+            assert_eq!(s.bins.len(), counts.len(), "{dir} {name}: bin count");
+            for (i, b) in s.bins.iter().enumerate() {
+                assert!(
+                    rel(b.lo, edges[i], &p.x) < 1e-4,
+                    "{dir} {name}: bin {i} edge"
+                );
+                assert_eq!(
+                    b.value.round(),
+                    counts[i],
+                    "{dir} {name}: bin {i} {}",
+                    b.value
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn hist_stacked_matches_golden() {
+    check_golden("hist_stacked");
 }
 
 #[test]

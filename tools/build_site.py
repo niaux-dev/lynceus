@@ -197,6 +197,8 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
             if ax.get("label"):
                 out.append(f'<text x="{(L + w - R) / 2:.1f}" y="{h - 4}" text-anchor="middle" fill="#282C30">{_e(ax["label"])}</text>')
         g = [f'<g clip-path="url(#p{pi})" fill="none">']
+        stacked = bool((desc.get("extra") or {}).get("stacked"))
+        below: dict[float, float] = {}  # stacked: running sum per bin (by low edge)
         for si, se in enumerate(desc.get("series", [])):
             if se.get("panel", 0) != pi:
                 continue
@@ -206,7 +208,12 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
             if mark == "hist":
                 d = []
                 for r in sorted(rows, key=lambda r: xlo[r]):
-                    a, b, yy, base = X(xlo[r]), X(xhi[r]), Y(ys[r]), Y(y0 if logy else max(y0, 0))
+                    v = ys[r]
+                    if stacked:  # each component on top of the ones below it
+                        k = round(xlo[r], 9)
+                        v = below.get(k, 0.0) + ys[r]
+                        below[k] = v
+                    a, b, yy, base = X(xlo[r]), X(xhi[r]), Y(v), Y(y0 if logy else max(y0, 0))
                     if None in (a, b, yy):
                         continue
                     d.append(f"M{a:.1f} {base:.1f}V{yy:.1f}H{b:.1f}V{base:.1f}")
