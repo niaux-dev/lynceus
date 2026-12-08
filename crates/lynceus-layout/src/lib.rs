@@ -454,7 +454,14 @@ fn axis(
     if cands.iter().any(|c| !c.0) {
         cands.retain(|c| !c.0);
     }
-    cands.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)).then(a.3.cmp(&b.3)));
+    // major ticks pick first; minor ticks only take labels left over
+    cands.sort_by(|a, b| {
+        (!ticks[a.2].major)
+            .cmp(&!ticks[b.2].major)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+    });
     let mut run_taken = vec![false; texts.len()];
     for (_, _, ti, ri) in cands {
         if ticks[ti].label.is_none() && !run_taken[ri] {
