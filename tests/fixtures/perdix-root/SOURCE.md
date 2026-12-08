@@ -9,4 +9,5 @@ inside the frame and error bars cut at the frame edge. Made with niaux-dev/perdi
 for k in line markers hist1d scatter; do perdix plot --kind $k --seed 3 --style root --out tests/fixtures/perdix-root/; done
 ```
 
-Only `truth.json`, `data/`, `specs/` and `figures/fig01.{pdf,png}` are kept.
+Only `truth.json`, `specs/`, `mneme/` (Perdix's Mneme truth item, JSON when small, Parquet when
+large) and `figures/fig01.{pdf,png}` are kept.

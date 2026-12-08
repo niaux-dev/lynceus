@@ -78,7 +78,10 @@ The test figures, and the numbers they were drawn from, are generated with
 used only in the tests and the evaluation; Lynceus itself does not depend on it or know who drew
 a figure. The fixtures in `tests/fixtures/perdix` (drawn by matplotlib) and
 `tests/fixtures/perdix-root` (the same figures drawn by ROOT) are committed, so the tests need no
-Perdix or ROOT install. Every extractor must read both.
+Perdix or ROOT install. Every extractor must read both. Their truth is Perdix's Mneme item of
+each figure (`mneme/fig01.mneme.json`, or `.parquet` when large), and the extraction goldens are
+Mneme items too (`tests/golden/extract_*.mneme.*`, refreshed with `LYNCEUS_UPDATE_GOLDEN=1 cargo test`):
+committed numbers are JSON up to 1000 cells and Parquet above.
 
 The evaluation generates fresh test figures (Perdix pinned in `tests/eval/perdix-commit.txt`) and
 scores Lynceus against their truth; CI runs it on every PR and the site shows the results:

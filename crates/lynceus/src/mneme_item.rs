@@ -67,6 +67,21 @@ pub struct ItemOptions {
     pub title: Option<String>,
 }
 
+/// Items up to this many data cells (rows × columns) are written as JSON, larger ones as
+/// Parquet: the rule of the Daedalus libraries (Mneme's `save`).
+pub const JSON_MAX_CELLS: usize = 1000;
+
+/// File suffix an item is written with: ".mneme.json" when small, else ".mneme.parquet".
+pub fn file_suffix(item: &mneme::Item) -> &'static str {
+    let cols = item.data.columns.len();
+    let rows = item.data.columns.first().map_or(0, |c| c.data.len());
+    if rows * cols <= JSON_MAX_CELLS {
+        ".mneme.json"
+    } else {
+        ".mneme.parquet"
+    }
+}
+
 /// The extraction as a Mneme plot item.
 pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme::Error> {
     let mut panels = Vec::new();

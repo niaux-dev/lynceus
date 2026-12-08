@@ -1,0 +1,125 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:28ad5ea84547540643259984a51d7c111032542cd8e054a1c4544c3896f0ac2c",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T13:19:45Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_hist1d_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_hist1d_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000003/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T13:19:45Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000003/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:d6649792675445289ebb1a992aa01434f4d2e5c810e45fd8321db71608bb5a9a",
+    "hash": "sha256:99c14ad15258176833b40edf0c60d1cc610d535b0daae4c57c206aca33d24096"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "hist1d",
+  "panels": [
+   {
+    "x": {
+     "label": "Q [ke]",
+     "quantity": "deposited charge",
+     "symbol": "Q",
+     "unit": "ke",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      60.0
+     ]
+    },
+    "y": {
+     "label": "Entries / 2.4 ke",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      418.45
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "single muons",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {}
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "x_lo": [0.0, 2.4, 4.8, 7.2, 9.6, 12.0, 14.4, 16.8, 19.2, 21.6, 24.0, 26.4, 28.8, 31.2, 33.6, 36.0, 38.4, 40.8, 43.2, 45.6, 48.0, 50.4, 52.8, 55.2, 57.6],
+  "x_hi": [2.4, 4.8, 7.2, 9.6, 12.0, 14.4, 16.8, 19.2, 21.6, 24.0, 26.4, 28.8, 31.2, 33.6, 36.0, 38.4, 40.8, 43.2, 45.6, 48.0, 50.4, 52.8, 55.2, 57.6, 60.0],
+  "y": [219.0, 204.0, 169.0, 171.0, 127.0, 142.0, 100.0, 92.0, 88.0, 82.0, 84.0, 102.0, 217.0, 310.0, 363.0, 283.0, 174.0, 77.0, 43.0, 30.0, 27.0, 19.0, 23.0, 19.0, 15.0]
+ }
+}

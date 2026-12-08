@@ -169,8 +169,8 @@ kinds.
   "notes": []
 }
 ```
-Schema in `schemas/extraction-1.json`; `lynceus extract --format text` gives the line dump used
-by the golden tests. Binned series (histograms) carry `bins` ({lo, hi, value, err?}) in addition
+Schema in `schemas/extraction-1.json`; `lynceus extract --format text` gives a line dump for
+reading by eye. Binned series (histograms) carry `bins` ({lo, hi, value, err?}) in addition
 to, or instead of, `points`.
 `data` is Lynceus's own per-kind format, documented with the schema. The evaluation harness converts
 Perdix truth into it before comparing; nothing in the output refers to Perdix.
@@ -178,7 +178,13 @@ Input hash, version and parameter hash are there for Ariadne (provenance) later.
 
 **Determinism rules**: no hash-map iteration order in outputs (BTreeMap / sorted), fixed tolerances
 recorded in `params`, stable tie-breaking by z-order, floats serialised with shortest round-trip
-form. A golden test checks byte-identical output on the committed fixtures.
+form. A golden test checks that the extraction of each committed fixture, as a Mneme item, keeps
+its content id.
+
+**Committed data files follow the Daedalus rule (Andi, PR #12 review)**: numbers are Mneme items,
+JSON up to 1000 cells (rows × columns) and Parquet above (`lynceus::file_suffix`, as Mneme's
+`save`). The fixtures keep Perdix's truth item (`mneme/fig01.mneme.*`), not Perdix's own data
+files, and the extraction goldens are Mneme items (`tests/golden/extract_<kind>[_root]_000003.mneme.*`).
 
 ### 5.5 Mneme items (Andi, 2026-12-08)
 
