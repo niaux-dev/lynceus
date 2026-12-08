@@ -46,50 +46,73 @@ fn rel(got: f64, want: f64, a: &lynceus::extractors::AxisInfo) -> f64 {
     (t(got) - t(want)).abs() / (t(a.lim[1]) - t(a.lim[0])).abs()
 }
 
-#[test]
-fn line_matches_truth() {
-    let x = extract("line");
-    let (head, rows) = table("line");
+/// Every truth series comes back under its legend label, point by point, with error bars.
+fn check_truth(kind: &str) {
+    let x = extract(kind);
+    let (head, rows) = table(kind);
     assert_eq!(x.panels.len(), 1);
     let p = &x.panels[0];
+    let col = |h: &str| head.iter().position(|c| c == h);
     let names: Vec<&String> = head
         .iter()
-        .filter(|h| *h != "x" && !h.contains(':'))
+        .filter(|h| *h != "x" && *h != "xerr" && !h.contains(':'))
         .collect();
-    assert_eq!(p.series.len(), names.len(), "one series per truth column");
-    for (col, name) in head.iter().enumerate().filter(|(_, h)| names.contains(h)) {
+    assert_eq!(
+        p.series.len(),
+        names.len(),
+        "{kind}: one series per truth column"
+    );
+    for name in names {
+        let c = col(name).unwrap();
         let s = p
             .series
             .iter()
             .find(|s| s.label.as_deref() == Some(name))
-            .unwrap_or_else(|| panic!("no series labelled {name:?}"));
-        let want: Vec<[f64; 2]> = rows
-            .iter()
-            .filter(|r| r[col].is_finite())
-            .map(|r| [r[0], r[col]])
-            .collect();
-        assert_eq!(s.points.len(), want.len(), "{name}: point count");
-        for (pt, w) in s.points.iter().zip(&want) {
+            .unwrap_or_else(|| panic!("{kind}: no series labelled {name:?}"));
+        let rows: Vec<&Vec<f64>> = rows.iter().filter(|r| r[c].is_finite()).collect();
+        assert_eq!(s.points.len(), rows.len(), "{kind} {name}: point count");
+        for (pt, r) in s.points.iter().zip(&rows) {
             assert!(
-                rel(pt.x, w[0], &p.x) < 1e-4,
+                rel(pt.x, r[0], &p.x) < 1e-4,
                 "{name}: x {} vs {}",
                 pt.x,
-                w[0]
+                r[0]
             );
             assert!(
-                rel(pt.y, w[1], &p.y) < 1e-4,
+                rel(pt.y, r[c], &p.y) < 1e-4,
                 "{name}: y {} vs {}",
                 pt.y,
-                w[1]
+                r[c]
             );
+            if let Some(ce) = col(&format!("{name}:yerr")) {
+                let [lo, hi] = pt.yerr.unwrap_or_else(|| panic!("{name}: no y error bar"));
+                assert!(
+                    rel(pt.y - lo, r[c] - r[ce], &p.y) < 1e-4,
+                    "{name}: yerr low"
+                );
+                assert!(
+                    rel(pt.y + hi, r[c] + r[ce], &p.y) < 1e-4,
+                    "{name}: yerr high"
+                );
+            }
+            if let Some(ce) = col("xerr") {
+                let [lo, hi] = pt.xerr.unwrap_or_else(|| panic!("{name}: no x error bar"));
+                assert!(
+                    rel(pt.x - lo, r[0] - r[ce], &p.x) < 1e-4,
+                    "{name}: xerr low"
+                );
+                assert!(
+                    rel(pt.x + hi, r[0] + r[ce], &p.x) < 1e-4,
+                    "{name}: xerr high"
+                );
+            }
         }
     }
 }
 
-#[test]
-fn line_matches_golden() {
-    let got = extract("line").to_text();
-    let path = root().join("tests/golden/extract_line_000003.txt");
+fn check_golden(kind: &str) {
+    let got = extract(kind).to_text();
+    let path = root().join(format!("tests/golden/extract_{kind}_000003.txt"));
     if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
         std::fs::write(&path, &got).unwrap();
     }
@@ -97,8 +120,28 @@ fn line_matches_golden() {
         std::fs::read_to_string(&path).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
     assert_eq!(
         got, want,
-        "extraction text changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
+        "{kind}: extraction text changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
     );
+}
+
+#[test]
+fn line_matches_truth() {
+    check_truth("line");
+}
+
+#[test]
+fn line_matches_golden() {
+    check_golden("line");
+}
+
+#[test]
+fn markers_match_truth() {
+    check_truth("markers");
+}
+
+#[test]
+fn markers_match_golden() {
+    check_golden("markers");
 }
 
 #[test]

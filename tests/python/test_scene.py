@@ -79,29 +79,39 @@ def test_layout_summary_matches_rust_golden():
     assert got == golden
 
 
-def test_extract_line_matches_truth():
+EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar"}
+
+
+@pytest.mark.parametrize("kind", EXTRACTORS)
+def test_extract_matches_truth(kind):
     import csv
 
-    b = bundle("line")
-    ext = lynceus.extract(b / "figures" / "fig01.pdf", "line")
+    b = bundle(kind)
+    ext = lynceus.extract(b / "figures" / "fig01.pdf", kind)
     assert ext["schema"] == "lynceus/extraction/1"
-    assert ext["extractor"] == "line/polyline"
+    assert ext["extractor"] == EXTRACTORS[kind]
     (panel,) = ext["panels"]
     got = {s["label"]: s["points"] for s in panel["series"]}
     with open(b / "data" / "fig01.csv", newline="") as f:
         rows = list(csv.DictReader(f))
-    names = [c for c in rows[0] if c != "x" and ":" not in c]
+    names = [c for c in rows[0] if c not in ("x", "xerr") and ":" not in c]
     assert sorted(got) == sorted(names)
+    approx = lambda v: pytest.approx(float(v), rel=1e-5, abs=1e-9)  # noqa: E731
     for n in names:
-        want = [(float(r["x"]), float(r[n])) for r in rows if r[n]]
+        want = [r for r in rows if r[n]]
         assert len(got[n]) == len(want)
-        for p, (x, y) in zip(got[n], want):
-            assert p["x"] == pytest.approx(x, rel=1e-5) and p["y"] == pytest.approx(y, rel=1e-5)
+        for p, r in zip(got[n], want):
+            assert p["x"] == approx(r["x"]) and p["y"] == approx(r[n])
+            if f"{n}:yerr" in r:
+                assert p["yerr"] == [approx(r[f"{n}:yerr"])] * 2
+            if "xerr" in r:
+                assert p["xerr"] == [approx(r["xerr"])] * 2
 
 
-def test_extract_text_matches_rust_golden():
-    got = lynceus.extract_text(bundle("line") / "figures" / "fig01.pdf", "line")
-    assert got == (GOLDEN.parent / "extract_line_000003.txt").read_text()
+@pytest.mark.parametrize("kind", EXTRACTORS)
+def test_extract_text_matches_rust_golden(kind):
+    got = lynceus.extract_text(bundle(kind) / "figures" / "fig01.pdf", kind)
+    assert got == (GOLDEN.parent / f"extract_{kind}_000003.txt").read_text()
 
 
 def test_extract_unknown_kind():

@@ -771,8 +771,10 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
             }
             let cy = (bbox[1] + bbox[3]) / 2.0;
             let (w, h) = (bbox[2] - bbox[0], bbox[3] - bbox[1]);
+            // handles are centred about 1.8 font sizes left of the label (handle length 2,
+            // pad 0.8); narrow ones (a marker on an error bar) end well before the pad
             if bbox[2] <= x_text + 0.1
-                && bbox[2] > x_text - 1.6 * s
+                && bbox[2] > x_text - 2.2 * s
                 && bbox[0] > x_text - 4.0 * s
                 && (cy - mid).abs() < 0.6 * s
                 && h < 1.5 * s

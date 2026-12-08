@@ -14,7 +14,7 @@ One extractor per plot kind and input type.
 | `hist2d` | 2D histogram with colour bar | planned | planned |  |  |
 | `hist_stacked` | stacked 1D histogram with legend | planned | planned |  |  |
 | `line` | 1-4 line series, linear or log axes | available | planned | M3 | `line/polyline` |
-| `markers` | 1-3 series of points with error bars | planned | planned | M4 |  |
+| `markers` | 1-3 series of points with error bars | available | planned | M4 | `markers/errorbar` |
 | `matrix` | annotated correlation or migration matrix | planned | planned |  |  |
 | `multipanel` | grid of 2-4 line panels | planned | planned |  |  |
 | `pie` | pie chart with 3-8 slices | planned | planned |  |  |

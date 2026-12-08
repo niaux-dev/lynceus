@@ -6,6 +6,7 @@
 //!
 //! - [`Mapper`]: page coordinates → data values through the layout's axis calibrations,
 //! - [`shapes`]: what a primitive is (polyline, segment, closed shape, marker centre),
+//! - [`errorbars`]: error bars and caps through point centres,
 //! - [`group_by`] and [`series_style`]: split a frame's data primitives into series,
 //! - [`assign_labels`]: match series to legend entries by style,
 //! - [`Extraction`]: the common output (`lynceus/extraction/1`),
@@ -14,7 +15,9 @@
 //! The input is a [`Scene`], whatever produced it, so a future raster front end that
 //! vectorises an image into a Scene reuses all of this unchanged.
 
+pub mod errorbars;
 pub mod line;
+pub mod markers;
 pub mod registry;
 pub mod shapes;
 

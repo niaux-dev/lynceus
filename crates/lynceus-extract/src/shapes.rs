@@ -3,6 +3,55 @@
 use lynceus_layout::marker_sig;
 use lynceus_scene::{Primitive, Seg};
 
+/// Markers are small: both sides of the bounding box below this many points.
+pub const MARKER_MAX: f64 = 20.0;
+
+/// A marker: a small closed shape, with its colour (fill, else stroke for open markers),
+/// shape signature and centre.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Marker {
+    pub colour: String,
+    pub sig: String,
+    pub centre: [f64; 2],
+    /// Drawn without fill (open marker).
+    pub open: bool,
+}
+
+/// The primitive as a marker, if it is one.
+pub fn marker(p: &Primitive) -> Option<Marker> {
+    let Shape::Closed { bbox, sig, .. } = shape(p) else {
+        return None;
+    };
+    if bbox[2] - bbox[0] > MARKER_MAX || bbox[3] - bbox[1] > MARKER_MAX {
+        return None;
+    }
+    let Primitive::Path { fill, stroke, .. } = p else {
+        return None;
+    };
+    let (colour, open) = match (fill, stroke) {
+        (Some(f), _) => (f.color.clone(), false),
+        (None, Some(s)) => (s.paint.color.clone(), true),
+        (None, None) => return None,
+    };
+    Some(Marker {
+        colour,
+        sig,
+        centre: centre(bbox),
+        open,
+    })
+}
+
+/// Stroke (else fill) colour of a primitive.
+pub fn colour(p: &Primitive) -> Option<&str> {
+    match p {
+        Primitive::Path {
+            stroke: Some(s), ..
+        } => Some(&s.paint.color),
+        Primitive::Path { fill: Some(f), .. } => Some(&f.color),
+        _ => None,
+    }
+}
+
 /// Geometric reading of one path primitive.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {

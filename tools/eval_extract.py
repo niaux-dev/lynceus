@@ -44,10 +44,11 @@ def _num(v: str) -> float:
 
 
 def columns_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
-    """Table with an x column and one column per series ("<name>:yerr" for error bars)."""
+    """Table with an x column (and an optional shared "xerr" column) and one column per series
+    ("<name>:yerr" for its error bars)."""
     with open(bundle / truth["figure"]["data"], newline="") as f:
         rows = list(csv.DictReader(f))
-    names = [c for c in rows[0] if c != "x" and ":" not in c]
+    names = [c for c in rows[0] if c not in ("x", "xerr") and ":" not in c]
     out = []
     for n in names:
         pts = []
@@ -56,6 +57,9 @@ def columns_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
             if f"{n}:yerr" in r:
                 e = _num(r[f"{n}:yerr"])
                 p["yerr"] = [e, e]
+            if "xerr" in r:
+                e = _num(r["xerr"])
+                p["xerr"] = [e, e]
             if not math.isnan(p["y"]):
                 pts.append(p)
         out.append({"name": n, "points": pts})
@@ -64,6 +68,7 @@ def columns_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
 
 TRUTH = {
     "line": columns_truth,
+    "markers": columns_truth,
 }
 
 
@@ -108,6 +113,10 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 he = h.get("yerr") or [math.inf, math.inf]
                 e = max(e, _err(h["y"] - he[0], w["y"] - w["yerr"][0], ys["scale"], ys["lim"]),
                         _err(h["y"] + he[1], w["y"] + w["yerr"][1], ys["scale"], ys["lim"]))
+            if "xerr" in w:
+                he = h.get("xerr") or [math.inf, math.inf]
+                e = max(e, _err(h["x"] - he[0], w["x"] - w["xerr"][0], xs["scale"], xs["lim"]),
+                        _err(h["x"] + he[1], w["x"] + w["xerr"][1], xs["scale"], xs["lim"]))
             res["max_err"] = max(res["max_err"], e)
     return res
 
