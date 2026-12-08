@@ -102,6 +102,7 @@ fn read_frame(
             band: vec![],
             bars: vec![],
             cells: vec![],
+            wedges: vec![],
             y2: false,
         })
         .collect();

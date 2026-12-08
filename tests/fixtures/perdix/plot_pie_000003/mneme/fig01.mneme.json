@@ -1,0 +1,113 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:5b2d4957fa1fee665eddddb4c1a65542ffe97aa7c25b09885a6abe885ca6def5",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T17:11:33Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_pie_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_pie_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T17:11:33Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:34f64f3095e263e451fa263e4d5f5b6a4f7bd252e8c7da7211a19c51671ff0b0",
+    "hash": "sha256:8dc92881b7712988869b99242b8ffd686b06f9b8fa2200ed7a2911a5f9600d37"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "pie",
+  "panels": [
+   {
+    "x": {
+     "label": "",
+     "scale": "linear"
+    },
+    "y": {
+     "label": "",
+     "scale": "linear"
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "CPU time",
+    "mark": "wedge",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "quantity": "CPU time",
+   "unit": "s"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0],
+  "label": ["ambiguity resolution", "clustering", "seeding", "track finding"],
+  "y": [0.278, 0.243, 0.715, 0.353]
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor pie/wedges",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:2f5da5132cf4202be2998129ec8cbe57c379585312be6f0aca4993a40ae7a75a"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:bcc4b1606daf2e530f568d9981d5c432a0de628995d106c324c87b38ae9bed8e",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:080d80dd9308902ffd5679a95d0e2765c1e5309a50f783a4b1cf5082d7bfb9a5",
+       "prev": "sha256:da671ff96ea2f2fa1523e270d89676dc178a00184052a27fa2dd3e62c5777216",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {
+     "normalised": true
+   },
+   "kind": "pie",
+   "panels": [
+     {
+       "x": {
+         "label": "",
+         "scale": "linear"
+       },
+       "y": {
+         "label": "",
+         "scale": "linear"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "wedge",
+       "name": "series 0",
+       "panel": 0,
+       "style": {},
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0],
+  "label": ["ambiguity resolution","clustering","seeding","track finding"],
+  "y": [0.174952800208,0.152926369234,0.449968533488,0.22215229707]
+ }
+}

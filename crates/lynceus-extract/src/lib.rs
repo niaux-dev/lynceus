@@ -29,6 +29,7 @@ pub mod line;
 pub mod markers;
 pub mod matrix;
 pub mod multipanel;
+pub mod pie;
 pub mod profile;
 pub mod ratio;
 pub mod registry;
@@ -113,9 +114,21 @@ pub struct Series {
     /// Cells of a 2D grid with a value each (2D histograms, matrices).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cells: Vec<Cell>,
+    /// Wedges of a pie chart, each a share of the whole.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wedges: Vec<WedgeValue>,
     /// The values are on the panel's second y axis.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub y2: bool,
+}
+
+/// One wedge of a pie chart: its label and its share of the full turn.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct WedgeValue {
+    pub label: String,
+    /// Angle over the full turn (the shares add up to 1).
+    pub value: f64,
+    pub colour: String,
 }
 
 /// One cell of a 2D grid: its x and y edges and its value.
@@ -569,6 +582,7 @@ pub fn frame_panels(
                 band: f.band,
                 bars: f.bars,
                 cells: f.cells,
+                wedges: vec![],
                 y2: false,
             })
             .collect();
@@ -660,6 +674,9 @@ impl Extraction {
                 if !se.cells.is_empty() {
                     n += &format!(" cells={}", se.cells.len());
                 }
+                if !se.wedges.is_empty() {
+                    n += &format!(" wedges={}", se.wedges.len());
+                }
                 if se.y2 {
                     n += " y2";
                 }
@@ -683,6 +700,9 @@ impl Extraction {
                 }
                 for b in &se.band {
                     s += &format!("    band {} [{} {}]\n", b.x, b.lo, b.hi);
+                }
+                for w in &se.wedges {
+                    s += &format!("    wedge {:?} {} {}\n", w.label, w.value, w.colour);
                 }
                 for c in &se.cells {
                     s += &format!(

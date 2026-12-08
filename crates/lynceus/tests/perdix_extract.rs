@@ -28,6 +28,7 @@ const KINDS: &[(&str, &str)] = &[
     ("multipanel", "multipanel/lines"),
     ("hist2d", "hist2d/cells"),
     ("matrix", "matrix/text"),
+    ("pie", "pie/wedges"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -45,6 +46,7 @@ const ROOT_KINDS: &[&str] = &[
     "multipanel",
     "hist2d",
     "matrix",
+    "pie",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -205,6 +207,22 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             })
             .unwrap_or_else(|| panic!("{what}: no {mark} series {name:?} in {gs:?}"));
         let p = &panels[gs[gi].2];
+        if mark == "wedge" {
+            // a pie shows shares: each label's share of the whole, within TOL
+            let (want, have) = (labelled(truth, ti), labelled(got, gi));
+            assert_eq!(
+                want.keys().collect::<Vec<_>>(),
+                have.keys().collect::<Vec<_>>(),
+                "{what} {name}: wedge labels"
+            );
+            let total: f64 = want.values().sum();
+            for (l, w) in &want {
+                let e = (have[l] - w / total).abs();
+                assert!(e < TOL, "{what} {name} {l}: {} vs {}", have[l], w / total);
+                worst = worst.max(e);
+            }
+            continue;
+        }
         if mark == "bar" {
             // bars by category: the same categories, each value within TOL of the value axis
             let (want, have) = (labelled(truth, ti), labelled(got, gi));
@@ -528,6 +546,16 @@ fn matrix_matches_truth() {
 #[test]
 fn matrix_matches_golden() {
     check_golden("matrix");
+}
+
+#[test]
+fn pie_matches_truth() {
+    check_truth("pie");
+}
+
+#[test]
+fn pie_matches_golden() {
+    check_golden("pie");
 }
 
 #[test]

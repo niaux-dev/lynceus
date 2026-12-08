@@ -1,0 +1,129 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:5b2d4957fa1fee665eddddb4c1a65542ffe97aa7c25b09885a6abe885ca6def5",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T17:11:35Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_pie_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_pie_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_pie_000003/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T17:11:35Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_pie_000003/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:f70fc0cc4a91f1dfea24f307ab16f5b880664a2d6495f28c3853b4c7a9c59d00",
+    "hash": "sha256:9abb6883210fc2505283370bcacfcf2b573b2bd175a3a0b761552f2aaa1ad015"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "pie",
+  "panels": [
+   {
+    "x": {
+     "label": "",
+     "scale": "linear"
+    },
+    "y": {
+     "label": "",
+     "scale": "linear"
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "CPU time",
+    "mark": "wedge",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "quantity": "CPU time",
+   "unit": "s"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0],
+  "label": ["ambiguity resolution", "clustering", "seeding", "track finding"],
+  "y": [0.278, 0.243, 0.715, 0.353]
+ }
+}

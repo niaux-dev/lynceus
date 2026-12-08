@@ -366,6 +366,14 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      end; ROOT's slanted bin labels), and ROOT bin labels of one axis share their angle (a
      horizontal axis title under the last bin is no label). Mneme items: mark `cells` in
      category units, rows from the top (`extra.y_origin: "top"`, y categories top first).
+   - `pie` (`pie/wedges`): filled wedges of a disc or ring, outside any axes frame. A drawing
+     shows shares, so a wedge's value is its angle over the full turn. The centre is the
+     vertex every wedge shares (else, for a ring, the middle of the wedges); a wedge's
+     angle comes from its radial edges (their direction holds where the page edge cuts the
+     pie), else from its vertices on the rim. ROOT draws a pie as an ellipse on a wide pad:
+     angles are read with the two radii. Names: the legend by fill colour, else the names
+     placed outside the rim, which go round the pie in the wedges' order. Mneme items: mark
+     `wedge` (label, y = share), `extra.normalised: true`.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

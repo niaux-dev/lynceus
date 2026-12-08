@@ -191,6 +191,15 @@ def matrix_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
         "span": abs(spec["extra"]["vrange"][1] - spec["extra"]["vrange"][0])}]
 
 
+def pie_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with labels and values: a pie shows each value's share of the total, so the
+    truth is the shares."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    total = sum(d["values"])
+    return [{"name": spec["series"][0]["name"], "wedges": {
+        lab: v / total for lab, v in zip(d["labels"], d["values"])}}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -205,6 +214,7 @@ TRUTH = {
     "multipanel": multipanel_truth,
     "hist2d": hist2d_truth,
     "matrix": matrix_truth,
+    "pie": pie_truth,
 }
 
 
@@ -296,6 +306,8 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
     res["spurious"] = sum(1 for k in got if k not in names)
     if any("panel" in st for st in series_truth):
         return compare_panels(series_truth, ext, spec, res)
+    if any("wedges" in st for st in series_truth):
+        return compare_pie(series_truth, ext, res)
     if any("matrix" in st for st in series_truth):
         return compare_matrix(series_truth, got, ext, res)
     if any("cells" in st for st in series_truth):
@@ -411,6 +423,26 @@ def compare_bars(series_truth: list[dict], got: dict, ext: dict, res: dict) -> d
         res["count_ok"] += 1
         for c, w in st["bars"].items():
             res["max_err"] = max(res["max_err"], _count_err(have[c], w, val))
+    return res
+
+
+def compare_pie(series_truth: list[dict], ext: dict, res: dict) -> dict:
+    """A pie: every label with its share of the whole, within TOL. The series name (what is
+    broken down) is not drawn: the one extracted series stands for it."""
+    st = series_truth[0]
+    every = [s for p in ext["panels"] for s in p["series"]]
+    if len(every) != 1:
+        res["max_err"] = 1.0
+        return res
+    res["found"] += 1
+    res["spurious"] = 0
+    have = {w["label"]: w["value"] for w in every[0].get("wedges") or []}
+    if set(have) != set(st["wedges"]):
+        res["max_err"] = 1.0
+        return res
+    res["count_ok"] += 1
+    for k, w in st["wedges"].items():
+        res["max_err"] = max(res["max_err"], abs(have[k] - w))
     return res
 
 

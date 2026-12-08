@@ -104,12 +104,17 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             c.reverse();
         }
         let ny = p.y.categories.len() as f64;
-        panels.push(mneme::Panel {
-            x: axis(px),
-            y: ya,
-            y2: p.y2.as_ref().map(axis),
-            ..Default::default()
-        });
+        if x.kind == "pie" {
+            // a pie has no axes
+            panels.push(mneme::Panel::default());
+        } else {
+            panels.push(mneme::Panel {
+                x: axis(px),
+                y: ya,
+                y2: p.y2.as_ref().map(axis),
+                ..Default::default()
+            });
+        }
         for s in &p.series {
             let si = series.len() as i64;
             let name = s.label.clone().unwrap_or_else(|| format!("series {si}"));
@@ -132,6 +137,16 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 let bi = series.len() as i64 - 1;
                 for b in &s.band {
                     t.push_band(bi, b.x, b.lo, b.hi);
+                }
+                continue;
+            }
+            if !s.wedges.is_empty() {
+                let mut ms = mneme::Series::new(&name, "wedge");
+                ms.panel = pi;
+                series.push(ms);
+                for w in &s.wedges {
+                    t.push(si, None, None, None, Some(w.value), None, None);
+                    *t.label.last_mut().expect("pushed") = Some(w.label.clone());
                 }
                 continue;
             }
@@ -245,6 +260,10 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     }
     if x.kind == "matrix" {
         desc.extra.insert("y_origin".into(), json!("top"));
+    }
+    if x.kind == "pie" {
+        // a drawing shows shares: y is each wedge's share of the whole, not the number
+        desc.extra.insert("normalised".into(), json!(true));
     }
     let mut detail = format!("lynceus extractor {}", x.extractor);
     if x.panels

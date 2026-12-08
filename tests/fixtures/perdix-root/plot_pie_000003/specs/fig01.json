@@ -1,0 +1,25 @@
+{
+  "id": "fig01",
+  "kind": "pie",
+  "x": null,
+  "y": null,
+  "series": [
+    {
+      "name": "CPU time",
+      "generator": {
+        "concentration": "dirichlet",
+        "n": 4
+      }
+    }
+  ],
+  "legend_loc": "center left",
+  "figsize": [
+    4.5,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "quantity": "CPU time",
+    "unit": "s"
+  }
+}

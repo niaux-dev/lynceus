@@ -53,6 +53,7 @@ impl Extractor for Lines {
                     band: vec![],
                     bars: vec![],
                     cells: vec![],
+                    wedges: vec![],
                     y2: false,
                 })
                 .collect();
