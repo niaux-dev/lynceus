@@ -90,15 +90,23 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     let mut approx: Vec<String> = Vec::new();
     let mut cut: Vec<String> = Vec::new();
     for (pi, p) in x.panels.iter().enumerate() {
-        // Mneme puts a bar chart's categories on x, also for horizontal bars
-        let (px, py) = if p.y.categories.is_empty() {
+        // Mneme puts a bar chart's categories on x, also for horizontal bars (a grid with
+        // categories on both axes, a matrix, keeps them)
+        let (px, py) = if p.y.categories.is_empty() || !p.x.categories.is_empty() {
             (&p.x, &p.y)
         } else {
             (&p.y, &p.x)
         };
+        // a matrix is read like a table: its first row at the top (Mneme `y_origin: top`)
+        let top = x.kind == "matrix";
+        let mut ya = axis(py);
+        if top && let Some(c) = ya.categories.as_mut() {
+            c.reverse();
+        }
+        let ny = p.y.categories.len() as f64;
         panels.push(mneme::Panel {
             x: axis(px),
-            y: axis(py),
+            y: ya,
             y2: p.y2.as_ref().map(axis),
             ..Default::default()
         });
@@ -132,13 +140,21 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 ms.panel = pi;
                 series.push(ms);
                 for c in &s.cells {
-                    t.push_cell(si, c);
+                    if top {
+                        let mut c = c.clone();
+                        (c.y_lo, c.y_hi) = (ny - 1.0 - c.y_hi, ny - 1.0 - c.y_lo);
+                        t.push_cell(si, &c);
+                    } else {
+                        t.push_cell(si, c);
+                    }
                 }
                 let n = s.cells.iter().filter(|c| c.approx).count();
                 if n > 0 {
-                    approx.push(format!(
-                        "{n} cells of {name:?} (colour not on the colour bar)"
-                    ));
+                    approx.push(if x.kind == "matrix" {
+                        format!("{n} cells of {name:?} (no printed value: from the colour)")
+                    } else {
+                        format!("{n} cells of {name:?} (colour not on the colour bar)")
+                    });
                 }
                 continue;
             }
@@ -227,14 +243,22 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         );
         desc.extra.insert("z_lim".into(), json!(z.lim));
     }
+    if x.kind == "matrix" {
+        desc.extra.insert("y_origin".into(), json!("top"));
+    }
     let mut detail = format!("lynceus extractor {}", x.extractor);
     if x.panels
         .iter()
         .any(|p| p.series.iter().any(|s| !s.cells.is_empty()))
     {
-        detail += "; z read from fill colours through the colour bar: the colour levels quantise \
+        detail += if x.kind == "matrix" {
+            "; z as printed in the cells (to the printed digits); cells without a printed value \
+             from their colour through the colour bar (flagged approximate)"
+        } else {
+            "; z read from fill colours through the colour bar: the colour levels quantise \
                    it, so a true value lies anywhere in its colour's level (z is the level's \
-                   middle); undrawn cells are empty (z = 0)";
+                   middle); undrawn cells are empty (z = 0)"
+        };
     }
     if !approx.is_empty() {
         detail += &format!(

@@ -27,6 +27,7 @@ const KINDS: &[(&str, &str)] = &[
     ("twin_y", "twin_y/lines"),
     ("multipanel", "multipanel/lines"),
     ("hist2d", "hist2d/cells"),
+    ("matrix", "matrix/text"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -43,6 +44,7 @@ const ROOT_KINDS: &[&str] = &[
     "twin_y",
     "multipanel",
     "hist2d",
+    "matrix",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -219,7 +221,8 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             continue;
         }
         if mark == "cells" {
-            // the same grid; z is checked against its colour level in check_cells
+            // the same grid; z is checked against its colour level in check_cells, or, for
+            // printed values (matrix), here
             let key = |r: &Row| (r["x_lo"], r["y_lo"]);
             let mut want = rows(truth, ti);
             let mut have = rows(got, gi);
@@ -228,8 +231,19 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             have.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap());
             for (w, h) in want.iter().zip(&have) {
                 for (col, axis) in [("x_lo", "x"), ("x_hi", "x"), ("y_lo", "y"), ("y_hi", "y")] {
-                    let e = rel(h[col], w[col], &p[axis]);
+                    let e = if p[axis]["scale"] == "category" {
+                        (h[col] - w[col]).abs()
+                    } else {
+                        rel(h[col], w[col], &p[axis])
+                    };
                     assert!(e < TOL, "{what} {name}: {col} {} vs {}", h[col], w[col]);
+                    worst = worst.max(e);
+                }
+                if kind == "matrix" {
+                    let r = &truth.description["extra"]["z_range"];
+                    let span = (r[1].as_f64().unwrap() - r[0].as_f64().unwrap()).abs();
+                    let e = (h["z"] - w["z"]).abs() / span;
+                    assert!(e < TOL, "{what} {name}: z {} vs {}", h["z"], w["z"]);
                     worst = worst.max(e);
                 }
             }
@@ -307,7 +321,9 @@ fn check_truth(kind: &str) {
             &format!("{dir} {kind}"),
             partial,
         );
-        check_cells(&truth_item(dir, kind), &x, &format!("{dir} {kind}"));
+        if kind == "hist2d" {
+            check_cells(&truth_item(dir, kind), &x, &format!("{dir} {kind}"));
+        }
     }
 }
 
@@ -502,6 +518,16 @@ fn hist2d_matches_truth() {
 #[test]
 fn hist2d_matches_golden() {
     check_golden("hist2d");
+}
+
+#[test]
+fn matrix_matches_truth() {
+    check_truth("matrix");
+}
+
+#[test]
+fn matrix_matches_golden() {
+    check_golden("matrix");
 }
 
 #[test]

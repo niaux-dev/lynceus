@@ -1,0 +1,113 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor matrix/text; z as printed in the cells (to the printed digits); cells without a printed value from their colour through the colour bar (flagged approximate)",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:b8398b25b90a6d83b6cab3de4736c27f5fb2f1419d73c9d01f7c3046314ff84b"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:c1a5b1c21ac7885343394d657bd7f622f919804fbcab193887f73ae531c3b053",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:5dc44769ded717fb6a29b4350bbc249bb2b292a5c8a87d4532e9714162bfd0b9",
+       "prev": "sha256:7db07d3a5d036e10c937f8a58d4f2c10ab5ac73fc6967ed8b2eee21f1692802f",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {
+     "y_origin": "top"
+   },
+   "kind": "matrix",
+   "panels": [
+     {
+       "x": {
+         "categories": [
+           "bin 1",
+           "bin 2",
+           "bin 3",
+           "bin 4",
+           "bin 5"
+         ],
+         "label": "reconstructed bin",
+         "scale": "category",
+         "symbol": "reconstructed bin",
+         "unit": ""
+       },
+       "y": {
+         "categories": [
+           "bin 1",
+           "bin 2",
+           "bin 3",
+           "bin 4",
+           "bin 5"
+         ],
+         "label": "true bin",
+         "scale": "category",
+         "symbol": "true bin",
+         "unit": ""
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "cells",
+       "name": "series 0",
+       "panel": 0,
+       "style": {},
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  "x_lo": [-0.5,-0.5,-0.5,-0.5,-0.5,0.5,0.5,0.5,0.5,0.5,1.5,1.5,1.5,1.5,1.5,2.5,2.5,2.5,2.5,2.5,3.5,3.5,3.5,3.5,3.5],
+  "x_hi": [0.5,0.5,0.5,0.5,0.5,1.5,1.5,1.5,1.5,1.5,2.5,2.5,2.5,2.5,2.5,3.5,3.5,3.5,3.5,3.5,4.5,4.5,4.5,4.5,4.5],
+  "y_lo": [3.5,2.5,1.5,0.5,-0.5,3.5,2.5,1.5,0.5,-0.5,3.5,2.5,1.5,0.5,-0.5,3.5,2.5,1.5,0.5,-0.5,3.5,2.5,1.5,0.5,-0.5],
+  "y_hi": [4.5,3.5,2.5,1.5,0.5,4.5,3.5,2.5,1.5,0.5,4.5,3.5,2.5,1.5,0.5,4.5,3.5,2.5,1.5,0.5,4.5,3.5,2.5,1.5,0.5],
+  "z": [0.0,0.0,0.01,0.2,0.75,0.0,0.01,0.19,0.6,0.24,0.01,0.2,0.6,0.2,0.01,0.24,0.6,0.19,0.01,0.0,0.75,0.2,0.01,0.0,0.0]
+ }
+}

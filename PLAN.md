@@ -358,6 +358,14 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      resampled to whole pixels). Colours quantise values, so each cell carries the value
      interval of its colour level (`Cell.z_range`, z = its middle); undrawn bins are empty.
      Mneme items: mark `cells`, `extra.z_label/z_scale/z_lim`.
+   - `matrix` (`matrix/text`): a grid over two categorical axes with the value printed in
+     every cell; the printed number is the value (exact to its digits), whatever the cells
+     are drawn with (a matplotlib image, ROOT rectangles). A cell without a printed number
+     takes its colour's value through the colour bar (flagged approximate). Layout: rotated
+     category labels under a frame (matplotlib 45°, hanging from the tick by their upper
+     end; ROOT's slanted bin labels), and ROOT bin labels of one axis share their angle (a
+     horizontal axis title under the last bin is no label). Mneme items: mark `cells` in
+     category units, rows from the top (`extra.y_origin: "top"`, y categories top first).
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 
