@@ -6,7 +6,8 @@ inside the frame and error bars cut at the frame edge. Made with niaux-dev/perdi
 `58200ba24ba71e4a539a89a0b0cc5dbc46fcd6c2` (needs `pip install "perdix[root]"`):
 
 ```bash
-for k in line markers hist1d; do perdix plot --kind $k --seed 3 --style root --out tests/fixtures/perdix-root/; done
+for k in line markers hist1d scatter; do perdix plot --kind $k --seed 3 --style root --out tests/fixtures/perdix-root/; done
 ```
 
-Only `truth.json`, `data/`, `specs/` and `figures/fig01.{pdf,png}` are kept.
+Only `truth.json`, `specs/`, `mneme/` (Perdix's Mneme truth item, JSON when small, Parquet when
+large) and `figures/fig01.{pdf,png}` are kept.

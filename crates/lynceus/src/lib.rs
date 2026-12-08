@@ -16,7 +16,7 @@ mod inventory;
 mod mneme_item;
 pub use inventory::{Inventory, KindStatus, Status, inventory};
 pub use mneme;
-pub use mneme_item::{Confidentiality, ItemOptions, to_item};
+pub use mneme_item::{Confidentiality, ItemOptions, JSON_MAX_CELLS, file_suffix, to_item};
 
 /// Version of this library, written into every output.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

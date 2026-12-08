@@ -1,1 +1,1 @@
-{"_comment": "Figures drawn by ROOT. markers: ROOT cuts error bars at the frame edge and leaves out bars shorter than the marker; those points are flagged err_partial (5 of 100, all flagged).", "all": {"line": 1.0, "markers": 0.95, "hist1d": 1.0}}
+{"_comment": "Figures drawn by ROOT. markers: ROOT cuts error bars at the frame edge and leaves out bars shorter than the marker; those points are flagged err_partial (5 of 100, all flagged).", "all": {"line": 1.0, "markers": 0.95, "hist1d": 1.0, "scatter": 1.0}}

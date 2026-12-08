@@ -74,10 +74,19 @@ def hist_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return [{"name": spec["series"][0]["name"] if named else None, "edges": d["edges"], "counts": d["counts"]}]
 
 
+def groups_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with per group arrays "<name>:x" and "<name>:y"; the points have no order."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    return [{"name": s["name"], "unordered": True,
+             "points": [{"x": x, "y": y} for x, y in zip(d[f"{s['name']}:x"], d[f"{s['name']}:y"])]}
+            for s in spec["series"]]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
     "hist1d": hist_truth,
+    "scatter": groups_truth,
 }
 
 
@@ -99,6 +108,38 @@ def _count_err(got: float, want: float, axis: dict) -> float:
     if axis["scale"] == "log" and (got <= 0 or want <= 0):
         return 0.0 if got == want == 0 else 1.0
     return _err(got, want, axis["scale"], axis["lim"])
+
+
+def cloud_err(want: list[dict], have: list[dict], xs: dict, ys: dict) -> float:
+    """Largest error of a one-to-one matching of two point sets without order: each truth
+    point takes the nearest free extracted point (axis-span units), searched on a grid."""
+    tx, ty = _t(xs["scale"]), _t(ys["scale"])
+    sx = abs(tx(xs["lim"][1]) - tx(xs["lim"][0])) or 1.0
+    sy = abs(ty(ys["lim"][1]) - ty(ys["lim"][0])) or 1.0
+    cell = 10 * TOL
+    norm = lambda p: (tx(p["x"]) / sx, ty(p["y"]) / sy)  # noqa: E731
+    grid: dict[tuple[int, int], list[int]] = {}
+    hv = [norm(p) for p in have]
+    for i, (u, v) in enumerate(hv):
+        grid.setdefault((math.floor(u / cell), math.floor(v / cell)), []).append(i)
+    free = [True] * len(hv)
+    worst = 0.0
+    for p in want:
+        u, v = norm(p)
+        gu, gv = math.floor(u / cell), math.floor(v / cell)
+        best, bi = math.inf, -1
+        for du in (-1, 0, 1):
+            for dv in (-1, 0, 1):
+                for i in grid.get((gu + du, gv + dv), ()):
+                    if free[i]:
+                        d = max(abs(hv[i][0] - u), abs(hv[i][1] - v))
+                        if d < best:
+                            best, bi = d, i
+        if bi < 0:
+            return 1.0
+        free[bi] = False
+        worst = max(worst, best)
+    return worst
 
 
 def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
@@ -128,12 +169,15 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
                 e = max(e, _count_err(b["value"], c, ys))
                 res["max_err"] = max(res["max_err"], e)
             continue
-        want = sorted(st["points"], key=lambda p: p["x"])
-        have = sorted(s["points"], key=lambda p: p["x"])
-        if len(want) != len(have):
+        if len(st["points"]) != len(s["points"]):
             res["max_err"] = 1.0
             continue
         res["count_ok"] += 1
+        if st.get("unordered"):
+            res["max_err"] = max(res["max_err"], cloud_err(st["points"], s["points"], xs, ys))
+            continue
+        want = sorted(st["points"], key=lambda p: p["x"])
+        have = sorted(s["points"], key=lambda p: p["x"])
         for w, h in zip(want, have):
             e = max(_err(h["x"], w["x"], xs["scale"], xs["lim"]), _err(h["y"], w["y"], ys["scale"], ys["lim"]))
             if "yerr" in w:
