@@ -700,8 +700,32 @@ fn axis(
             }
         }
     }
+    // a value label centred just outside the side at `pos`
+    let labelled = |pos: f64| {
+        texts.iter().any(|r| {
+            if used[r.id] || r.value.is_none() || !r.is_horizontal() {
+                return false;
+            }
+            let [rx0, ry0, rx1, ry1] = r.bbox;
+            let [cx, cy] = r.center();
+            let reach = 15.0 + 0.6 * r.size + 4.0;
+            match side {
+                // centred on the mark (tighter than for label assignment)
+                Side::Bottom => {
+                    ry1 < y0 + 0.5 && ry1 > y0 - reach && (cx - pos).abs() < 0.3 * r.size
+                }
+                Side::Top => ry0 > y1 - 0.5 && ry0 < y1 + reach && (cx - pos).abs() < 0.3 * r.size,
+                Side::Left => rx1 < x0 + 0.5 && rx1 > x0 - reach && (cy - pos).abs() < 0.3 * r.size,
+                Side::Right => {
+                    rx0 > x1 - 0.5 && rx0 < x1 + reach && (cy - pos).abs() < 0.3 * r.size
+                }
+            }
+        })
+    };
     // Tick marks are drawn in one colour (the axis colour); where the data is not clipped,
-    // marks of another colour ending on the edge are data (error bars), not ticks.
+    // marks of another colour ending on the edge are data (error bars), not ticks, unless
+    // labelled and tick-sized (major and minor ticks can differ in colour, e.g. after matplotlib's
+    // tick_params(colors=...), which colours the major ticks only).
     {
         let colour = |t: &Tick| match &scene.primitives[t.z] {
             Primitive::Path {
@@ -720,37 +744,30 @@ fn axis(
             .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
             .map(|c| c.0.clone())
         {
-            ticks.retain(|t| colour(t) == main);
+            // another colour's mark stays if labelled and tick-sized (a major tick is at
+            // most about twice a minor one; an error bar from the edge is much longer)
+            let lmain = ticks
+                .iter()
+                .filter(|t| colour(t) == main)
+                .map(|t| t.length)
+                .fold(0.0, f64::max);
+            // ... and no labelled mark of the main colour next to it takes that label
+            let main_labelled: Vec<f64> = ticks
+                .iter()
+                .filter(|t| colour(t) == main && labelled(t.pos))
+                .map(|t| t.pos)
+                .collect();
+            ticks.retain(|t| {
+                colour(t) == main
+                    || (labelled(t.pos)
+                        && t.length <= 2.5 * lmain + 0.5
+                        && main_labelled.iter().all(|p| (p - t.pos).abs() > 6.0))
+            });
         }
     }
     // Marks longer than the longest mostly-labelled tick length are not ticks either (equal
     // error bars at the frame edge, e.g. a profile's x errors).
     {
-        let labelled = |pos: f64| {
-            texts.iter().any(|r| {
-                if used[r.id] || r.value.is_none() || !r.is_horizontal() {
-                    return false;
-                }
-                let [rx0, ry0, rx1, ry1] = r.bbox;
-                let [cx, cy] = r.center();
-                let reach = 15.0 + 0.6 * r.size + 4.0;
-                match side {
-                    // centred on the mark (tighter than for label assignment)
-                    Side::Bottom => {
-                        ry1 < y0 + 0.5 && ry1 > y0 - reach && (cx - pos).abs() < 0.3 * r.size
-                    }
-                    Side::Top => {
-                        ry0 > y1 - 0.5 && ry0 < y1 + reach && (cx - pos).abs() < 0.3 * r.size
-                    }
-                    Side::Left => {
-                        rx1 < x0 + 0.5 && rx1 > x0 - reach && (cy - pos).abs() < 0.3 * r.size
-                    }
-                    Side::Right => {
-                        rx0 > x1 - 0.5 && rx0 < x1 + reach && (cy - pos).abs() < 0.3 * r.size
-                    }
-                }
-            })
-        };
         // Tick marks come in a few lengths (major, minor). Where the data is not clipped, an
         // error bar or a line can also end on the frame edge: an unlabelled mark whose length no
         // other mark shares is not a tick.
@@ -1240,9 +1257,11 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
                 let edge = labels.iter().map(|l| l.bbox[3]).fold(y1, f64::max);
                 (ry0 >= edge - 0.3 * r.size && ry0 < edge + 3.0 * r.size).then_some(ry0 - edge)
             }
+            // ROOT sizes the title offset from the labels' real widths, so a rotated title
+            // can reach into the widest labels' approximate boxes
             Side::Left if r.is_vertical() && cy > y0 && cy < y1 => {
                 let edge = labels.iter().map(|l| l.bbox[0]).fold(x0, f64::min);
-                (rx1 <= edge + 0.3 * r.size && rx1 > edge - 4.0 * r.size).then_some(edge - rx1)
+                (rx1 <= edge + 0.6 * r.size && rx1 > edge - 4.0 * r.size).then_some(edge - rx1)
             }
             // ROOT's colour-bar title can reach into the widest labels' approximate boxes
             Side::Right

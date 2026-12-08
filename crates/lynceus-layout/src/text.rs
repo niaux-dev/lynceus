@@ -118,7 +118,12 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
     let by_z: BTreeMap<usize, usize> = glyphs.iter().enumerate().map(|(k, g)| (g.z, k)).collect();
     let mut taken = vec![false; n];
     let mut out: Vec<TextRun> = Vec::new();
-    let starts: Vec<usize> = (0..n).filter(|k| !has_pred[*k]).chain(0..n).collect();
+    // then the rest (a glyph some other glyph leads into, whose run was cut short, e.g. a
+    // number that collides with its neighbour), full-size glyphs before exponents, so an
+    // exponent waits for its base
+    let mut rest: Vec<usize> = (0..n).collect();
+    rest.sort_by(|a, b| glyphs[*b].size.total_cmp(&glyphs[*a].size).then(a.cmp(b)));
+    let starts: Vec<usize> = (0..n).filter(|k| !has_pred[*k]).chain(rest).collect();
     for i in starts {
         if taken[i] {
             continue;
