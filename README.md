@@ -25,8 +25,8 @@ See [PLAN.md](PLAN.md) for the plan.
   calibration of each axis (linear or log), axis titles and legends (`lynceus layout`).
   Shared by all extractors.
 - **Extractors** (milestone 3 on): one or more per plot kind, all on shared tooling (page→data
-  mapping, primitive shapes, series grouping, legend matching). Available: `line`
-  (`lynceus extract --kind line`). `markers` and `hist1d` come next; see
+  mapping, primitive shapes, error bars, series grouping, legend matching). Available: `line`
+  and `markers` (`lynceus extract --kind line`). `hist1d` comes next; see
   [docs/extractors.md](docs/extractors.md).
 
 ## Layout

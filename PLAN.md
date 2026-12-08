@@ -135,6 +135,7 @@ trait Extractor {
 A kind can have several extractors (one per way of drawing it); the registry tries them in
 order and the first success wins. Shared tooling in the crate root: `Mapper` (page → data via
 the layout's calibrations), `shapes` (polyline, segment, closed shape, marker centre),
+`errorbars` (vertical/horizontal bars and caps through point centres),
 `group_by` / `series_style` (split a frame's data primitives into series), `assign_labels`
 (series ↔ legend entries by colour, dash and marker). Kind detection (`--kind auto`) comes later.
 Kinds register in a table; `lynceus list` prints every plot kind
@@ -239,7 +240,8 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
    run in CI with per-kind thresholds and shown on the site.
 3. **`line`** + the shared extraction tooling (`lynceus-extract`) + the data eval
    (`tools/eval_extract.py`, CI thresholds) + data scores on Pages.
-4. **`markers`**.
+4. **`markers`** (`markers/errorbar`) + shared error-bar reader (`errorbars`), used later by
+   hist1d points mode, profile and scatter.
 5. **`hist1d`**.
 6. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.

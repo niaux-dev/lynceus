@@ -1,16 +1,13 @@
 //! Line plots: one polyline per series through the data points, optionally with markers
 //! at the vertices; series drawn with markers only are read from the marker centres.
 
-use crate::shapes::{Shape, centre, shape};
+use crate::shapes::{Shape, marker, shape};
 use crate::{
     ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels, group_by,
     series_style,
 };
 use lynceus_layout::Layout;
 use lynceus_scene::{Primitive, Scene};
-
-/// Markers are small: both sides below this many points.
-pub const MARKER_MAX: f64 = 20.0;
 
 /// "line/polyline": stroked polylines (any dash), markers at vertices.
 pub struct Polyline;
@@ -100,22 +97,7 @@ fn read_frame(
             s.dash.iter().map(|d| q(*d)).collect(),
         ))
     };
-    let marker_key = |z: usize| -> Option<MarkerKey> {
-        let Shape::Closed { bbox, sig, .. } = shape(prim(z)) else {
-            return None;
-        };
-        if bbox[2] - bbox[0] > MARKER_MAX || bbox[3] - bbox[1] > MARKER_MAX {
-            return None;
-        }
-        let Primitive::Path { fill, stroke, .. } = prim(z) else {
-            return None;
-        };
-        let c = fill
-            .as_ref()
-            .map(|f| f.color.clone())
-            .or_else(|| stroke.as_ref().map(|s| s.paint.color.clone()))?;
-        Some((c, sig))
-    };
+    let marker_key = |z: usize| -> Option<MarkerKey> { marker(prim(z)).map(|m| (m.colour, m.sig)) };
     let lines = group_by(data, line_key);
     let markers = group_by(data, marker_key);
     let used: usize = lines.iter().map(|g| g.1.len()).sum::<usize>()
@@ -123,10 +105,7 @@ fn read_frame(
 
     let centres = |zs: &[usize]| -> Vec<[f64; 2]> {
         zs.iter()
-            .map(|z| match shape(prim(*z)) {
-                Shape::Closed { bbox, .. } => centre(bbox),
-                _ => unreachable!("marker groups hold closed shapes"),
-            })
+            .map(|z| marker(prim(*z)).expect("marker group").centre)
             .collect()
     };
 
