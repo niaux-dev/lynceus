@@ -1,13 +1,15 @@
 //! 2D histograms: a grid of filled cells whose colour gives the bin content through a colour
 //! bar.
 //!
-//! Cells are the filled rectangles in the frame. Their edges, completed to an equal-width
-//! grid over the frame (empty bins are often not drawn), give the bins; each drawn cell's
+//! Cells are the filled rectangles in the frame. Their edges give the bins, along each axis
+//! equal or variable ([`crate::bins::interval_grid`]): an equal-width grid is completed over
+//! the frame (empty bins are often not drawn); in a variable binning an undrawn stretch is
+//! one bin whose cells are flagged approximate; each drawn cell's
 //! colour gives its value through the colour bar next to the frame ([`crate::colours`]).
 //! Bins without a drawn cell are empty (0). Values are as exact as the colour levels allow:
 //! each cell carries the interval of its level.
 
-use crate::bins::{complete_grid, unique_sorted};
+use crate::bins::{interval_grid, unique_within};
 use crate::colours::colour_bar_for;
 use crate::shapes::{Shape, shape};
 use crate::{
@@ -27,7 +29,7 @@ impl Extractor for Cells {
         "hist2d"
     }
     fn description(&self) -> &'static str {
-        "filled rectangles on an equal-width grid, value from the fill colour through the colour bar; undrawn bins are empty"
+        "filled rectangles on a grid (equal or variable bins), value from the fill colour through the colour bar; undrawn bins are empty"
     }
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
         let mut x = frame_panels(self, scene, layout, |s, f, m| read(s, layout, f, m))?;
@@ -93,10 +95,28 @@ fn read(scene: &Scene, layout: &Layout, frame: &Frame, map: &Mapper) -> Read {
         ));
     }
     let edges = |lo: usize, hi: usize| {
-        let e = unique_sorted(rects.iter().flat_map(|r| [r.1[lo], r.1[hi]]).collect());
-        complete_grid(&e, Some([fb[lo], fb[hi]]))
+        let e = unique_within(rects.iter().flat_map(|r| [r.1[lo], r.1[hi]]).collect(), 0.1);
+        let over: Vec<bool> = e
+            .windows(2)
+            .map(|p| {
+                let m = 0.5 * (p[0] + p[1]);
+                rects.iter().any(|r| r.1[lo] <= m && r.1[hi] >= m)
+            })
+            .collect();
+        // cells spanning exactly one interval: renderers draw one rectangle per bin
+        let exact: Vec<f64> = e
+            .windows(2)
+            .map(|p| {
+                rects
+                    .iter()
+                    .filter(|r| (r.1[lo] - p[0]).abs() < 0.05 && (r.1[hi] - p[1]).abs() < 0.05)
+                    .count() as f64
+            })
+            .collect();
+        interval_grid(e, &over, &exact, Some([fb[lo], fb[hi]]), 1.0)
     };
-    let (xe, ye) = (edges(0, 2), edges(1, 3));
+    let (gx, gy) = (edges(0, 2), edges(1, 3));
+    let (xe, ye) = (gx.edges, gy.edges);
     let (nx, ny) = (xe.len() - 1, ye.len() - 1);
     let mut grid: Vec<Option<crate::colours::ZValue>> = vec![None; nx * ny];
     let mut misplaced = 0;
@@ -135,7 +155,7 @@ fn read(scene: &Scene, layout: &Layout, frame: &Frame, map: &Mapper) -> Read {
                     false,
                     v.approx,
                 ),
-                None => (0.0, [0.0, 0.0], true, false),
+                None => (0.0, [0.0, 0.0], true, gx.guessed[i] || gy.guessed[j]),
             };
             cells.push(Cell {
                 x_lo: xv[i].min(xv[i + 1]),
