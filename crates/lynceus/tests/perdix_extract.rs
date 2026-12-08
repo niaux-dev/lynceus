@@ -1,17 +1,32 @@
-//! Extraction checks against the committed Perdix fixtures (test figures with known data):
-//! every series of the truth table must come back under its legend label, point by point.
-//! Each check runs on the figure drawn by matplotlib and on the same figure drawn by ROOT.
+//! Extraction checks against the committed Perdix fixtures (test figures with known data).
+//! Both the truth and the goldens are Mneme plot items (JSON when small, Parquet when large):
+//! the extraction, as a Mneme item, must give back every truth series under its legend
+//! label, row by row, and must have the same content id as its golden item. Each check runs
+//! on the figure drawn by matplotlib and on the same figure drawn by ROOT.
 
-use std::path::{Path, PathBuf};
+mod common;
 
-use lynceus::{Extraction, Options};
+use std::collections::BTreeMap;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+use common::{bundle_in, item_file, root, rows, series_of, truth_item};
+use lynceus::mneme::{self, Item};
+use lynceus::{Confidentiality, Extraction, ItemOptions, Options};
+use serde_json::Value;
+
+/// Kinds with an extractor, and the extractor the fixture must be read by.
+const KINDS: &[(&str, &str)] = &[
+    ("line", "line/polyline"),
+    ("markers", "markers/errorbar"),
+    ("hist1d", "hist1d/stairs"),
+    ("scatter", "scatter/markers"),
+    ("hist_stacked", "hist_stacked/stairs"),
+];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
 const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter", "hist_stacked"];
+
+/// Values count as right within this fraction of the axis span (log10 on log axes).
+const TOL: f64 = 1e-4;
 
 /// Renderers of the committed test figures for a kind: fixture folder and golden-file suffix.
 fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
@@ -20,10 +35,6 @@ fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
         s.push(("perdix-root", "_root"));
     }
     s
-}
-
-fn bundle_in(dir: &str, kind: &str) -> PathBuf {
-    root().join(format!("tests/fixtures/{dir}/plot_{kind}_000003"))
 }
 
 fn extract_in(dir: &str, kind: &str) -> Extraction {
@@ -35,118 +46,185 @@ fn extract_in(dir: &str, kind: &str) -> Extraction {
     .unwrap()
 }
 
-/// Truth table: header and rows of numbers (NaN for empty cells).
-fn table(dir: &str, kind: &str) -> (Vec<String>, Vec<Vec<f64>>) {
-    let text = std::fs::read_to_string(bundle_in(dir, kind).join("data/fig01.csv")).unwrap();
-    let mut lines = text.lines();
-    let head: Vec<String> = lines.next().unwrap().split(',').map(String::from).collect();
-    let rows = lines
-        .map(|l| {
-            l.split(',')
-                .map(|v| v.parse().unwrap_or(f64::NAN))
-                .collect()
-        })
-        .collect();
-    (head, rows)
+/// The extraction as a Mneme item, with a fixed creation time (the id does not depend on it).
+fn item_of(x: &Extraction) -> Item {
+    lynceus::to_item(
+        x,
+        &ItemOptions {
+            confidentiality: Confidentiality::open(),
+            at: Some("2026-12-08T00:00:00Z".into()),
+            title: None,
+        },
+    )
+    .unwrap()
 }
 
-/// |got - want| relative to the span of the axis limits (in log10 for log axes).
-fn rel(got: f64, want: f64, a: &lynceus::extractors::AxisInfo) -> f64 {
-    let t = |v: f64| match a.scale {
-        lynceus::layout_ir::Scale::Log => v.log10(),
-        lynceus::layout_ir::Scale::Linear => v,
-    };
-    (t(got) - t(want)).abs() / (t(a.lim[1]) - t(a.lim[0])).abs()
-}
-
-/// Every truth series comes back under its legend label, point by point, with error bars.
-fn check_truth(kind: &str) {
-    for (dir, _) in styles(kind) {
-        check_truth_in(dir, kind);
+/// |got - want| relative to the span of an axis {scale, lim} (in log10 for log axes).
+fn rel(got: f64, want: f64, axis: &Value) -> f64 {
+    let log = axis["scale"] == "log";
+    let t = |v: f64| if log { v.log10() } else { v };
+    let lim = [
+        axis["lim"][0].as_f64().unwrap(),
+        axis["lim"][1].as_f64().unwrap(),
+    ];
+    if log && (got <= 0.0 || want <= 0.0) {
+        // nothing drawn on a log axis reads 0
+        return if got == want { 0.0 } else { 1.0 };
     }
+    let e = (t(got) - t(want)).abs() / (t(lim[1]) - t(lim[0])).abs();
+    if e.is_finite() { e } else { 1.0 }
 }
 
-fn check_truth_in(dir: &str, kind: &str) {
-    let x = extract_in(dir, kind);
-    let (head, rows) = table(dir, kind);
-    assert_eq!(x.panels.len(), 1);
-    let p = &x.panels[0];
-    let col = |h: &str| head.iter().position(|c| c == h);
-    let names: Vec<&String> = head
-        .iter()
-        .filter(|h| *h != "x" && *h != "xerr" && !h.contains(':'))
-        .collect();
-    assert_eq!(
-        p.series.len(),
-        names.len(),
-        "{kind}: one series per truth column"
-    );
-    for name in names {
-        let c = col(name).unwrap();
-        let s = p
-            .series
+/// A row value, derived from the error columns where the extraction gives a bin as a point
+/// with a horizontal error bar.
+fn get(r: &BTreeMap<String, f64>, col: &str) -> Option<f64> {
+    r.get(col).copied().or_else(|| match col {
+        "x_lo" => Some(r.get("x")? - r.get("ex_lo")?),
+        "x_hi" => Some(r.get("x")? + r.get("ex_hi")?),
+        _ => None,
+    })
+}
+
+type Row = BTreeMap<String, f64>;
+
+/// Pair truth rows with extracted rows: by x (or the low bin edge), or for point clouds
+/// without order, each truth row with the nearest free extracted row.
+fn pair<'a>(
+    want: &'a [Row],
+    have: &'a [Row],
+    unordered: bool,
+    ax: &Value,
+    ay: &Value,
+) -> Vec<(&'a Row, &'a Row)> {
+    let key = |r: &Row| get(r, "x").or(get(r, "x_lo")).unwrap_or(0.0);
+    let mut h: Vec<&Row> = have.iter().collect();
+    h.sort_by(|a, b| key(a).total_cmp(&key(b)));
+    if !unordered {
+        let mut w: Vec<&Row> = want.iter().collect();
+        w.sort_by(|a, b| key(a).total_cmp(&key(b)));
+        return w.into_iter().zip(h).collect();
+    }
+    let mut free = vec![true; h.len()];
+    let d = |r: &Row, w: &Row| rel(r["x"], w["x"], ax).max(rel(r["y"], w["y"], ay));
+    want.iter()
+        .map(|w| {
+            // candidates are sorted by x: look only near this x
+            let lo = h.partition_point(|r| r["x"] < w["x"] - TOL * span(ax));
+            let i = (lo..h.len())
+                .take_while(|i| h[*i]["x"] <= w["x"] + TOL * span(ax))
+                .filter(|i| free[*i])
+                .min_by(|a, b| d(h[*a], w).total_cmp(&d(h[*b], w)))
+                .unwrap_or_else(|| panic!("no point near ({}, {})", w["x"], w["y"]));
+            free[i] = false;
+            (w, h[i])
+        })
+        .collect()
+}
+
+/// Linear span of an axis.
+fn span(axis: &Value) -> f64 {
+    (axis["lim"][1].as_f64().unwrap() - axis["lim"][0].as_f64().unwrap()).abs()
+}
+
+/// Every truth series comes back, row by row, within TOL. Returns the largest error.
+fn compare(truth: &Item, got: &Item, kind: &str, what: &str) -> f64 {
+    let ts = series_of(truth);
+    let gs = series_of(got);
+    let stacked = truth.description["extra"]["stacked"] == true;
+    let panels = got.description["panels"].as_array().unwrap();
+    let mut worst: f64 = 0.0;
+    let mut below: BTreeMap<i64, (f64, f64)> = BTreeMap::new(); // stacked: running sums per bin
+    let same_mark =
+        |s: &[(String, String, usize)], mark: &str| s.iter().filter(|g| g.1 == mark).count();
+    for (ti, (name, mark, _)) in ts.iter().enumerate() {
+        let gi = gs
             .iter()
-            .find(|s| s.label.as_deref() == Some(name))
-            .unwrap_or_else(|| panic!("{kind}: no series labelled {name:?}"));
-        let rows: Vec<&Vec<f64>> = rows.iter().filter(|r| r[c].is_finite()).collect();
-        assert_eq!(s.points.len(), rows.len(), "{kind} {name}: point count");
-        for (pt, r) in s.points.iter().zip(&rows) {
-            assert!(
-                rel(pt.x, r[0], &p.x) < 1e-4,
-                "{name}: x {} vs {}",
-                pt.x,
-                r[0]
-            );
-            assert!(
-                rel(pt.y, r[c], &p.y) < 1e-4,
-                "{name}: y {} vs {}",
-                pt.y,
-                r[c]
-            );
-            if let Some(ce) = col(&format!("{name}:yerr")) {
-                let [lo, hi] = pt.yerr.unwrap_or_else(|| panic!("{name}: no y error bar"));
-                assert!(
-                    rel(pt.y - lo, r[c] - r[ce], &p.y) < 1e-4,
-                    "{name}: yerr low"
-                );
-                assert!(
-                    rel(pt.y + hi, r[c] + r[ce], &p.y) < 1e-4,
-                    "{name}: yerr high"
-                );
-            }
-            if let Some(ce) = col("xerr") {
-                let [lo, hi] = pt.xerr.unwrap_or_else(|| panic!("{name}: no x error bar"));
-                assert!(
-                    rel(pt.x - lo, r[0] - r[ce], &p.x) < 1e-4,
-                    "{name}: xerr low"
-                );
-                assert!(
-                    rel(pt.x + hi, r[0] + r[ce], &p.x) < 1e-4,
-                    "{name}: xerr high"
-                );
+            .position(|g| &g.0 == name && &g.1 == mark)
+            .or_else(|| {
+                // an unlabelled series (no legend), the only one of its kind on both sides
+                (same_mark(&ts, mark) == 1 && same_mark(&gs, mark) == 1)
+                    .then(|| gs.iter().position(|g| &g.1 == mark))
+                    .flatten()
+            })
+            .unwrap_or_else(|| panic!("{what}: no {mark} series {name:?} in {gs:?}"));
+        let p = &panels[gs[gi].2];
+        let (ax, ay) = (&p["x"], &p["y"]);
+        let want = rows(truth, ti);
+        let have = rows(got, gi);
+        assert_eq!(have.len(), want.len(), "{what} {name}: row count");
+        for (w, h) in pair(&want, &have, kind == "scatter", ax, ay) {
+            for (col, wv) in w {
+                let (axis, v, gv) = match col.as_str() {
+                    "x" | "x_lo" | "x_hi" => (ax, *wv, get(h, col)),
+                    "y" | "y_lo" | "y_hi" => (ay, *wv, get(h, col)),
+                    "ex_lo" => (ax, w["x"] - wv, get(h, "ex_lo").map(|e| h["x"] - e)),
+                    "ex_hi" => (ax, w["x"] + wv, get(h, "ex_hi").map(|e| h["x"] + e)),
+                    "ey_lo" => (ay, w["y"] - wv, get(h, "ey_lo").map(|e| h["y"] - e)),
+                    "ey_hi" => (ay, w["y"] + wv, get(h, "ey_hi").map(|e| h["y"] + e)),
+                    _ => continue,
+                };
+                let gv = gv.unwrap_or_else(|| panic!("{what} {name}: no {col}"));
+                let (v, gv) = if stacked && col == "y" {
+                    // stacked components as drawn: cumulative sums
+                    let k = (w["x_lo"] * 1e9).round() as i64;
+                    let b = below.entry(k).or_insert((0.0, 0.0));
+                    b.0 += v;
+                    b.1 += gv;
+                    *b
+                } else {
+                    (v, gv)
+                };
+                let e = rel(gv, v, axis);
+                assert!(e < TOL, "{what} {name}: {col} {gv} vs {v} (error {e:.1e})");
+                worst = worst.max(e);
             }
         }
     }
+    worst
 }
 
+fn check_truth(kind: &str) {
+    let want = KINDS.iter().find(|k| k.0 == kind).unwrap().1;
+    for (dir, _) in styles(kind) {
+        let x = extract_in(dir, kind);
+        assert_eq!(x.extractor, want, "{dir} {kind}: extractor");
+        compare(
+            &truth_item(dir, kind),
+            &item_of(&x),
+            kind,
+            &format!("{dir} {kind}"),
+        );
+    }
+}
+
+/// The extraction as a Mneme item has the content id of its golden item
+/// (tests/golden/extract_<kind>[_root]_000003.mneme.json, or .parquet when large).
 fn check_golden(kind: &str) {
     for (dir, suffix) in styles(kind) {
-        check_golden_in(dir, suffix, kind);
+        let got = item_of(&extract_in(dir, kind));
+        let stem = format!("extract_{kind}{suffix}_000003");
+        let folder = root().join("tests/golden");
+        if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
+            if let Some(old) = item_file(&folder, &stem) {
+                std::fs::remove_file(old).unwrap();
+            }
+            let path = folder.join(format!("{stem}{}", lynceus::file_suffix(&got)));
+            mneme::write(&got, path).unwrap();
+        }
+        let path =
+            item_file(&folder, &stem).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
+        assert!(
+            path.to_string_lossy().ends_with(lynceus::file_suffix(&got)),
+            "{stem}: JSON up to {} cells, Parquet above",
+            lynceus::JSON_MAX_CELLS
+        );
+        let golden = mneme::read(&path).expect("golden verifies");
+        assert_eq!(
+            got.id(),
+            golden.id(),
+            "{dir} {kind}: extraction changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
+        );
     }
-}
-
-fn check_golden_in(dir: &str, suffix: &str, kind: &str) {
-    let got = extract_in(dir, kind).to_text();
-    let path = root().join(format!("tests/golden/extract_{kind}{suffix}_000003.txt"));
-    if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
-        std::fs::write(&path, &got).unwrap();
-    }
-    let want =
-        std::fs::read_to_string(&path).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
-    assert_eq!(
-        got, want,
-        "{kind}: extraction text changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
-    );
 }
 
 #[test]
@@ -171,29 +249,7 @@ fn markers_match_golden() {
 
 #[test]
 fn hist1d_matches_truth() {
-    for (dir, _) in styles("hist1d") {
-        hist1d_matches_truth_in(dir);
-    }
-}
-
-fn hist1d_matches_truth_in(dir: &str) {
-    let x = extract_in(dir, "hist1d");
-    assert_eq!(x.extractor, "hist1d/stairs");
-    let truth: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(bundle_in(dir, "hist1d").join("data/fig01.json")).unwrap(),
-    )
-    .unwrap();
-    let edges: Vec<f64> = serde_json::from_value(truth["edges"].clone()).unwrap();
-    let counts: Vec<f64> = serde_json::from_value(truth["counts"].clone()).unwrap();
-    let p = &x.panels[0];
-    assert_eq!(p.series.len(), 1);
-    let bins = &p.series[0].bins;
-    assert_eq!(bins.len(), counts.len(), "bin count");
-    for (i, b) in bins.iter().enumerate() {
-        assert!(rel(b.lo, edges[i], &p.x) < 1e-4, "bin {i} low edge");
-        assert!(rel(b.hi, edges[i + 1], &p.x) < 1e-4, "bin {i} high edge");
-        assert_eq!(b.value.round(), counts[i], "bin {i} content {}", b.value);
-    }
+    check_truth("hist1d");
 }
 
 #[test]
@@ -201,49 +257,9 @@ fn hist1d_matches_golden() {
     check_golden("hist1d");
 }
 
-/// Truth JSON of a bundle.
-fn truth_json(dir: &str, kind: &str) -> serde_json::Value {
-    serde_json::from_str(
-        &std::fs::read_to_string(bundle_in(dir, kind).join("data/fig01.json")).unwrap(),
-    )
-    .unwrap()
-}
-
 #[test]
 fn scatter_matches_truth() {
-    for (dir, _) in styles("scatter") {
-        let x = extract_in(dir, "scatter");
-        assert_eq!(x.extractor, "scatter/markers");
-        let truth = truth_json(dir, "scatter");
-        let p = &x.panels[0];
-        let groups = truth.as_object().unwrap();
-        assert_eq!(
-            p.series.len() * 2,
-            groups.len(),
-            "{dir}: one series per group"
-        );
-        for s in &p.series {
-            let name = s.label.as_deref().expect("labelled from the legend");
-            let xs: Vec<f64> = serde_json::from_value(truth[format!("{name}:x")].clone()).unwrap();
-            let ys: Vec<f64> = serde_json::from_value(truth[format!("{name}:y")].clone()).unwrap();
-            assert_eq!(s.points.len(), xs.len(), "{dir} {name}: point count");
-            // the points have no order: every truth point has its own extracted point nearby
-            let mut free = vec![true; s.points.len()];
-            for (tx, ty) in xs.iter().zip(&ys) {
-                let i = s
-                    .points
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, q)| {
-                        free[*i] && rel(q.x, *tx, &p.x) < 1e-4 && rel(q.y, *ty, &p.y) < 1e-4
-                    })
-                    .map(|(i, _)| i)
-                    .next()
-                    .unwrap_or_else(|| panic!("{dir} {name}: no point at ({tx}, {ty})"));
-                free[i] = false;
-            }
-        }
-    }
+    check_truth("scatter");
 }
 
 #[test]
@@ -253,55 +269,23 @@ fn scatter_matches_golden() {
 
 #[test]
 fn hist_stacked_matches_truth() {
-    for (dir, _) in styles("hist_stacked") {
-        let x = extract_in(dir, "hist_stacked");
-        assert_eq!(x.extractor, "hist_stacked/stairs");
-        let truth = truth_json(dir, "hist_stacked");
-        let edges: Vec<f64> = serde_json::from_value(truth["edges"].clone()).unwrap();
-        let comps = truth["components"].as_object().unwrap();
-        let p = &x.panels[0];
-        // bottom of the stack first, each component with its own counts
-        let labels: Vec<&str> = p
-            .series
-            .iter()
-            .map(|s| s.label.as_deref().unwrap())
-            .collect();
-        let names: Vec<&str> = comps.keys().map(String::as_str).collect();
-        let mut sorted_names = names.clone();
-        sorted_names.sort_unstable();
-        let mut sorted_labels = labels.clone();
-        sorted_labels.sort_unstable();
-        assert_eq!(sorted_labels, sorted_names, "{dir}: components");
-        let mut order: Vec<usize> = comps
-            .keys()
-            .map(|n| labels.iter().position(|l| l == n).unwrap())
-            .collect();
-        let stack_order = order.clone();
-        order.sort_unstable();
-        assert_eq!(order, stack_order, "{dir}: stacking order");
-        for s in &p.series {
-            let name = s.label.as_deref().unwrap();
-            let counts: Vec<f64> = serde_json::from_value(comps[name].clone()).unwrap();
-            assert_eq!(s.bins.len(), counts.len(), "{dir} {name}: bin count");
-            for (i, b) in s.bins.iter().enumerate() {
-                assert!(
-                    rel(b.lo, edges[i], &p.x) < 1e-4,
-                    "{dir} {name}: bin {i} edge"
-                );
-                assert_eq!(
-                    b.value.round(),
-                    counts[i],
-                    "{dir} {name}: bin {i} {}",
-                    b.value
-                );
-            }
-        }
-    }
+    check_truth("hist_stacked");
 }
 
 #[test]
 fn hist_stacked_matches_golden() {
     check_golden("hist_stacked");
+}
+
+#[test]
+fn every_extractor_kind_is_checked() {
+    for e in lynceus::extractors::extractors() {
+        assert!(
+            KINDS.iter().any(|k| k.0 == e.kind()),
+            "{}: add its kind to KINDS, with fixtures, truth and golden checks",
+            e.kind()
+        );
+    }
 }
 
 #[test]

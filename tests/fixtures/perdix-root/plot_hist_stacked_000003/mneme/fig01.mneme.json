@@ -1,0 +1,134 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:a7731cc07a09a819b201490a30b71d05745397d4cb0a0de1ea52b5cd1962c322",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T13:12:58Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_hist_stacked_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_hist_stacked_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist_stacked_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist_stacked_000003/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T13:12:58Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist_stacked_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist_stacked_000003/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:be73faaeda696f7b1d421b99c20c8ecf6d985549a1ac6cd5a6ca439cae30b72b",
+    "hash": "sha256:fce230e631db5b2b582ca45715917834b7e2fc1f756f1f8c2ecc00a4946f9f82"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "hist_stacked",
+  "panels": [
+   {
+    "x": {
+     "label": "Q [ke]",
+     "quantity": "deposited charge",
+     "symbol": "Q",
+     "unit": "ke",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      60.0
+     ]
+    },
+    "y": {
+     "label": "Entries / 3 ke",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      15122.25
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "QCD multijet",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "Z+jets",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "stacked": true
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  "x_lo": [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0, 0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0],
+  "x_hi": [3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0, 60.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0, 33.0, 36.0, 39.0, 42.0, 45.0, 48.0, 51.0, 54.0, 57.0, 60.0],
+  "y": [75.0, 172.0, 412.0, 811.0, 1515.0, 2473.0, 3695.0, 4689.0, 5537.0, 5507.0, 5165.0, 4338.0, 3122.0, 2150.0, 1258.0, 631.0, 284.0, 120.0, 44.0, 21.0, 0.0, 0.0, 0.0, 26.0, 2550.0, 8761.0, 8402.0, 4940.0, 2597.0, 1264.0, 684.0, 342.0, 186.0, 106.0, 35.0, 22.0, 14.0, 2.0, 4.0, 1.0]
+ }
+}
