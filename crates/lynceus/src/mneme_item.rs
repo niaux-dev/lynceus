@@ -73,6 +73,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     let mut series = Vec::new();
     let mut t = Rows::default();
     let mut approx: Vec<String> = Vec::new();
+    let mut cut: Vec<String> = Vec::new();
     for (pi, p) in x.panels.iter().enumerate() {
         panels.push(mneme::Panel {
             x: axis(&p.x),
@@ -106,6 +107,10 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 for pt in &s.points {
                     t.push(si, Some(pt.x), None, None, pt.y, pt.xerr, pt.yerr);
                 }
+                let n = s.points.iter().filter(|p| p.err_partial).count();
+                if n > 0 {
+                    cut.push(format!("{n} points of {name:?}"));
+                }
             }
         }
     }
@@ -115,6 +120,12 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         detail += &format!(
             "; approximate (drawing merged steps): {}",
             approx.join(", ")
+        );
+    }
+    if !cut.is_empty() {
+        detail += &format!(
+            "; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): {}",
+            cut.join(", ")
         );
     }
     let origin = Origin {

@@ -258,7 +258,10 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
     edge are not ticks (tick colour, shared lengths, longest mostly-labelled length);
   - exponents drawn before their base (`10^{-1}`): text runs are joined geometrically;
   - log axes labelled only at 1 and 10: the minor ticks at 2..9 × 10^n decide the scale;
-  - legends: handle further left of the label, inside the data, drawn right after the label.
+  - legends: handle further left of the label, inside the data, drawn right after the label;
+  - error bars as two arms leaving the marker free (`errorbars`); a bar cut at the frame edge,
+    or left out because it is shorter than the marker, is read as drawn and the point is
+    marked `err_partial` (the true error may be larger).
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
