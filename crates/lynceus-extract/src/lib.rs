@@ -27,6 +27,7 @@ pub mod hist2d;
 pub mod hist_stacked;
 pub mod line;
 pub mod markers;
+pub mod matrix;
 pub mod multipanel;
 pub mod profile;
 pub mod ratio;

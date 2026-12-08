@@ -182,6 +182,16 @@ def hist2d_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return [{"name": spec["series"][0]["name"], "cells": d}]
 
 
+def matrix_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with labels and values[row][col] (rounded to the printed decimals): one value per
+    (row label, column label), rows on the y axis and columns on the x axis."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    labels = d["labels"]
+    return [{"name": spec["series"][0]["name"], "matrix": {
+        (r, c): v for r, row in zip(labels, d["values"]) for c, v in zip(labels, row)},
+        "span": abs(spec["extra"]["vrange"][1] - spec["extra"]["vrange"][0])}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -195,6 +205,7 @@ TRUTH = {
     "twin_y": twin_truth,
     "multipanel": multipanel_truth,
     "hist2d": hist2d_truth,
+    "matrix": matrix_truth,
 }
 
 
@@ -286,6 +297,8 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
     res["spurious"] = sum(1 for k in got if k not in names)
     if any("panel" in st for st in series_truth):
         return compare_panels(series_truth, ext, spec, res)
+    if any("matrix" in st for st in series_truth):
+        return compare_matrix(series_truth, got, ext, res)
     if any("cells" in st for st in series_truth):
         return compare_cells(series_truth, got, ext, spec, res)
     if any("bars" in st for st in series_truth):
@@ -399,6 +412,33 @@ def compare_bars(series_truth: list[dict], got: dict, ext: dict, res: dict) -> d
         res["count_ok"] += 1
         for c, w in st["bars"].items():
             res["max_err"] = max(res["max_err"], _count_err(have[c], w, val))
+    return res
+
+
+def compare_matrix(series_truth: list[dict], got: dict, ext: dict, res: dict) -> dict:
+    """A matrix: a value for every (row, column) label pair, within TOL of the value range.
+    The series name (the matrix type) is not printed in the figure: the one extracted series
+    stands for it."""
+    st = series_truth[0]
+    every = [s for p in ext["panels"] for s in p["series"]]
+    if len(every) != 1:
+        res["max_err"] = 1.0
+        return res
+    res["found"] += 1
+    res["spurious"] = 0
+    p = ext["panels"][0]
+    xc, yc = p["x"].get("categories") or [], p["y"].get("categories") or []
+    have = {}
+    for c in every[0].get("cells") or []:
+        i, j = round(c["x_lo"] + 0.5), round(c["y_lo"] + 0.5)
+        if 0 <= i < len(xc) and 0 <= j < len(yc) and not c.get("empty"):
+            have[(yc[j], xc[i])] = c["z"]
+    if set(have) != set(st["matrix"]):
+        res["max_err"] = 1.0
+        return res
+    res["count_ok"] += 1
+    for k, w in st["matrix"].items():
+        res["max_err"] = max(res["max_err"], abs(have[k] - w) / st["span"])
     return res
 
 

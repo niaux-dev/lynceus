@@ -804,15 +804,21 @@ fn axis(
     // only (log axes spanning less than a decade label minor ticks, "3×10^{1}").
     let mut cands: Vec<(bool, f64, usize, usize)> = Vec::new(); // (is text, distance, tick, run)
     for (ti, t) in ticks.iter().enumerate() {
-        for r in texts
-            .iter()
-            .filter(|r| !used[r.id] && r.is_horizontal() && (t.major || r.value.is_some()))
-        {
+        for r in texts.iter().filter(|r| {
+            !used[r.id]
+                && (r.is_horizontal() || rotated_ok(r, side))
+                && (t.major || r.value.is_some())
+        }) {
             let [rx0, ry0, rx1, ry1] = r.bbox;
-            let [cx, cy] = r.center();
+            let [_, cy] = r.center();
+            let cx = anchor(r, side);
             // tick length + label pad (matplotlib: 3.5 pt) + a little
             let reach = out_len + 0.6 * r.size + 4.0;
-            let half_w = 0.5 * (rx1 - rx0) + 0.3 * r.size;
+            let half_w = if r.is_horizontal() {
+                0.5 * (rx1 - rx0) + 0.3 * r.size
+            } else {
+                0.6 * r.size
+            };
             // a bottom/top label reaches into the frame's x span; the y labels of a
             // panel below (ratio plots) end left of it
             let inside_x = rx1 > x0 + 0.5 && rx0 < x1 - 0.5;
@@ -912,6 +918,26 @@ fn axis(
     })
 }
 
+/// Rotated tick labels: only under or over a frame (long x category labels).
+fn rotated_ok(r: &TextRun, side: Side) -> bool {
+    matches!(side, Side::Bottom | Side::Top) && r.angle.abs() > 1.0 && r.angle.abs() < 91.0
+}
+
+/// Where a label is attached along a bottom or top axis: the centre of a horizontal label,
+/// else the end nearest the axis (a rotated label hangs from its tick by that end; text
+/// reading up to the right ends at its top right, text reading down to the right starts at
+/// its top left).
+fn anchor(r: &TextRun, side: Side) -> f64 {
+    let [rx0, _, rx1, _] = r.bbox;
+    if r.is_horizontal() || (r.angle.abs() - 90.0).abs() < 1.0 {
+        return r.center()[0];
+    }
+    match (side, r.angle > 0.0) {
+        (Side::Bottom, true) | (Side::Top, false) => rx1,
+        _ => rx0,
+    }
+}
+
 /// Text labels centred between neighbouring major ticks, just outside `side` (category bins
 /// drawn with ticks at their edges). Every bin but at most one must carry a label; the labels
 /// are marked used.
@@ -928,15 +954,21 @@ fn between_ticks(
     if edges.len() < 3 {
         return Vec::new();
     }
-    let mut found = Vec::new();
+    // candidates per bin; labels of one axis are written at one angle, which keeps out a
+    // horizontal axis title that ends under the last bin of rotated labels
+    let style = |r: &TextRun| r.angle.round() as i64;
+    let mut per_bin: Vec<(f64, Vec<(f64, usize)>)> = Vec::new();
     for w in edges.windows(2) {
         let (mid, half) = (0.5 * (w[0] + w[1]), 0.5 * (w[1] - w[0]));
-        let best = texts
+        let cands = texts
             .iter()
-            .filter(|r| !used[r.id] && r.is_horizontal() && r.value.is_none())
+            .filter(|r| {
+                !used[r.id] && (r.is_horizontal() || rotated_ok(r, side)) && r.value.is_none()
+            })
             .filter_map(|r| {
                 let [rx0, ry0, rx1, ry1] = r.bbox;
-                let [cx, cy] = r.center();
+                let [_, cy] = r.center();
+                let cx = anchor(r, side);
                 let reach = out_len + 1.2 * r.size + 6.0;
                 let (outside, c) = match side {
                     Side::Bottom => (ry1 < y0 + 0.5 && ry1 > y0 - reach, cx),
@@ -947,8 +979,31 @@ fn between_ticks(
                 let d = (c - mid).abs();
                 (outside && d < 0.25 * half.abs()).then_some((d, r.id))
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, r)) = best {
+            .collect();
+        per_bin.push((mid, cands));
+    }
+    let mut votes: BTreeMap<i64, usize> = BTreeMap::new();
+    for (_, c) in &per_bin {
+        let keys: std::collections::BTreeSet<_> =
+            c.iter().map(|(_, r)| style(&texts[*r])).collect();
+        for k in keys {
+            *votes.entry(k).or_default() += 1;
+        }
+    }
+    let Some(best_style) = votes
+        .iter()
+        .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
+        .map(|v| *v.0)
+    else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for (mid, c) in per_bin {
+        if let Some((_, r)) = c
+            .into_iter()
+            .filter(|(_, r)| style(&texts[*r]) == best_style)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+        {
             found.push(Category {
                 label: texts[r].text.clone(),
                 run: r,

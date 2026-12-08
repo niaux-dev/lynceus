@@ -158,7 +158,11 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
         ax, ay = pan.get("x", {}), pan.get("y", {})
         cats = ax.get("categories") or []
         x0, x1 = ax.get("lim") or ([-0.5, len(cats) - 0.5] if cats else [0, 1])
-        y0, y1 = ay.get("lim") or [0, 1]
+        ycats = ay.get("categories") or []
+        top_first = (desc.get("extra") or {}).get("y_origin") == "top"
+        y0, y1 = ay.get("lim") or ((([len(ycats) - 0.5, -0.5] if top_first else [-0.5, len(ycats) - 0.5])
+                                    if ycats else [0, 1]))
+        pan_y = [y0, y1]
         logx, logy = ax.get("scale") == "log", ay.get("scale") == "log"
         top = T + pi * ph
         bot = top + ph - (6 if pi < np_ - 1 else 0)
@@ -182,7 +186,9 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
 
         out.append(f'<clipPath id="p{pi}"><rect x="{L}" y="{top:.1f}" width="{w - L - R}" height="{bot - top:.1f}"/></clipPath>')
         out.append(f'<rect x="{L}" y="{top:.1f}" width="{w - L - R}" height="{bot - top:.1f}" fill="none" stroke="#282C30" stroke-width="0.8"/>')
-        for v in _ticks(y0, y1, logy):
+        for i, cname in enumerate(ycats):
+            out.append(f'<text x="{L - 5}" y="{Y(i) + 3.5:.1f}" text-anchor="end" fill="#5F676F">{_e(cname)}</text>')
+        for v in ([] if ycats else _ticks(y0, y1, logy)):
             yy = Y(v)
             if yy is not None:
                 out.append(f'<line x1="{L - 3}" x2="{L}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="#282C30" stroke-width="0.8"/>'
@@ -213,7 +219,7 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                 continue
             # Y() reads y0, y1, logy: the series' own y axis (a second one on the right)
             ya = pan.get("y2") if se.get("y_axis") == "y2" and pan.get("y2") else ay
-            y0, y1 = ya.get("lim") or [0, 1]
+            y0, y1 = ya.get("lim") or (pan_y if ya is ay else [0, 1])
             logy = ya.get("scale") == "log"
             c = _e((se.get("style") or {}).get("color") or PALETTE[si % len(PALETTE)])
             rows = [r for r in range(n) if data["series"][r] == si]
@@ -230,9 +236,10 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                     if t is None or None in (a, b, yy0, yy1):
                         continue
                     t = min(max(t, 0.0), 1.0)
-                    rgb = [round(u + (v - u) * t) for u, v in ((236, 232), (238, 93), (240, 22))]
+                    rgb = [round(u + (v - u) * t) for u, v in ((246, 196), (242, 70), (236, 10))]
                     g.append(f'<rect x="{min(a, b):.1f}" y="{min(yy0, yy1):.1f}" width="{abs(b - a):.1f}" '
-                             f'height="{abs(yy1 - yy0):.1f}" fill="rgb({rgb[0]},{rgb[1]},{rgb[2]})" stroke="none"/>')
+                             f'height="{abs(yy1 - yy0):.1f}" fill="rgb({rgb[0]},{rgb[1]},{rgb[2]})" '
+                             f'stroke="rgb({rgb[0]},{rgb[1]},{rgb[2]})" stroke-width="0.4"/>')
                 continue
             if mark == "hist":
                 d = []

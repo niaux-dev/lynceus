@@ -1,0 +1,35 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "matrix",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": false,
+      "colorbar": true,
+      "rotate_xlabels": true,
+      "cmap": "viridis"
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:a0209b63744b810acaf34eb43ce14e41588adca2b8c02a9c4aa7fb023aa1d062",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:c8ef63027c77176df2288599faed30d682a26e1bf066d6886edc22d56fdc7d2e",
+    "specs/fig01.json": "sha256:7f0ac99c91dd7d0b2910e75eaf55abf997a1f859c8f067de427a93562abdd36b"
+  }
+}

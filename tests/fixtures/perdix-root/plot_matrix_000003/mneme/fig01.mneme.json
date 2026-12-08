@@ -1,0 +1,151 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:a0209b63744b810acaf34eb43ce14e41588adca2b8c02a9c4aa7fb023aa1d062",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T16:58:06Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_matrix_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_matrix_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_matrix_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_matrix_000003/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_matrix_000003/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_matrix_000003/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T16:58:06Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_matrix_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_matrix_000003/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_matrix_000003/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_matrix_000003/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:44171d7af70065a3cc0ed0f31c88cfcfa170749a56450887d99e2893b99197a5",
+    "hash": "sha256:627f337c2a76a3e6a8a6d2ee0ab56f0c1e459d67c838a735e4532fa06f3fcec7"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "matrix",
+  "panels": [
+   {
+    "x": {
+     "label": "reconstructed bin",
+     "scale": "category",
+     "categories": [
+      "bin 1",
+      "bin 2",
+      "bin 3",
+      "bin 4",
+      "bin 5"
+     ]
+    },
+    "y": {
+     "label": "true bin",
+     "scale": "category",
+     "categories": [
+      "bin 1",
+      "bin 2",
+      "bin 3",
+      "bin 4",
+      "bin 5"
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "migration",
+    "mark": "cells",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "matrix_type": "migration",
+   "z_range": [
+    0.0,
+    1.0
+   ],
+   "decimals": 2,
+   "y_origin": "top"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "x_lo": [-0.5, 0.5, 1.5, 2.5, 3.5, -0.5, 0.5, 1.5, 2.5, 3.5, -0.5, 0.5, 1.5, 2.5, 3.5, -0.5, 0.5, 1.5, 2.5, 3.5, -0.5, 0.5, 1.5, 2.5, 3.5],
+  "x_hi": [0.5, 1.5, 2.5, 3.5, 4.5, 0.5, 1.5, 2.5, 3.5, 4.5, 0.5, 1.5, 2.5, 3.5, 4.5, 0.5, 1.5, 2.5, 3.5, 4.5, 0.5, 1.5, 2.5, 3.5, 4.5],
+  "y_lo": [-0.5, -0.5, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.5, 1.5, 1.5, 1.5, 1.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.5, 3.5, 3.5, 3.5, 3.5],
+  "y_hi": [0.5, 0.5, 0.5, 0.5, 0.5, 1.5, 1.5, 1.5, 1.5, 1.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.5, 3.5, 3.5, 3.5, 3.5, 4.5, 4.5, 4.5, 4.5, 4.5],
+  "z": [0.75, 0.24, 0.01, 0.0, 0.0, 0.2, 0.6, 0.2, 0.01, 0.0, 0.01, 0.19, 0.6, 0.19, 0.01, 0.0, 0.01, 0.2, 0.6, 0.2, 0.0, 0.0, 0.01, 0.24, 0.75]
+ }
+}
