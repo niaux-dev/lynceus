@@ -70,7 +70,7 @@ jobs:
         run: python tools/eval_axes.py --seeds 1-50 --out eval/ --check tests/eval/axes-thresholds.json
       - name: Data recovery of every extractor
         run: >
-          python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery --keep-failed 3
+          LYNCEUS_EVAL_DUMP=1 python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery --keep-failed 3
           --check tests/eval/extract-thresholds.json
       # Every extractor reads figures drawn by ROOT as well (no clip paths, ticks inside the
       # frame, error bars cut at the frame edge): same evaluations on ROOT-drawn test figures.
