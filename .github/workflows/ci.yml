@@ -70,7 +70,7 @@ jobs:
         run: python tools/eval_axes.py --seeds 1-50 --out eval/ --check tests/eval/axes-thresholds.json
       - name: Data recovery of every extractor
         run: >
-          python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery
+          python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery --keep-failed 3
           --check tests/eval/extract-thresholds.json
       # Every extractor reads figures drawn by ROOT as well (no clip paths, ticks inside the
       # frame, error bars cut at the frame edge): same evaluations on ROOT-drawn test figures.
@@ -81,9 +81,10 @@ jobs:
           --check tests/eval/axes-thresholds-root.json
       - name: Data recovery of every extractor, ROOT-drawn figures
         run: >
-          python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery
+          python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery --keep-failed 3
           --check tests/eval/extract-thresholds-root.json
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: eval
           path: eval/
