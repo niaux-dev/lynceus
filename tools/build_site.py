@@ -151,6 +151,27 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
         col(c) for c in ("x", "y", "x_lo", "x_hi", "ey_lo", "ey_hi", "ex_lo", "ex_hi", "y_lo", "y_hi"))
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
            f'font-family="IBM Plex Mono, monospace" font-size="10"><rect width="100%" height="100%" fill="#fff"/>']
+    if desc.get("series") and all(se.get("mark") == "wedge" for se in desc["series"]):
+        # a pie: the shares in drawing order, clockwise from the top, each wedge named
+        labels, ys = data.get("label") or [None] * n, data.get("y") or [0] * n
+        tot = sum(v for v in ys if v) or 1.0
+        r = min(w / 2, h) / 2 - 14
+        cx, cy = r + 14, h / 2
+        a = -math.pi / 2
+        for k in range(n):
+            da = 2 * math.pi * (ys[k] or 0) / tot
+            x0, y0 = cx + r * math.cos(a), cy + r * math.sin(a)
+            x1, y1 = cx + r * math.cos(a + da), cy + r * math.sin(a + da)
+            c = PALETTE[k % len(PALETTE)]
+            out.append(f'<path d="M{cx:.1f} {cy:.1f}L{x0:.1f} {y0:.1f}A{r:.1f} {r:.1f} 0 {int(da > math.pi)} 1 {x1:.1f} {y1:.1f}Z" '
+                       f'fill="{c}" stroke="#fff" stroke-width="1"/>')
+            ty = cy - 7 * n + 14 * k + 4
+            out.append(f'<rect x="{2 * cx + 6:.1f}" y="{ty - 8:.1f}" width="9" height="9" fill="{c}"/>'
+                       f'<text x="{2 * cx + 20:.1f}" y="{ty:.1f}" fill="#282C30">{_e(labels[k] or "")} '
+                       f'{100 * (ys[k] or 0) / tot:.1f}%</text>')
+            a += da
+        out.append("</svg>")
+        return "".join(out)
     np_ = max(len(panels), 1)
     L, R, T, B = 52, 12, 10, 30
     ph = (h - T - B) / np_

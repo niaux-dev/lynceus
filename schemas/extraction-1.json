@@ -387,6 +387,13 @@
         "style": {
           "$ref": "#/$defs/Style"
         },
+        "wedges": {
+          "description": "Wedges of a pie chart, each a share of the whole.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WedgeValue"
+          }
+        },
         "y2": {
           "description": "The values are on the panel's second y axis.",
           "type": "boolean"
@@ -481,6 +488,28 @@
       },
       "required": [
         "dash"
+      ]
+    },
+    "WedgeValue": {
+      "description": "One wedge of a pie chart: its label and its share of the full turn.",
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "description": "Angle over the full turn (the shares add up to 1).",
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "colour"
       ]
     }
   }

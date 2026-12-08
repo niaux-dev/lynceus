@@ -17,7 +17,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar", "twin_y", "multipanel", "hist2d", "matrix"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar", "twin_y", "multipanel", "hist2d", "matrix", "pie"]
 
 
 def on(renderer, kind):
@@ -99,7 +99,8 @@ EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar", "hist1d": 
               "twin_y": "twin_y/lines",
               "multipanel": "multipanel/lines",
               "hist2d": "hist2d/cells",
-              "matrix": "matrix/text"}
+              "matrix": "matrix/text",
+              "pie": "pie/wedges"}
 AT = "2026-12-08T00:00:00Z"  # fixed creation time (the item id does not depend on it)
 
 

@@ -1,0 +1,36 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "pie",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "labels_on_slices": true,
+      "percentages": true,
+      "donut": false,
+      "startangle": 90.0
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:5b2d4957fa1fee665eddddb4c1a65542ffe97aa7c25b09885a6abe885ca6def5",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:8b47ae2b420f5375c1f39975e5a01e07892806d8c8a1a284668b9c81c7b5d5d8",
+    "specs/fig01.json": "sha256:511068609b9db7c35e4c92ab791093500d78aa89a8b64ade1bcff1a4b0accfe1"
+  }
+}
