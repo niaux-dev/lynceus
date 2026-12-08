@@ -245,6 +245,27 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
             c = _e((se.get("style") or {}).get("color") or PALETTE[si % len(PALETTE)])
             rows = [r for r in range(n) if data["series"][r] == si]
             mark = se.get("mark")
+            if mark == "contour":
+                # a sampled function (generator truth): its lines at the levels in extra
+                import contourpy
+                import numpy as np
+                zs = data.get("z") or [None] * n
+                gx = sorted({xs[r] for r in rows})
+                gy = sorted({ys[r] for r in rows})
+                grid = np.full((len(gy), len(gx)), np.nan)
+                for r in rows:
+                    grid[gy.index(ys[r]), gx.index(xs[r])] = zs[r]
+                gen = contourpy.contour_generator(np.asarray(gx), np.asarray(gy), grid)
+                for k, lv in enumerate(extra.get("levels") or []):
+                    for ln in gen.lines(lv):
+                        pts = [(X(u), Y(v)) for u, v in ln]
+                        pts = [q for q in pts if None not in q]
+                        g.append('<polyline points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in pts)
+                                 + f'" stroke="{PALETTE[k % len(PALETTE)]}" stroke-width="1.3"/>')
+                continue
+            if mark == "line" and se.get("name") in (extra.get("contour_levels") or []):
+                # contour lines: coloured by level, as the truth's levels are
+                c = PALETTE[extra["contour_levels"].index(se["name"]) % len(PALETTE)]
             if mark == "cells":
                 # a value per cell, as a grey-to-orange scale over the colour axis (extra.z_*)
                 zs = data.get("z") or [None] * n

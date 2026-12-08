@@ -87,6 +87,8 @@ impl Extractor for Lines {
                         bars: vec![],
                         cells: vec![],
                         wedges: vec![],
+                        pieces: vec![],
+                        gaps: vec![],
                         y2: r,
                     }
                 })

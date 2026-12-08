@@ -370,12 +370,41 @@
             "$ref": "#/$defs/Cell"
           }
         },
+        "gaps": {
+          "description": "Where the series' line is not drawn because a label sits on it (inline contour\nlabels): [x0, y0, x1, y1] in data coordinates.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "maxItems": 4,
+            "minItems": 4
+          }
+        },
         "label": {
           "description": "Legend label, if the series has a legend entry.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "pieces": {
+          "description": "Separate lines of one series, each [x, y] in drawing order (the contour lines of one\nlevel: closed loops, or open where the frame or an inline label cuts them).",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            }
+          }
         },
         "points": {
           "description": "Points as drawn (markers, polyline vertices); empty for series drawn as stairs.",

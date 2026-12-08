@@ -201,6 +201,21 @@ def pie_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
         lab: v / total for lab, v in zip(d["labels"], d["values"])}}]
 
 
+def contour_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with the grid x, y, z[ix][iy], levels, level_names and best_fit: the lines of each
+    level (contourpy on the grid: linear between grid points, as plotting libraries draw them)
+    and the best-fit point. The grid itself is not drawn, so the lines are the truth."""
+    import contourpy
+    import numpy as np
+
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    gen = contourpy.contour_generator(np.asarray(d["x"]), np.asarray(d["y"]), np.asarray(d["z"]).T)
+    out = [{"name": nm, "contour": [np.asarray(ln) for ln in gen.lines(lv) if len(ln) >= 2]}
+           for lv, nm in zip(d["levels"], d["level_names"])]
+    bx, by = d["best_fit"]
+    return out + [{"name": "best fit", "points": [{"x": bx, "y": by}]}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -216,6 +231,7 @@ TRUTH = {
     "hist2d": hist2d_truth,
     "matrix": matrix_truth,
     "pie": pie_truth,
+    "contour": contour_truth,
 }
 
 
@@ -309,6 +325,8 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
         return compare_panels(series_truth, ext, spec, res)
     if any("wedges" in st for st in series_truth):
         return compare_pie(series_truth, ext, res)
+    if any("contour" in st for st in series_truth):
+        return compare_contour(series_truth, got, spec, res)
     if any("matrix" in st for st in series_truth):
         return compare_matrix(series_truth, got, ext, res)
     if any("cells" in st for st in series_truth):
@@ -444,6 +462,78 @@ def compare_pie(series_truth: list[dict], ext: dict, res: dict) -> dict:
     res["count_ok"] += 1
     for k, w in st["wedges"].items():
         res["max_err"] = max(res["max_err"], abs(have[k] - w))
+    return res
+
+
+CONTOUR_COVER = 0.99  # share of the truth line (where no label hides it) an extracted level lies along
+
+
+def _seg_dist(pts, lines):
+    """Distance of each point to the nearest segment of `lines` (arrays of vertices)."""
+    import numpy as np
+
+    segs = [np.stack([ln[:-1], ln[1:]], axis=1) for ln in lines if len(ln) >= 2]
+    if not segs or len(pts) == 0:
+        return np.full(len(pts), np.inf)
+    s = np.concatenate(segs)                         # (S, 2, 2)
+    a, b = s[:, 0], s[:, 1]
+    ab = b - a
+    n2 = np.maximum((ab ** 2).sum(1), 1e-300)
+    out = np.empty(len(pts))
+    for i in range(0, len(pts), 256):
+        p = pts[i:i + 256, None, :]                  # (P, 1, 2)
+        t = np.clip(((p - a) * ab).sum(2) / n2, 0.0, 1.0)
+        q = a + t[..., None] * ab
+        out[i:i + 256] = np.sqrt(((p - q) ** 2).sum(2)).min(1)
+    return out
+
+
+def compare_contour(series_truth: list[dict], got: dict, spec: dict, res: dict) -> dict:
+    """Contours: each level by its name, every extracted vertex on that level's truth lines
+    (within TOL of the axis spans), and the extracted lines along at least CONTOUR_COVER of the
+    truth vertices not under a gap the extraction reports (an inline label); the best fit as a point."""
+    import numpy as np
+
+    xs, ys = spec["x"], spec["y"]
+    tx, ty = _t(xs["scale"]), _t(ys["scale"])
+    sx = abs(tx(xs["lim"][1]) - tx(xs["lim"][0])) or 1.0
+    sy = abs(ty(ys["lim"][1]) - ty(ys["lim"][0])) or 1.0
+    norm = lambda a: np.column_stack([np.vectorize(tx)(a[:, 0]) / sx, np.vectorize(ty)(a[:, 1]) / sy])  # noqa: E731
+    for st in series_truth:
+        s = got.get(st["name"])
+        if s is None:
+            res["max_err"] = 1.0
+            continue
+        res["found"] += 1
+        if "points" in st:
+            if len(s.get("points") or []) != 1:
+                res["max_err"] = 1.0
+                continue
+            res["count_ok"] += 1
+            w, h = st["points"][0], s["points"][0]
+            res["max_err"] = max(res["max_err"], _err(h["x"], w["x"], xs["scale"], xs["lim"]),
+                                 _err(h["y"], w["y"], ys["scale"], ys["lim"]))
+            continue
+        pieces = [norm(np.asarray(p, dtype=float)) for p in s.get("pieces") or [] if len(p) >= 2]
+        want = [norm(ln) for ln in st["contour"]]
+        if not pieces or not want:
+            res["max_err"] = 1.0
+            continue
+        on = _seg_dist(np.concatenate(pieces), want)
+        tv = np.concatenate(want)
+        # where the extraction says a label hides the line, the truth is not drawn
+        hidden = np.zeros(len(tv), dtype=bool)
+        for g in s.get("gaps") or []:
+            lo, hi = norm(np.asarray([g[:2], g[2:]], dtype=float))
+            m = 0.005
+            hidden |= ((tv[:, 0] >= min(lo[0], hi[0]) - m) & (tv[:, 0] <= max(lo[0], hi[0]) + m)
+                       & (tv[:, 1] >= min(lo[1], hi[1]) - m) & (tv[:, 1] <= max(lo[1], hi[1]) + m))
+        cover = _seg_dist(tv[~hidden], pieces)
+        frac = float((cover < 10 * TOL).mean()) if len(cover) else 0.0
+        if frac >= CONTOUR_COVER:
+            res["count_ok"] += 1
+        res["cover"] = min(res.get("cover", 1.0), round(frac, 4))
+        res["max_err"] = max(res["max_err"], float(on.max()))
     return res
 
 

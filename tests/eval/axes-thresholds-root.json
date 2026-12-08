@@ -3,6 +3,7 @@
  "all": {
   "band": 1.0,
   "bar": 1.0,
+  "contour": 0.96,
   "hist1d": 1.0,
   "hist2d": 1.0,
   "hist_stacked": 0.98,
