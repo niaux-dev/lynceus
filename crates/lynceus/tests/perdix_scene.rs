@@ -78,11 +78,18 @@ fn markers(scene: &Scene, color: &str) -> usize {
         .primitives
         .iter()
         .filter(|p| match p {
+            // closed shapes only: error-bar caps are zero-area two-point paths
             Primitive::Path {
                 fill: Some(f),
                 bbox,
+                segs,
                 ..
-            } => f.color == color && bbox[2] - bbox[0] < 10.0 && bbox[3] - bbox[1] < 10.0,
+            } => {
+                f.color == color
+                    && bbox[2] - bbox[0] < 10.0
+                    && bbox[3] - bbox[1] < 10.0
+                    && segs.iter().any(|s| matches!(s, lynceus::ir::Seg::Z))
+            }
             _ => false,
         })
         .count()

@@ -5,10 +5,10 @@
 //! coordinates. Type 3 glyphs (matplotlib's default PDF fonts) are kept as glyphs with their
 //! Unicode text and are not expanded into paths.
 
-use hayro_interpret::font::GlyphRun;
+use hayro_interpret::font::{Glyph, GlyphRun};
 use hayro_interpret::hayro_cmap::BfString;
 use hayro_interpret::hayro_syntax::Pdf;
-use hayro_interpret::kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
+use hayro_interpret::kurbo::{Affine, BezPath, Cap, Join, PathEl, Point, Rect, Shape};
 use hayro_interpret::{
     BlendMode, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
     InterpreterCache, InterpreterSettings, Paint as HPaint, SoftMask, interpret_page,
@@ -158,6 +158,18 @@ impl<'a> Device<'a> for SceneDevice {
             dash_offset: round(s.dash_offset as f64 * scale),
         };
         let (fill, stroke) = match mode {
+            // hayro replaces the fill of a zero-area path (e.g. matplotlib's tick markers, which
+            // are filled and stroked) by a hairline stroke of the path's bounding-box diagonal:
+            // bevel join, butt cap, 1 device unit wide. Record it as the fill it was.
+            DrawMode::Stroke(s)
+                if s.line_join == Join::Bevel
+                    && s.line_cap == Cap::Butt
+                    && (s.line_width as f64 * scale - 1.0).abs() < 1e-3
+                    && s.dash_array.is_empty()
+                    && matches!(segs.as_slice(), [Seg::M(_), Seg::L(_)]) =>
+            {
+                (Some(p.clone()), None)
+            }
             DrawMode::Fill(_) => (Some(p.clone()), None),
             DrawMode::Stroke(s) => (None, Some(stroke(s))),
             DrawMode::FillAndStroke(_, s) => (Some(p.clone()), Some(stroke(s))),
@@ -216,6 +228,11 @@ impl<'a> Device<'a> for SceneDevice {
             };
             // Glyph space is 1000 units per em.
             let size = (c * c + d * d).sqrt() * 1000.0;
+            let advance = match &**g {
+                Glyph::Outline(o) => o.advance_width(),
+                Glyph::Type3(t) => t.advance_width(),
+            }
+            .map(|w| round(w as f64 * (a * a + b * b).sqrt()));
             let angle = b.atan2(a).to_degrees();
             self.prims.push(Primitive::Glyph {
                 z: self.prims.len(),
@@ -223,6 +240,7 @@ impl<'a> Device<'a> for SceneDevice {
                 text,
                 origin: pt(t * Point::ZERO),
                 size: round(size),
+                advance,
                 angle: round(angle),
                 paint: p.clone(),
             });

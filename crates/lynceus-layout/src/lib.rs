@@ -1,0 +1,944 @@
+//! Layout: what a figure is made of, before any plot-kind-specific reading.
+//!
+//! From a [`Scene`] this finds
+//! - text runs (glyphs joined into lines, numbers parsed),
+//! - axes frames (the rectangles data is clipped to),
+//! - per frame: ticks on each side, their labels, the page→data calibration of each axis
+//!   (linear or log10, chosen by fit residual), axis limits and axis titles,
+//! - grid lines and the data primitives of each frame,
+//! - legends: label runs with the handle drawn next to them and its style.
+//!
+//! Everything is deterministic: candidates are visited in drawing order and ties are broken
+//! by position, never by hash order.
+
+use std::collections::BTreeMap;
+
+use lynceus_scene::{Primitive, Scene, Seg, round};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub mod text;
+pub use text::{Part, Script, TextRun};
+
+/// Schema identifier of the serialised layout.
+pub const LAYOUT_SCHEMA: &str = "lynceus/layout/1";
+
+/// Layout of one figure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Layout {
+    pub schema: String,
+    pub texts: Vec<TextRun>,
+    pub frames: Vec<Frame>,
+    pub legends: Vec<Legend>,
+    /// Text runs not used as tick label, axis title, offset or legend label (titles, annotations).
+    pub other_texts: Vec<usize>,
+}
+
+/// An axes rectangle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Frame {
+    pub id: usize,
+    /// [x0, y0, x1, y1] in page coordinates.
+    pub bbox: [f64; 4],
+    /// Scene clip indices that make up this frame.
+    pub clips: Vec<usize>,
+    /// Axes found on the frame's sides (bottom, left, top, right), only sides with ticks.
+    pub axes: Vec<Axis>,
+    /// z of grid lines.
+    pub grid: Vec<usize>,
+    /// z of data primitives (clipped to the frame, not grid).
+    pub data: Vec<usize>,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Side {
+    Bottom,
+    Left,
+    Top,
+    Right,
+}
+
+impl Side {
+    /// "x" for bottom/top, "y" for left/right.
+    pub fn dir(self) -> &'static str {
+        match self {
+            Side::Bottom | Side::Top => "x",
+            Side::Left | Side::Right => "y",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Scale {
+    Linear,
+    Log,
+}
+
+/// Page coordinate along the axis = `offset + slope * t`, with t = value (linear) or
+/// log10(value) (log).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Calibration {
+    pub scale: Scale,
+    pub offset: f64,
+    pub slope: f64,
+    /// Largest distance (points) between a labelled tick and the fitted line.
+    pub residual_pt: f64,
+    /// Number of labelled ticks used.
+    pub n: usize,
+}
+
+impl Calibration {
+    /// Data value at page coordinate `pos`.
+    pub fn value(&self, pos: f64) -> f64 {
+        let t = (pos - self.offset) / self.slope;
+        match self.scale {
+            Scale::Linear => t,
+            Scale::Log => 10f64.powf(t),
+        }
+    }
+    /// Page coordinate of data value `v`.
+    pub fn pos(&self, v: f64) -> f64 {
+        let t = match self.scale {
+            Scale::Linear => v,
+            Scale::Log => v.log10(),
+        };
+        self.offset + self.slope * t
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Tick {
+    /// z of the tick mark.
+    pub z: usize,
+    /// Page coordinate along the axis (x for bottom/top, y for left/right).
+    pub pos: f64,
+    pub length: f64,
+    pub major: bool,
+    /// Drawn into the frame rather than out of it.
+    pub inward: bool,
+    /// Text run of the label.
+    pub label: Option<usize>,
+    /// Label value (times the axis multiplier).
+    pub value: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Axis {
+    pub side: Side,
+    pub ticks: Vec<Tick>,
+    pub calibration: Option<Calibration>,
+    /// Data values at the frame edges [low, high] (left→right, bottom→top).
+    pub lim: Option<[f64; 2]>,
+    /// Axis title, e.g. "Q [ke]".
+    pub title: Option<String>,
+    pub title_run: Option<usize>,
+    /// Title split into quantity name and unit ("Q", "ke").
+    pub name: Option<String>,
+    pub unit: Option<String>,
+    /// Scale factor from an offset text like "1e3" or "×10^{3}" at the axis end.
+    pub multiplier: Option<f64>,
+    /// Labels of the major ticks are text, not numbers (categories).
+    pub categorical: bool,
+}
+
+/// Drawing style of a legend handle or of a data series.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+pub struct Style {
+    pub stroke: Option<String>,
+    pub stroke_width: Option<f64>,
+    pub dash: Vec<f64>,
+    pub fill: Option<String>,
+    /// Marker shape signature (segment ops and size), if the handle has a marker.
+    pub marker: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LegendEntry {
+    pub label: String,
+    pub run: usize,
+    /// z of the handle primitives.
+    pub handle: Vec<usize>,
+    pub style: Style,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Legend {
+    /// Frame the legend sits in (or is nearest to).
+    pub frame: Option<usize>,
+    /// z of the legend box, if drawn.
+    pub box_z: Option<usize>,
+    pub entries: Vec<LegendEntry>,
+}
+
+/// Compute the layout of a scene.
+pub fn layout(scene: &Scene) -> Layout {
+    let texts = text::runs(scene);
+    let mut used = vec![false; texts.len()];
+    let mut frames = find_frames(scene);
+    for f in &mut frames {
+        for side in [Side::Bottom, Side::Left, Side::Top, Side::Right] {
+            if let Some(ax) = axis(scene, f, side, &texts, &mut used) {
+                f.axes.push(ax);
+            }
+        }
+    }
+    for f in &mut frames {
+        for ax in &mut f.axes {
+            title(f.bbox, ax, &texts, &mut used);
+        }
+    }
+    let legends = legends(scene, &frames, &texts, &mut used);
+    let other_texts = (0..texts.len()).filter(|i| !used[*i]).collect();
+    Layout {
+        schema: LAYOUT_SCHEMA.into(),
+        texts,
+        frames,
+        legends,
+        other_texts,
+    }
+}
+
+// ---------------------------------------------------------------- helpers
+
+fn bbox_of(p: &Primitive) -> Option<[f64; 4]> {
+    match p {
+        Primitive::Path { bbox, .. } | Primitive::Image { bbox, .. } => Some(*bbox),
+        Primitive::Glyph { .. } => None,
+    }
+}
+
+/// A two-point straight path: (start, end).
+fn segment(segs: &[Seg]) -> Option<([f64; 2], [f64; 2])> {
+    match segs {
+        [Seg::M(a), Seg::L(b)] => Some((*a, *b)),
+        _ => None,
+    }
+}
+
+fn key(v: f64) -> i64 {
+    (v * 1000.0).round() as i64
+}
+
+// ---------------------------------------------------------------- frames
+
+fn find_frames(scene: &Scene) -> Vec<Frame> {
+    // rectangle clips big enough to be axes, grouped by their box
+    let mut by_box: BTreeMap<[i64; 4], Vec<usize>> = BTreeMap::new();
+    let mut order: Vec<[i64; 4]> = Vec::new();
+    for (i, c) in scene.clips.iter().enumerate() {
+        let [x0, y0, x1, y1] = c.bbox;
+        if c.is_rect && x1 - x0 >= 20.0 && y1 - y0 >= 20.0 {
+            let k = c.bbox.map(key);
+            if !by_box.contains_key(&k) {
+                order.push(k);
+            }
+            by_box.entry(k).or_default().push(i);
+        }
+    }
+    // frame of each clip: the clip itself or its nearest frame ancestor
+    let mut frame_of_clip: Vec<Option<usize>> = vec![None; scene.clips.len()];
+    let mut frames: Vec<Frame> = Vec::new();
+    for k in &order {
+        let clips = by_box[k].clone();
+        let c0 = &scene.clips[clips[0]];
+        let id = frames.len();
+        for c in &clips {
+            frame_of_clip[*c] = Some(id);
+        }
+        frames.push(Frame {
+            id,
+            bbox: c0.bbox,
+            clips,
+            axes: vec![],
+            grid: vec![],
+            data: vec![],
+        });
+    }
+    for i in 0..scene.clips.len() {
+        if frame_of_clip[i].is_none() {
+            let mut p = scene.clips[i].parent;
+            while let Some(j) = p {
+                if let Some(f) = frame_of_clip[j] {
+                    frame_of_clip[i] = Some(f);
+                    break;
+                }
+                p = scene.clips[j].parent;
+            }
+        }
+    }
+    for p in &scene.primitives {
+        let (z, clip) = match p {
+            Primitive::Path { z, clip, .. } | Primitive::Image { z, clip, .. } => (*z, *clip),
+            Primitive::Glyph { .. } => continue,
+        };
+        let Some(f) = clip.and_then(|c| frame_of_clip[c]) else {
+            continue;
+        };
+        let fb = frames[f].bbox;
+        let is_grid = match p {
+            Primitive::Path {
+                segs,
+                stroke: Some(_),
+                fill: None,
+                ..
+            } => segment(segs).is_some_and(|(a, b)| {
+                let (w, h) = (fb[2] - fb[0], fb[3] - fb[1]);
+                ((a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() >= 0.95 * h)
+                    || ((a[1] - b[1]).abs() < 1e-3 && (a[0] - b[0]).abs() >= 0.95 * w)
+            }),
+            _ => false,
+        };
+        if is_grid {
+            frames[f].grid.push(z);
+        } else {
+            frames[f].data.push(z);
+        }
+    }
+    // frames that hold nothing are not axes
+    frames.retain(|f| !f.data.is_empty() || !f.grid.is_empty());
+    for (i, f) in frames.iter_mut().enumerate() {
+        f.id = i;
+    }
+    frames
+}
+
+// ---------------------------------------------------------------- axes
+
+const TOL: f64 = 0.05;
+
+fn axis(
+    scene: &Scene,
+    frame: &Frame,
+    side: Side,
+    texts: &[TextRun],
+    used: &mut [bool],
+) -> Option<Axis> {
+    let [x0, y0, x1, y1] = frame.bbox;
+    // tick marks: short axis-parallel segments touching this side, not clipped to the frame
+    let mut seen: BTreeMap<i64, usize> = BTreeMap::new();
+    let mut ticks: Vec<Tick> = Vec::new();
+    for p in &scene.primitives {
+        let Primitive::Path {
+            z,
+            clip,
+            segs,
+            stroke,
+            ..
+        } = p
+        else {
+            continue;
+        };
+        if clip.is_some_and(|c| frame.clips.contains(&c)) {
+            continue;
+        }
+        let Some((a, b)) = segment(segs) else {
+            continue;
+        };
+        let (along, edge_end, other_end, edge) = match side {
+            Side::Bottom | Side::Top => {
+                if (a[0] - b[0]).abs() > TOL {
+                    continue;
+                }
+                let edge = if side == Side::Bottom { y0 } else { y1 };
+                let (e, o) = if (a[1] - edge).abs() < TOL {
+                    (a[1], b[1])
+                } else {
+                    (b[1], a[1])
+                };
+                (a[0], e, o, edge)
+            }
+            Side::Left | Side::Right => {
+                if (a[1] - b[1]).abs() > TOL {
+                    continue;
+                }
+                let edge = if side == Side::Left { x0 } else { x1 };
+                let (e, o) = if (a[0] - edge).abs() < TOL {
+                    (a[0], b[0])
+                } else {
+                    (b[0], a[0])
+                };
+                (a[1], e, o, edge)
+            }
+        };
+        let (lo, hi) = match side {
+            Side::Bottom | Side::Top => (x0, x1),
+            Side::Left | Side::Right => (y0, y1),
+        };
+        let length = (other_end - edge_end).abs();
+        if (edge_end - edge).abs() > TOL || !(0.5..=15.0).contains(&length) {
+            continue;
+        }
+        if along < lo - TOL || along > hi + TOL {
+            continue;
+        }
+        let outward_sign = match side {
+            Side::Bottom | Side::Left => -1.0,
+            Side::Top | Side::Right => 1.0,
+        };
+        let inward = (other_end - edge_end) * outward_sign < 0.0;
+        // a tick is often drawn twice (fill + stroke): keep one, preferring the stroke
+        let k = key(along);
+        match seen.get(&k) {
+            Some(&i) => {
+                if stroke.is_some() && ticks[i].length <= length {
+                    ticks[i].z = *z;
+                    ticks[i].length = length;
+                }
+            }
+            None => {
+                seen.insert(k, ticks.len());
+                ticks.push(Tick {
+                    z: *z,
+                    pos: along,
+                    length: round(length),
+                    major: true,
+                    inward,
+                    label: None,
+                    value: None,
+                });
+            }
+        }
+    }
+    if ticks.is_empty() {
+        return None;
+    }
+    ticks.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+    let lmax = ticks.iter().map(|t| t.length).fold(0.0, f64::max);
+    for t in &mut ticks {
+        t.major = t.length > 0.8 * lmax;
+    }
+    let out_len = ticks
+        .iter()
+        .filter(|t| !t.inward)
+        .map(|t| t.length)
+        .fold(0.0, f64::max);
+
+    // labels: runs just outside the side, centred on a tick; numbers first, text
+    // (categories) only if no number labels the side. Minor ticks take number labels
+    // only (log axes spanning less than a decade label minor ticks, "3×10^{1}").
+    let mut cands: Vec<(bool, f64, usize, usize)> = Vec::new(); // (is text, distance, tick, run)
+    for (ti, t) in ticks.iter().enumerate() {
+        for r in texts
+            .iter()
+            .filter(|r| !used[r.id] && r.is_horizontal() && (t.major || r.value.is_some()))
+        {
+            let [rx0, ry0, rx1, ry1] = r.bbox;
+            let [cx, cy] = r.center();
+            // tick length + label pad (matplotlib: 3.5 pt) + a little
+            let reach = out_len + 0.6 * r.size + 4.0;
+            let half_w = 0.5 * (rx1 - rx0) + 0.3 * r.size;
+            let d = match side {
+                Side::Bottom if ry1 < y0 + 0.5 && ry1 > y0 - reach => {
+                    ((cx - t.pos).abs() < half_w).then(|| (cx - t.pos).abs())
+                }
+                Side::Top if ry0 > y1 - 0.5 && ry0 < y1 + reach => {
+                    ((cx - t.pos).abs() < half_w).then(|| (cx - t.pos).abs())
+                }
+                Side::Left if rx1 < x0 + 0.5 && rx1 > x0 - reach => {
+                    ((cy - t.pos).abs() < 0.6 * r.size).then(|| (cy - t.pos).abs())
+                }
+                Side::Right if rx0 > x1 - 0.5 && rx0 < x1 + reach => {
+                    ((cy - t.pos).abs() < 0.6 * r.size).then(|| (cy - t.pos).abs())
+                }
+                _ => None,
+            };
+            if let Some(d) = d {
+                cands.push((r.value.is_none(), d, ti, r.id));
+            }
+        }
+    }
+    if cands.iter().any(|c| !c.0) {
+        cands.retain(|c| !c.0);
+    }
+    // major ticks pick first; minor ticks only take labels left over
+    cands.sort_by(|a, b| {
+        (!ticks[a.2].major)
+            .cmp(&!ticks[b.2].major)
+            .then(a.1.total_cmp(&b.1))
+            .then(a.2.cmp(&b.2))
+            .then(a.3.cmp(&b.3))
+    });
+    let mut run_taken = vec![false; texts.len()];
+    for (_, _, ti, ri) in cands {
+        if ticks[ti].label.is_none() && !run_taken[ri] {
+            ticks[ti].label = Some(ri);
+            ticks[ti].value = texts[ri].value;
+            run_taken[ri] = true;
+        }
+    }
+    let labelled: Vec<usize> = ticks.iter().filter_map(|t| t.label).collect();
+    for r in &labelled {
+        used[*r] = true;
+    }
+    let categorical = !labelled.is_empty() && labelled.iter().all(|r| texts[*r].value.is_none());
+
+    // offset text at the axis end ("1e3", "×10^{3}")
+    let multiplier = offset_text(frame.bbox, side, texts, used);
+    if let Some(m) = multiplier {
+        for t in &mut ticks {
+            t.value = t.value.map(|v| v * m);
+        }
+    }
+    let calibration = calibrate(&ticks, texts);
+    let lim = calibration.as_ref().map(|c| {
+        let (a, b) = match side {
+            Side::Bottom | Side::Top => (x0, x1),
+            Side::Left | Side::Right => (y0, y1),
+        };
+        [round_sig(c.value(a)), round_sig(c.value(b))]
+    });
+    Some(Axis {
+        side,
+        ticks,
+        calibration,
+        lim,
+        title: None,
+        title_run: None,
+        name: None,
+        unit: None,
+        multiplier,
+        categorical,
+    })
+}
+
+/// Round to 12 significant digits (hides float noise of the inverse map).
+fn round_sig(v: f64) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let p = 11 - v.abs().log10().floor() as i32;
+    let f = 10f64.powi(p);
+    (v * f).round() / f
+}
+
+fn offset_text(fb: [f64; 4], side: Side, texts: &[TextRun], used: &mut [bool]) -> Option<f64> {
+    let [x0, y0, x1, y1] = fb;
+    let (w, h) = (x1 - x0, y1 - y0);
+    for r in texts.iter() {
+        if used[r.id] || !r.is_horizontal() {
+            continue;
+        }
+        let t = r.text.replace(' ', "");
+        let looks = t.starts_with("1e")
+            || t.starts_with("×10")
+            || t.starts_with("x10")
+            || t.starts_with("1e\u{2212}");
+        if !looks {
+            continue;
+        }
+        let [cx, cy] = r.center();
+        let near = match side {
+            Side::Bottom => cx > x1 - 0.25 * w && cy < y0,
+            Side::Left => cy > y1 && cx < x0 + 0.25 * w,
+            Side::Right => cy > y1 && cx > x1 - 0.25 * w,
+            Side::Top => false,
+        };
+        if !near {
+            continue;
+        }
+        let parts: Vec<Part> = r
+            .parts
+            .iter()
+            .map(|p| Part {
+                text: p.text.trim_start_matches(['×', 'x']).to_string(),
+                script: p.script,
+            })
+            .collect();
+        if let Some(v) = text::parse_number(&parts) {
+            used[r.id] = true;
+            let _ = h;
+            return Some(v);
+        }
+    }
+    None
+}
+
+fn fit(pts: &[(f64, f64)]) -> (f64, f64, f64) {
+    // least squares pos = offset + slope * t; returns (offset, slope, max residual)
+    let n = pts.len() as f64;
+    let (st, sp) = pts.iter().fold((0.0, 0.0), |(a, b), (t, p)| (a + t, b + p));
+    let (mt, mp) = (st / n, sp / n);
+    let (sxx, sxy) = pts.iter().fold((0.0, 0.0), |(a, b), (t, p)| {
+        (a + (t - mt) * (t - mt), b + (t - mt) * (p - mp))
+    });
+    let slope = sxy / sxx;
+    let offset = mp - slope * mt;
+    let res = pts
+        .iter()
+        .map(|(t, p)| (offset + slope * t - p).abs())
+        .fold(0.0, f64::max);
+    (offset, slope, res)
+}
+
+fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
+    let pts: Vec<(f64, f64, usize)> = ticks
+        .iter()
+        .filter_map(|t| Some((t.value?, t.pos, t.label?)))
+        .collect();
+    let mut distinct: Vec<i64> = pts.iter().map(|p| key(p.0 * 1e3)).collect();
+    distinct.dedup();
+    if distinct.len() < 2 {
+        return None;
+    }
+    let lin: Vec<(f64, f64)> = pts.iter().map(|p| (p.0, p.1)).collect();
+    let (lo, ls, lr) = fit(&lin);
+    let log = if pts.iter().all(|p| p.0 > 0.0) {
+        let l: Vec<(f64, f64)> = pts.iter().map(|p| (p.0.log10(), p.1)).collect();
+        Some(fit(&l))
+    } else {
+        None
+    };
+    // With only two labels both fits are exact; powers of ten written as 10^{n} mean log.
+    let pow10_labels = pts.iter().all(|p| {
+        texts[p.2].parts.iter().any(|q| q.script == Script::Super) && texts[p.2].text.contains("10")
+    });
+    let choose_log = match log {
+        Some((_, _, gr)) if pts.len() == 2 => pow10_labels || gr + 1e-9 < lr && lr > 0.05,
+        Some((_, _, gr)) => gr < lr,
+        None => false,
+    };
+    let (scale, (offset, slope, res)) = if choose_log {
+        (Scale::Log, log.unwrap())
+    } else {
+        (Scale::Linear, (lo, ls, lr))
+    };
+    if !slope.is_finite() || slope == 0.0 {
+        return None;
+    }
+    Some(Calibration {
+        scale,
+        offset,
+        slope,
+        residual_pt: round(res),
+        n: pts.len(),
+    })
+}
+
+// ---------------------------------------------------------------- titles
+
+fn split_title(t: &str) -> (String, String) {
+    if let Some(i) = t.rfind(" [")
+        && t.ends_with(']')
+    {
+        return (t[..i].to_string(), t[i + 2..t.len() - 1].to_string());
+    }
+    (t.to_string(), String::new())
+}
+
+fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
+    let [x0, y0, x1, y1] = fb;
+    // outer edge of this axis' tick labels
+    let labels: Vec<&TextRun> = ax
+        .ticks
+        .iter()
+        .filter_map(|t| t.label)
+        .map(|i| &texts[i])
+        .collect();
+    let mut best: Option<(f64, usize)> = None;
+    for r in texts.iter() {
+        if used[r.id] {
+            continue;
+        }
+        let [cx, cy] = r.center();
+        let [rx0, ry0, rx1, ry1] = r.bbox;
+        let d = match ax.side {
+            Side::Bottom if r.is_horizontal() && cx > x0 && cx < x1 => {
+                let edge = labels.iter().map(|l| l.bbox[1]).fold(y0, f64::min);
+                (ry1 <= edge + 0.5 && ry1 > edge - 3.0 * r.size).then_some(edge - ry1)
+            }
+            Side::Top if r.is_horizontal() && cx > x0 && cx < x1 => {
+                let edge = labels.iter().map(|l| l.bbox[3]).fold(y1, f64::max);
+                (ry0 >= edge - 0.5 && ry0 < edge + 3.0 * r.size).then_some(ry0 - edge)
+            }
+            Side::Left if r.is_vertical() && cy > y0 && cy < y1 => {
+                let edge = labels.iter().map(|l| l.bbox[0]).fold(x0, f64::min);
+                (rx1 <= edge + 0.5 && rx1 > edge - 3.0 * r.size).then_some(edge - rx1)
+            }
+            Side::Right
+                if (r.is_vertical() || (r.angle + 90.0).abs() < 1.0) && cy > y0 && cy < y1 =>
+            {
+                let edge = labels.iter().map(|l| l.bbox[2]).fold(x1, f64::max);
+                (rx0 >= edge - 0.5 && rx0 < edge + 3.0 * r.size).then_some(rx0 - edge)
+            }
+            _ => None,
+        };
+        if let Some(d) = d
+            && best.is_none_or(|(bd, _)| d < bd)
+        {
+            best = Some((d, r.id));
+        }
+    }
+    if let Some((_, i)) = best {
+        used[i] = true;
+        let t = texts[i].text.clone();
+        let (name, unit) = split_title(&t);
+        ax.title = Some(t);
+        ax.title_run = Some(i);
+        ax.name = Some(name);
+        ax.unit = Some(unit);
+    }
+}
+
+// ---------------------------------------------------------------- legends
+
+/// Marker signature: the segment ops and the size of a small closed path.
+fn marker_sig(segs: &[Seg], bbox: [f64; 4]) -> String {
+    let ops: String = segs
+        .iter()
+        .map(|s| match s {
+            Seg::M(_) => 'M',
+            Seg::L(_) => 'L',
+            Seg::Q(_) => 'Q',
+            Seg::C(_) => 'C',
+            Seg::Z => 'Z',
+        })
+        .collect();
+    format!("{ops}:{:.1}x{:.1}", bbox[2] - bbox[0], bbox[3] - bbox[1])
+}
+
+/// Style of a set of primitives (a legend handle or a data series' members).
+pub fn style_of(scene: &Scene, zs: &[usize]) -> Style {
+    let mut st = Style::default();
+    for z in zs {
+        let Some(Primitive::Path {
+            segs,
+            bbox,
+            fill,
+            stroke,
+            ..
+        }) = scene.primitives.get(*z)
+        else {
+            continue;
+        };
+        let small = bbox[2] - bbox[0] < 12.0 && bbox[3] - bbox[1] < 12.0;
+        let line = segment(segs).is_some() || !segs.iter().any(|s| matches!(s, Seg::Z));
+        if let Some(s) = stroke
+            && line
+            && !small
+        {
+            st.stroke = Some(s.paint.color.clone());
+            st.stroke_width = Some(s.width);
+            st.dash = s.dash.clone();
+        } else if small && segs.iter().any(|s| matches!(s, Seg::Z | Seg::C(_))) {
+            st.marker = Some(marker_sig(segs, *bbox));
+            if let Some(f) = fill {
+                st.fill = Some(f.color.clone());
+            } else if let Some(s) = stroke {
+                st.stroke.get_or_insert(s.paint.color.clone());
+            }
+        } else if let Some(f) = fill
+            && !small
+        {
+            st.fill = Some(f.color.clone());
+        } else if let Some(s) = stroke {
+            st.stroke.get_or_insert(s.paint.color.clone());
+            st.stroke_width.get_or_insert(s.width);
+        }
+    }
+    st
+}
+
+fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]) -> Vec<Legend> {
+    let in_frame_data: std::collections::BTreeSet<usize> = frames
+        .iter()
+        .flat_map(|f| f.data.iter().chain(&f.grid).copied())
+        .collect();
+    let mut entries: Vec<(LegendEntry, [f64; 4])> = Vec::new();
+    for r in texts.iter() {
+        if used[r.id] || !r.is_horizontal() {
+            continue;
+        }
+        let s = r.size;
+        let mid = r.origin[1] + 0.3 * s;
+        let x_text = r.bbox[0];
+        let mut handle = Vec::new();
+        for p in &scene.primitives {
+            let Primitive::Path { z, bbox, segs, .. } = p else {
+                continue;
+            };
+            if in_frame_data.contains(z) {
+                continue;
+            }
+            // a short straight segment is a tick mark (e.g. of a colour bar), not a handle;
+            // legend line handles are about two font sizes long
+            if segment(segs).is_some_and(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < s) {
+                continue;
+            }
+            let cy = (bbox[1] + bbox[3]) / 2.0;
+            let (w, h) = (bbox[2] - bbox[0], bbox[3] - bbox[1]);
+            if bbox[2] <= x_text + 0.1
+                && bbox[2] > x_text - 1.6 * s
+                && bbox[0] > x_text - 4.0 * s
+                && (cy - mid).abs() < 0.6 * s
+                && h < 1.5 * s
+                && w > 0.0
+            {
+                handle.push(*z);
+            }
+        }
+        if handle.is_empty() {
+            continue;
+        }
+        used[r.id] = true;
+        let style = style_of(scene, &handle);
+        let mut bb = r.bbox;
+        for z in &handle {
+            if let Some(b) = bbox_of(&scene.primitives[*z]) {
+                bb = [
+                    bb[0].min(b[0]),
+                    bb[1].min(b[1]),
+                    bb[2].max(b[2]),
+                    bb[3].max(b[3]),
+                ];
+            }
+        }
+        entries.push((
+            LegendEntry {
+                label: r.text.clone(),
+                run: r.id,
+                handle,
+                style,
+            },
+            bb,
+        ));
+    }
+    // group entries into legends: a box drawn around them, or else one legend per frame
+    let mut out: Vec<Legend> = Vec::new();
+    let mut box_of: BTreeMap<usize, usize> = BTreeMap::new();
+    for (e, bb) in entries {
+        let boxz = scene.primitives.iter().find_map(|p| match p {
+            Primitive::Path {
+                z,
+                bbox,
+                fill: Some(_),
+                clip: None,
+                segs,
+                ..
+            } if segs.iter().any(|s| matches!(s, Seg::Z))
+                && bbox[0] < bb[0]
+                && bbox[1] < bb[1]
+                && bbox[2] > bb[2]
+                && bbox[3] > bb[3]
+                && !frames.iter().any(|f| f.bbox == *bbox)
+                && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
+            {
+                Some(*z)
+            }
+            _ => None,
+        });
+        let [cx, cy] = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
+        let frame = frames
+            .iter()
+            .min_by(|a, b| dist(a.bbox, cx, cy).total_cmp(&dist(b.bbox, cx, cy)))
+            .map(|f| f.id);
+        let slot = match boxz {
+            Some(bz) => *box_of.entry(bz).or_insert_with(|| {
+                out.push(Legend {
+                    frame,
+                    box_z: Some(bz),
+                    entries: vec![],
+                });
+                out.len() - 1
+            }),
+            None => match out
+                .iter()
+                .position(|l| l.box_z.is_none() && l.frame == frame)
+            {
+                Some(i) => i,
+                None => {
+                    out.push(Legend {
+                        frame,
+                        box_z: None,
+                        entries: vec![],
+                    });
+                    out.len() - 1
+                }
+            },
+        };
+        out[slot].entries.push(e);
+    }
+    out
+}
+
+fn dist(b: [f64; 4], x: f64, y: f64) -> f64 {
+    let dx = (b[0] - x).max(0.0).max(x - b[2]);
+    let dy = (b[1] - y).max(0.0).max(y - b[3]);
+    dx.hypot(dy)
+}
+
+impl Layout {
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("layout serialises")
+    }
+    pub fn to_json_pretty(&self) -> String {
+        serde_json::to_string_pretty(self).expect("layout serialises")
+    }
+    pub fn json_schema() -> String {
+        serde_json::to_string_pretty(&schemars::schema_for!(Layout)).expect("schema") + "\n"
+    }
+
+    /// Short text summary: frames, axes (scale, limits, title, labelled ticks) and legends.
+    pub fn to_text(&self) -> String {
+        let mut s = String::new();
+        for f in &self.frames {
+            s += &format!(
+                "frame {} [{}] data={} grid={}\n",
+                f.id,
+                f.bbox.map(|v| v.to_string()).join(" "),
+                f.data.len(),
+                f.grid.len()
+            );
+            for a in &f.axes {
+                let cal = a.calibration.as_ref().map_or("-".into(), |c| {
+                    let sc = match c.scale {
+                        Scale::Linear => "linear",
+                        Scale::Log => "log",
+                    };
+                    format!("{sc} residual={}pt n={}", c.residual_pt, c.n)
+                });
+                let lim = a.lim.map_or("-".into(), |l| format!("[{} {}]", l[0], l[1]));
+                let labels: Vec<String> = a
+                    .ticks
+                    .iter()
+                    .filter_map(|t| t.label.map(|r| self.texts[r].text.clone()))
+                    .collect();
+                let side = match a.side {
+                    Side::Bottom => "bottom",
+                    Side::Left => "left",
+                    Side::Top => "top",
+                    Side::Right => "right",
+                };
+                s += &format!(
+                    "  axis {side} ({}) ticks={} major={} {cal} lim={lim}{}{} title={:?} labels={:?}\n",
+                    a.side.dir(),
+                    a.ticks.len(),
+                    a.ticks.iter().filter(|t| t.major).count(),
+                    a.multiplier
+                        .map_or(String::new(), |m| format!(" multiplier={m}")),
+                    if a.categorical { " categorical" } else { "" },
+                    a.title.as_deref().unwrap_or("-"),
+                    labels
+                );
+            }
+        }
+        for (i, l) in self.legends.iter().enumerate() {
+            s += &format!("legend {i} frame={:?} box={:?}\n", l.frame, l.box_z);
+            for e in &l.entries {
+                s += &format!("  {:?} {:?}\n", e.label, e.style);
+            }
+        }
+        if !self.other_texts.is_empty() {
+            let t: Vec<&str> = self
+                .other_texts
+                .iter()
+                .map(|i| self.texts[*i].text.as_str())
+                .collect();
+            s += &format!("other texts {t:?}\n");
+        }
+        s
+    }
+}

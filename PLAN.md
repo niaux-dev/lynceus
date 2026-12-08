@@ -211,12 +211,25 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
   to `site/assets/` and inlined in the README and the site, as in Perdix.
 - Badges: tests, gallery/scoreboard.
 
+## 7b. Shared tooling and raster input (Andi, 2026-12-08)
+
+- One PR per extractor. Renderers (matplotlib, ROOT, office tools, …) draw the same plot kind
+  differently, so a kind may get several extractors over time.
+- Any sub-task an extractor needs (read an axis, find or ignore the legend, map page points to
+  data, group a series' marks by style, …) is first looked for in the shared crates
+  (`lynceus-layout`, `lynceus-extract`'s common module) and added there if missing, so every
+  extractor and every input type uses it.
+- Raster input will first be resolved into Scene primitives (lines, marks, text boxes), so
+  the layout step and the extractors run on it unchanged. The Scene is the boundary between
+  input type and extraction.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,
    CI, README with logo, empty site, committed fixtures from Perdix.
-2. **Layout**: text, frames, ticks, calibration, legend. Its own eval: axis recovery on all 15
-   Perdix kinds (scale, limits, labels), which is useful before any kind extractor exists.
+2. **Layout** (`lynceus-layout`): text runs, frames, ticks, calibration, titles, legend. Its own
+   eval (`tools/eval_axes.py`): axis recovery on all 15 test plot kinds (scale, limits, titles),
+   run in CI with per-kind thresholds and shown on the site.
 3. **`line`** + the eval harness + scoreboard on Pages.
 4. **`markers`**.
 5. **`hist1d`**.

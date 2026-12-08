@@ -19,10 +19,13 @@ See [PLAN.md](PLAN.md) for the plan.
 
 ## Status
 
-Milestone 1 of the plan: the Rust workspace, the Scene layer (every path, colour, clip and glyph
-of a vector PDF, in page coordinates) and the `lynceus` CLI and Python package. The extractors
-themselves (layout, then `line`, `markers`, `hist1d`) come next; see
-[docs/extractors.md](docs/extractors.md).
+- **Scene** (milestone 1): every path, colour, clip and glyph of a vector PDF, in page
+  coordinates (`lynceus scene`).
+- **Layout** (milestone 2): text runs, axes frames, ticks and their labels, the page→data
+  calibration of each axis (linear or log), axis titles and legends (`lynceus layout`).
+  Shared by all extractors.
+- Extractors per plot kind (`line`, `markers`, `hist1d` first) come next; see
+  [docs/extractors.md](docs/extractors.md).
 
 ## Layout
 
@@ -30,6 +33,7 @@ themselves (layout, then `line`, `markers`, `hist1d`) come next; see
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
+| `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus` | the library an orchestrator links against |
 | `crates/lynceus-cli` | the `lynceus` command |
 | `crates/lynceus-py`, `python/lynceus` | Python bindings (PyO3 + maturin) |
@@ -43,6 +47,7 @@ Needs Rust 1.88+ and, for the Python package, Python 3.10+.
 ```bash
 cargo test                                             # Rust tests on the test figures
 cargo run -p lynceus-cli -- scene tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
+cargo run -p lynceus-cli -- layout tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
 cargo run -p lynceus-cli -- list                       # extractor status per plot kind
 pip install ".[dev]" && pytest                         # Python bindings + tests
 python tools/build_site.py --out _site/                # the site, locally
@@ -60,3 +65,11 @@ The test figures, and the numbers they were drawn from, are generated with
 used only in the tests and the evaluation; Lynceus itself does not depend on it or know who drew
 a figure. The fixtures in `tests/fixtures/perdix` are committed, so the tests need no Perdix
 install.
+
+The evaluation generates fresh test figures (Perdix pinned in `tests/eval/perdix-commit.txt`) and
+scores Lynceus against their truth; CI runs it on every PR and the site shows the results:
+
+```bash
+pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+python tools/eval_axes.py --seeds 1-50 --out eval/      # axis recovery per plot kind
+```

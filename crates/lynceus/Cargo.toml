@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 lynceus-scene.workspace = true
 lynceus-pdf.workspace = true
+lynceus-layout.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true

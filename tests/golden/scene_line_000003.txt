@@ -89,122 +89,122 @@ clip 86 path [299.36 197.718202 306.36 211.718202] parent=68
 path 0 clip=- fill=#ffffff@1 stroke=- | M 0 0 L 324 0 L 324 252 L 0 252 Z
 path 1 clip=- fill=#ffffff@1 stroke=- | M 35.448359 40.524219 L 306.36 40.524219 L 306.36 242.28 L 35.448359 242.28 Z
 path 2 clip=0 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 40.524219 L 35.448359 242.28
-path 3 clip=- fill=- stroke=#000000@1/1 dash=[] | M 35.448359 37.024219 L 35.448359 40.524219
+path 3 clip=- fill=#000000@1 stroke=- | M 35.448359 37.024219 L 35.448359 40.524219
 path 4 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 40.524219 L 35.448359 37.024219
-glyph 5 clip=- "1" at 24.448359 25.213469 size=9 angle=0 #000000@1
-glyph 6 clip=- "0" at 30.174434 25.213469 size=9 angle=0 #000000@1
-glyph 7 clip=- "−" at 35.986641 28.930469 size=6.3 angle=0 #000000@1
-glyph 8 clip=- "1" at 41.265352 28.930469 size=6.3 angle=0 #000000@1
+glyph 5 clip=- "1" at 24.448359 25.213469 size=9 adv=5.724001 angle=0 #000000@1
+glyph 6 clip=- "0" at 30.174434 25.213469 size=9 adv=5.724001 angle=0 #000000@1
+glyph 7 clip=- "−" at 35.986641 28.930469 size=6.3 adv=5.279401 angle=0 #000000@1
+glyph 8 clip=- "1" at 41.265352 28.930469 size=6.3 adv=4.006801 angle=0 #000000@1
 path 9 clip=1 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 170.90418 40.524219 L 170.90418 242.28
-path 10 clip=- fill=- stroke=#000000@1/1 dash=[] | M 170.90418 37.024219 L 170.90418 40.524219
+path 10 clip=- fill=#000000@1 stroke=- | M 170.90418 37.024219 L 170.90418 40.524219
 path 11 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 170.90418 40.524219 L 170.90418 37.024219
-glyph 12 clip=- "1" at 162.90418 25.125969 size=9 angle=0 #000000@1
-glyph 13 clip=- "0" at 168.630254 25.125969 size=9 angle=0 #000000@1
-glyph 14 clip=- "0" at 174.442461 28.842969 size=6.3 angle=0 #000000@1
+glyph 12 clip=- "1" at 162.90418 25.125969 size=9 adv=5.724001 angle=0 #000000@1
+glyph 13 clip=- "0" at 168.630254 25.125969 size=9 adv=5.724001 angle=0 #000000@1
+glyph 14 clip=- "0" at 174.442461 28.842969 size=6.3 adv=4.006801 angle=0 #000000@1
 path 15 clip=2 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 306.36 40.524219 L 306.36 242.28
-path 16 clip=- fill=- stroke=#000000@1/1 dash=[] | M 306.36 37.024219 L 306.36 40.524219
+path 16 clip=- fill=#000000@1 stroke=- | M 306.36 37.024219 L 306.36 40.524219
 path 17 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 306.36 40.524219 L 306.36 37.024219
-glyph 18 clip=- "1" at 298.36 25.213469 size=9 angle=0 #000000@1
-glyph 19 clip=- "0" at 304.086074 25.213469 size=9 angle=0 #000000@1
-glyph 20 clip=- "1" at 309.898281 28.930469 size=6.3 angle=0 #000000@1
-path 21 clip=- fill=- stroke=#000000@1/1 dash=[] | M 76.224624 38.524219 L 76.224624 40.524219
+glyph 18 clip=- "1" at 298.36 25.213469 size=9 adv=5.724001 angle=0 #000000@1
+glyph 19 clip=- "0" at 304.086074 25.213469 size=9 adv=5.724001 angle=0 #000000@1
+glyph 20 clip=- "1" at 309.898281 28.930469 size=6.3 adv=4.006801 angle=0 #000000@1
+path 21 clip=- fill=#000000@1 stroke=- | M 76.224624 38.524219 L 76.224624 40.524219
 path 22 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 76.224624 40.524219 L 76.224624 38.524219
-path 23 clip=- fill=- stroke=#000000@1/1 dash=[] | M 100.07721 38.524219 L 100.07721 40.524219
+path 23 clip=- fill=#000000@1 stroke=- | M 100.07721 38.524219 L 100.07721 40.524219
 path 24 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 100.07721 40.524219 L 100.07721 38.524219
-path 25 clip=- fill=- stroke=#000000@1/1 dash=[] | M 117.000889 38.524219 L 117.000889 40.524219
+path 25 clip=- fill=#000000@1 stroke=- | M 117.000889 38.524219 L 117.000889 40.524219
 path 26 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 117.000889 40.524219 L 117.000889 38.524219
-path 27 clip=- fill=- stroke=#000000@1/1 dash=[] | M 130.127915 38.524219 L 130.127915 40.524219
+path 27 clip=- fill=#000000@1 stroke=- | M 130.127915 38.524219 L 130.127915 40.524219
 path 28 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 130.127915 40.524219 L 130.127915 38.524219
-path 29 clip=- fill=- stroke=#000000@1/1 dash=[] | M 140.853475 38.524219 L 140.853475 40.524219
+path 29 clip=- fill=#000000@1 stroke=- | M 140.853475 38.524219 L 140.853475 40.524219
 path 30 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 140.853475 40.524219 L 140.853475 38.524219
-path 31 clip=- fill=- stroke=#000000@1/1 dash=[] | M 149.921808 38.524219 L 149.921808 40.524219
+path 31 clip=- fill=#000000@1 stroke=- | M 149.921808 38.524219 L 149.921808 40.524219
 path 32 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 149.921808 40.524219 L 149.921808 38.524219
-path 33 clip=- fill=- stroke=#000000@1/1 dash=[] | M 157.777154 38.524219 L 157.777154 40.524219
+path 33 clip=- fill=#000000@1 stroke=- | M 157.777154 38.524219 L 157.777154 40.524219
 path 34 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 157.777154 40.524219 L 157.777154 38.524219
-path 35 clip=- fill=- stroke=#000000@1/1 dash=[] | M 164.706061 38.524219 L 164.706061 40.524219
+path 35 clip=- fill=#000000@1 stroke=- | M 164.706061 38.524219 L 164.706061 40.524219
 path 36 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 164.706061 40.524219 L 164.706061 38.524219
-path 37 clip=- fill=- stroke=#000000@1/1 dash=[] | M 211.680445 38.524219 L 211.680445 40.524219
+path 37 clip=- fill=#000000@1 stroke=- | M 211.680445 38.524219 L 211.680445 40.524219
 path 38 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 211.680445 40.524219 L 211.680445 38.524219
-path 39 clip=- fill=- stroke=#000000@1/1 dash=[] | M 235.533031 38.524219 L 235.533031 40.524219
+path 39 clip=- fill=#000000@1 stroke=- | M 235.533031 38.524219 L 235.533031 40.524219
 path 40 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 235.533031 40.524219 L 235.533031 38.524219
-path 41 clip=- fill=- stroke=#000000@1/1 dash=[] | M 252.45671 38.524219 L 252.45671 40.524219
+path 41 clip=- fill=#000000@1 stroke=- | M 252.45671 38.524219 L 252.45671 40.524219
 path 42 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 252.45671 40.524219 L 252.45671 38.524219
-path 43 clip=- fill=- stroke=#000000@1/1 dash=[] | M 265.583735 38.524219 L 265.583735 40.524219
+path 43 clip=- fill=#000000@1 stroke=- | M 265.583735 38.524219 L 265.583735 40.524219
 path 44 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 265.583735 40.524219 L 265.583735 38.524219
-path 45 clip=- fill=- stroke=#000000@1/1 dash=[] | M 276.309296 38.524219 L 276.309296 40.524219
+path 45 clip=- fill=#000000@1 stroke=- | M 276.309296 38.524219 L 276.309296 40.524219
 path 46 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 276.309296 40.524219 L 276.309296 38.524219
-path 47 clip=- fill=- stroke=#000000@1/1 dash=[] | M 285.377628 38.524219 L 285.377628 40.524219
+path 47 clip=- fill=#000000@1 stroke=- | M 285.377628 38.524219 L 285.377628 40.524219
 path 48 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 285.377628 40.524219 L 285.377628 38.524219
-path 49 clip=- fill=- stroke=#000000@1/1 dash=[] | M 293.232975 38.524219 L 293.232975 40.524219
+path 49 clip=- fill=#000000@1 stroke=- | M 293.232975 38.524219 L 293.232975 40.524219
 path 50 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 293.232975 40.524219 L 293.232975 38.524219
-path 51 clip=- fill=- stroke=#000000@1/1 dash=[] | M 300.161882 38.524219 L 300.161882 40.524219
+path 51 clip=- fill=#000000@1 stroke=- | M 300.161882 38.524219 L 300.161882 40.524219
 path 52 clip=- fill=- stroke=#000000@1/0.6 dash=[] | M 300.161882 40.524219 L 300.161882 38.524219
-glyph 53 clip=- "P" at 126.661992 11.518359 size=9 angle=0 #000000@1
-glyph 54 clip=- "h" at 132.083622 11.518359 size=9 angle=0 #000000@1
-glyph 55 clip=- "i" at 137.788645 11.518359 size=9 angle=0 #000000@1
-glyph 56 clip=- " " at 140.290157 11.518359 size=9 angle=0 #000000@1
-glyph 57 clip=- "[" at 143.150692 11.518359 size=9 angle=0 #000000@1
-glyph 58 clip=- "1" at 146.665087 11.518359 size=9 angle=0 #000000@1
-glyph 59 clip=- "e" at 152.381764 11.518359 size=9 angle=0 #000000@1
-glyph 60 clip=- "1" at 157.910904 11.518359 size=9 angle=0 #000000@1
-glyph 61 clip=- "5" at 163.62758 11.518359 size=9 angle=0 #000000@1
-glyph 62 clip=- " " at 169.344257 11.518359 size=9 angle=0 #000000@1
-glyph 63 clip=- "n" at 172.204792 11.518359 size=9 angle=0 #000000@1
-glyph 64 clip=- "e" at 177.909815 11.518359 size=9 angle=0 #000000@1
-glyph 65 clip=- "q" at 183.438956 11.518359 size=9 angle=0 #000000@1
-glyph 66 clip=- "/" at 189.159816 11.518359 size=9 angle=0 #000000@1
-glyph 67 clip=- "c" at 192.191839 11.518359 size=9 angle=0 #000000@1
-glyph 68 clip=- "m" at 197.146722 11.518359 size=9 angle=0 #000000@1
-glyph 69 clip=- "2" at 205.911258 11.518359 size=9 angle=0 #000000@1
-glyph 70 clip=- "]" at 211.627934 11.518359 size=9 angle=0 #000000@1
+glyph 53 clip=- "P" at 126.661992 11.518359 size=9 adv=5.427001 angle=0 #000000@1
+glyph 54 clip=- "h" at 132.083622 11.518359 size=9 adv=5.706 angle=0 #000000@1
+glyph 55 clip=- "i" at 137.788645 11.518359 size=9 adv=2.502 angle=0 #000000@1
+glyph 56 clip=- " " at 140.290157 11.518359 size=9 adv=2.862 angle=0 #000000@1
+glyph 57 clip=- "[" at 143.150692 11.518359 size=9 adv=3.51 angle=0 #000000@1
+glyph 58 clip=- "1" at 146.665087 11.518359 size=9 adv=5.724001 angle=0 #000000@1
+glyph 59 clip=- "e" at 152.381764 11.518359 size=9 adv=5.535 angle=0 #000000@1
+glyph 60 clip=- "1" at 157.910904 11.518359 size=9 adv=5.724001 angle=0 #000000@1
+glyph 61 clip=- "5" at 163.62758 11.518359 size=9 adv=5.724001 angle=0 #000000@1
+glyph 62 clip=- " " at 169.344257 11.518359 size=9 adv=2.862 angle=0 #000000@1
+glyph 63 clip=- "n" at 172.204792 11.518359 size=9 adv=5.706 angle=0 #000000@1
+glyph 64 clip=- "e" at 177.909815 11.518359 size=9 adv=5.535 angle=0 #000000@1
+glyph 65 clip=- "q" at 183.438956 11.518359 size=9 adv=5.715001 angle=0 #000000@1
+glyph 66 clip=- "/" at 189.159816 11.518359 size=9 adv=3.033 angle=0 #000000@1
+glyph 67 clip=- "c" at 192.191839 11.518359 size=9 adv=4.95 angle=0 #000000@1
+glyph 68 clip=- "m" at 197.146722 11.518359 size=9 adv=8.766001 angle=0 #000000@1
+glyph 69 clip=- "2" at 205.911258 11.518359 size=9 adv=5.724001 angle=0 #000000@1
+glyph 70 clip=- "]" at 211.627934 11.518359 size=9 adv=3.51 angle=0 #000000@1
 path 71 clip=3 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 56.71298 L 306.36 56.71298
-path 72 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 56.71298 L 35.448359 56.71298
+path 72 clip=- fill=#000000@1 stroke=- | M 31.948359 56.71298 L 35.448359 56.71298
 path 73 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 56.71298 L 31.948359 56.71298
-glyph 74 clip=- "1" at 22.729609 53.294035 size=9 angle=0 #000000@1
+glyph 74 clip=- "1" at 22.729609 53.294035 size=9 adv=5.724001 angle=0 #000000@1
 path 75 clip=4 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 82.313662 L 306.36 82.313662
-path 76 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 82.313662 L 35.448359 82.313662
+path 76 clip=- fill=#000000@1 stroke=- | M 31.948359 82.313662 L 35.448359 82.313662
 path 77 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 82.313662 L 31.948359 82.313662
-glyph 78 clip=- "2" at 22.729609 78.894717 size=9 angle=0 #000000@1
+glyph 78 clip=- "2" at 22.729609 78.894717 size=9 adv=5.724001 angle=0 #000000@1
 path 79 clip=5 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 107.914344 L 306.36 107.914344
-path 80 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 107.914344 L 35.448359 107.914344
+path 80 clip=- fill=#000000@1 stroke=- | M 31.948359 107.914344 L 35.448359 107.914344
 path 81 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 107.914344 L 31.948359 107.914344
-glyph 82 clip=- "3" at 22.729609 104.495398 size=9 angle=0 #000000@1
+glyph 82 clip=- "3" at 22.729609 104.495398 size=9 adv=5.724001 angle=0 #000000@1
 path 83 clip=6 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 133.515026 L 306.36 133.515026
-path 84 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 133.515026 L 35.448359 133.515026
+path 84 clip=- fill=#000000@1 stroke=- | M 31.948359 133.515026 L 35.448359 133.515026
 path 85 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 133.515026 L 31.948359 133.515026
-glyph 86 clip=- "4" at 22.729609 130.09608 size=9 angle=0 #000000@1
+glyph 86 clip=- "4" at 22.729609 130.09608 size=9 adv=5.724001 angle=0 #000000@1
 path 87 clip=7 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 159.115708 L 306.36 159.115708
-path 88 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 159.115708 L 35.448359 159.115708
+path 88 clip=- fill=#000000@1 stroke=- | M 31.948359 159.115708 L 35.448359 159.115708
 path 89 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 159.115708 L 31.948359 159.115708
-glyph 90 clip=- "5" at 22.729609 155.696762 size=9 angle=0 #000000@1
+glyph 90 clip=- "5" at 22.729609 155.696762 size=9 adv=5.724001 angle=0 #000000@1
 path 91 clip=8 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 184.71639 L 306.36 184.71639
-path 92 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 184.71639 L 35.448359 184.71639
+path 92 clip=- fill=#000000@1 stroke=- | M 31.948359 184.71639 L 35.448359 184.71639
 path 93 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 184.71639 L 31.948359 184.71639
-glyph 94 clip=- "6" at 22.729609 181.297444 size=9 angle=0 #000000@1
+glyph 94 clip=- "6" at 22.729609 181.297444 size=9 adv=5.724001 angle=0 #000000@1
 path 95 clip=9 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 210.317071 L 306.36 210.317071
-path 96 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 210.317071 L 35.448359 210.317071
+path 96 clip=- fill=#000000@1 stroke=- | M 31.948359 210.317071 L 35.448359 210.317071
 path 97 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 210.317071 L 31.948359 210.317071
-glyph 98 clip=- "7" at 22.729609 206.898126 size=9 angle=0 #000000@1
+glyph 98 clip=- "7" at 22.729609 206.898126 size=9 adv=5.724001 angle=0 #000000@1
 path 99 clip=10 fill=- stroke=#b0b0b0@0.302/0.8 dash=[] | M 35.448359 235.917753 L 306.36 235.917753
-path 100 clip=- fill=- stroke=#000000@1/1 dash=[] | M 31.948359 235.917753 L 35.448359 235.917753
+path 100 clip=- fill=#000000@1 stroke=- | M 31.948359 235.917753 L 35.448359 235.917753
 path 101 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 235.917753 L 31.948359 235.917753
-glyph 102 clip=- "8" at 22.729609 232.498808 size=9 angle=0 #000000@1
-glyph 103 clip=- "s" at 16.5675 102.339609 size=9 angle=90 #000000@1
-glyph 104 clip=- "i" at 16.5675 107.027145 size=9 angle=90 #000000@1
-glyph 105 clip=- "g" at 16.5675 109.528657 size=9 angle=90 #000000@1
-glyph 106 clip=- "m" at 16.5675 115.249517 size=9 angle=90 #000000@1
-glyph 107 clip=- "a" at 16.5675 124.014053 size=9 angle=90 #000000@1
-glyph 108 clip=- "(" at 16.5675 129.531541 size=9 angle=90 #000000@1
-glyph 109 clip=- "p" at 16.5675 133.045936 size=9 angle=90 #000000@1
-glyph 110 clip=- "T" at 16.5675 138.766796 size=9 angle=90 #000000@1
-glyph 111 clip=- ")" at 16.5675 144.268238 size=9 angle=90 #000000@1
-glyph 112 clip=- "/" at 16.5675 147.782633 size=9 angle=90 #000000@1
-glyph 113 clip=- "p" at 16.5675 150.814656 size=9 angle=90 #000000@1
-glyph 114 clip=- "T" at 16.5675 156.535516 size=9 angle=90 #000000@1
-glyph 115 clip=- " " at 16.5675 162.036957 size=9 angle=90 #000000@1
-glyph 116 clip=- "[" at 16.5675 164.897493 size=9 angle=90 #000000@1
-glyph 117 clip=- "%" at 16.5675 168.411888 size=9 angle=90 #000000@1
-glyph 118 clip=- "]" at 16.5675 176.957005 size=9 angle=90 #000000@1
+glyph 102 clip=- "8" at 22.729609 232.498808 size=9 adv=5.724001 angle=0 #000000@1
+glyph 103 clip=- "s" at 16.5675 102.339609 size=9 adv=4.689 angle=90 #000000@1
+glyph 104 clip=- "i" at 16.5675 107.027145 size=9 adv=2.502 angle=90 #000000@1
+glyph 105 clip=- "g" at 16.5675 109.528657 size=9 adv=5.715001 angle=90 #000000@1
+glyph 106 clip=- "m" at 16.5675 115.249517 size=9 adv=8.766001 angle=90 #000000@1
+glyph 107 clip=- "a" at 16.5675 124.014053 size=9 adv=5.517001 angle=90 #000000@1
+glyph 108 clip=- "(" at 16.5675 129.531541 size=9 adv=3.51 angle=90 #000000@1
+glyph 109 clip=- "p" at 16.5675 133.045936 size=9 adv=5.715001 angle=90 #000000@1
+glyph 110 clip=- "T" at 16.5675 138.766796 size=9 adv=5.499 angle=90 #000000@1
+glyph 111 clip=- ")" at 16.5675 144.268238 size=9 adv=3.51 angle=90 #000000@1
+glyph 112 clip=- "/" at 16.5675 147.782633 size=9 adv=3.033 angle=90 #000000@1
+glyph 113 clip=- "p" at 16.5675 150.814656 size=9 adv=5.715001 angle=90 #000000@1
+glyph 114 clip=- "T" at 16.5675 156.535516 size=9 adv=5.499 angle=90 #000000@1
+glyph 115 clip=- " " at 16.5675 162.036957 size=9 adv=2.862 angle=90 #000000@1
+glyph 116 clip=- "[" at 16.5675 164.897493 size=9 adv=3.51 angle=90 #000000@1
+glyph 117 clip=- "%" at 16.5675 168.411888 size=9 adv=8.550001 angle=90 #000000@1
+glyph 118 clip=- "]" at 16.5675 176.957005 size=9 adv=3.51 angle=90 #000000@1
 path 119 clip=11 fill=- stroke=#1b9e77@1/1.5 dash=[] | M 35.448359 169.008067 L 51.384162 136.716647 L 67.320242 123.509511 L 83.256194 105.542185 L 99.19229 105.009946 L 115.128328 76.088088 L 131.064255 95.724579 L 147.000244 71.587488 L 162.936179 69.098334 L 178.872294 61.28091 L 194.808119 75.005947 L 210.744143 74.466541 L 226.680071 76.00847 L 242.616169 62.412204 L 258.552099 85.064711 L 274.488029 64.840684 L 290.424053 54.438411 L 306.36 73.036231
 path 120 clip=12 fill=#1b9e77@1 stroke=#1b9e77@1/1 dash=[] | M 35.448359 171.008067 L 33.448359 167.008067 L 37.448359 167.008067 Z
 path 121 clip=13 fill=#1b9e77@1 stroke=#1b9e77@1/1 dash=[] | M 51.384162 138.716647 L 49.384162 134.716647 L 53.384162 134.716647 Z
@@ -287,50 +287,50 @@ path 197 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 40.524219 L 30
 path 198 clip=- fill=- stroke=#000000@1/0.8 dash=[] | M 35.448359 242.28 L 306.36 242.28
 path 199 clip=- fill=- stroke=#1b9e77@1/1.5 dash=[] | M 202.1225 230.48625 L 211.1225 230.48625 L 220.1225 230.48625
 path 200 clip=- fill=#1b9e77@1 stroke=#1b9e77@1/1 dash=[] | M 211.1225 232.48625 L 209.1225 228.48625 L 213.1225 228.48625 Z
-glyph 201 clip=- "L" at 227.3225 227.33625 size=9 angle=0 #000000@1
-glyph 202 clip=- "a" at 232.336965 227.33625 size=9 angle=0 #000000@1
-glyph 203 clip=- "y" at 237.854454 227.33625 size=9 angle=0 #000000@1
-glyph 204 clip=- "o" at 243.184407 227.33625 size=9 angle=0 #000000@1
-glyph 205 clip=- "u" at 248.68606 227.33625 size=9 angle=0 #000000@1
-glyph 206 clip=- "t" at 254.391083 227.33625 size=9 angle=0 #000000@1
-glyph 207 clip=- " " at 257.921525 227.33625 size=9 angle=0 #000000@1
-glyph 208 clip=- "B" at 260.78206 227.33625 size=9 angle=0 #000000@1
+glyph 201 clip=- "L" at 227.3225 227.33625 size=9 adv=5.013001 angle=0 #000000@1
+glyph 202 clip=- "a" at 232.336965 227.33625 size=9 adv=5.517001 angle=0 #000000@1
+glyph 203 clip=- "y" at 237.854454 227.33625 size=9 adv=5.328 angle=0 #000000@1
+glyph 204 clip=- "o" at 243.184407 227.33625 size=9 adv=5.508001 angle=0 #000000@1
+glyph 205 clip=- "u" at 248.68606 227.33625 size=9 adv=5.706 angle=0 #000000@1
+glyph 206 clip=- "t" at 254.391083 227.33625 size=9 adv=3.528 angle=0 #000000@1
+glyph 207 clip=- " " at 257.921525 227.33625 size=9 adv=2.862 angle=0 #000000@1
+glyph 208 clip=- "B" at 260.78206 227.33625 size=9 adv=6.174001 angle=0 #000000@1
 path 209 clip=- fill=- stroke=#d95f02@1/1.5 dash=[5.55 2.4] | M 202.1225 216.980391 L 211.1225 216.980391 L 220.1225 216.980391
 path 210 clip=- fill=#d95f02@1 stroke=#d95f02@1/1 dash=[] | M 211.1225 218.980391 L 209.1225 214.980391 L 213.1225 214.980391 Z
-glyph 211 clip=- "L" at 227.3225 213.830391 size=9 angle=0 #000000@1
-glyph 212 clip=- "a" at 232.336965 213.830391 size=9 angle=0 #000000@1
-glyph 213 clip=- "y" at 237.854454 213.830391 size=9 angle=0 #000000@1
-glyph 214 clip=- "o" at 243.184407 213.830391 size=9 angle=0 #000000@1
-glyph 215 clip=- "u" at 248.68606 213.830391 size=9 angle=0 #000000@1
-glyph 216 clip=- "t" at 254.391083 213.830391 size=9 angle=0 #000000@1
-glyph 217 clip=- " " at 257.921525 213.830391 size=9 angle=0 #000000@1
-glyph 218 clip=- "D" at 260.78206 213.830391 size=9 angle=0 #000000@1
+glyph 211 clip=- "L" at 227.3225 213.830391 size=9 adv=5.013001 angle=0 #000000@1
+glyph 212 clip=- "a" at 232.336965 213.830391 size=9 adv=5.517001 angle=0 #000000@1
+glyph 213 clip=- "y" at 237.854454 213.830391 size=9 adv=5.328 angle=0 #000000@1
+glyph 214 clip=- "o" at 243.184407 213.830391 size=9 adv=5.508001 angle=0 #000000@1
+glyph 215 clip=- "u" at 248.68606 213.830391 size=9 adv=5.706 angle=0 #000000@1
+glyph 216 clip=- "t" at 254.391083 213.830391 size=9 adv=3.528 angle=0 #000000@1
+glyph 217 clip=- " " at 257.921525 213.830391 size=9 adv=2.862 angle=0 #000000@1
+glyph 218 clip=- "D" at 260.78206 213.830391 size=9 adv=6.930001 angle=0 #000000@1
 path 219 clip=- fill=- stroke=#7570b3@1/1.5 dash=[9.6 2.4 1.5 2.4] | M 202.1225 203.474531 L 211.1225 203.474531 L 220.1225 203.474531
 path 220 clip=- fill=#7570b3@1 stroke=#7570b3@1/1 dash=[] | M 211.1225 205.474531 L 209.1225 201.474531 L 213.1225 201.474531 Z
-glyph 221 clip=- "t" at 227.3225 200.324531 size=9 angle=0 #000000@1
-glyph 222 clip=- "e" at 230.852942 200.324531 size=9 angle=0 #000000@1
-glyph 223 clip=- "s" at 236.382082 200.324531 size=9 angle=0 #000000@1
-glyph 224 clip=- "t" at 241.069617 200.324531 size=9 angle=0 #000000@1
-glyph 225 clip=- " " at 244.600059 200.324531 size=9 angle=0 #000000@1
-glyph 226 clip=- "b" at 247.460594 200.324531 size=9 angle=0 #000000@1
-glyph 227 clip=- "e" at 253.181454 200.324531 size=9 angle=0 #000000@1
-glyph 228 clip=- "a" at 258.710595 200.324531 size=9 angle=0 #000000@1
-glyph 229 clip=- "m" at 264.228083 200.324531 size=9 angle=0 #000000@1
+glyph 221 clip=- "t" at 227.3225 200.324531 size=9 adv=3.528 angle=0 #000000@1
+glyph 222 clip=- "e" at 230.852942 200.324531 size=9 adv=5.535 angle=0 #000000@1
+glyph 223 clip=- "s" at 236.382082 200.324531 size=9 adv=4.689 angle=0 #000000@1
+glyph 224 clip=- "t" at 241.069617 200.324531 size=9 adv=3.528 angle=0 #000000@1
+glyph 225 clip=- " " at 244.600059 200.324531 size=9 adv=2.862 angle=0 #000000@1
+glyph 226 clip=- "b" at 247.460594 200.324531 size=9 adv=5.715001 angle=0 #000000@1
+glyph 227 clip=- "e" at 253.181454 200.324531 size=9 adv=5.535 angle=0 #000000@1
+glyph 228 clip=- "a" at 258.710595 200.324531 size=9 adv=5.517001 angle=0 #000000@1
+glyph 229 clip=- "m" at 264.228083 200.324531 size=9 adv=8.766001 angle=0 #000000@1
 path 230 clip=- fill=- stroke=#e7298a@1/1.5 dash=[1.5 2.475] | M 202.1225 189.968672 L 211.1225 189.968672 L 220.1225 189.968672
 path 231 clip=- fill=#e7298a@1 stroke=#e7298a@1/1 dash=[] | M 211.1225 191.968672 L 209.1225 187.968672 L 213.1225 187.968672 Z
-glyph 232 clip=- "s" at 227.3225 186.818672 size=9 angle=0 #000000@1
-glyph 233 clip=- "i" at 232.010035 186.818672 size=9 angle=0 #000000@1
-glyph 234 clip=- "n" at 234.511547 186.818672 size=9 angle=0 #000000@1
-glyph 235 clip=- "g" at 240.216571 186.818672 size=9 angle=0 #000000@1
-glyph 236 clip=- "l" at 245.937431 186.818672 size=9 angle=0 #000000@1
-glyph 237 clip=- "e" at 248.438943 186.818672 size=9 angle=0 #000000@1
-glyph 238 clip=- " " at 253.968083 186.818672 size=9 angle=0 #000000@1
-glyph 239 clip=- "e" at 256.828619 186.818672 size=9 angle=0 #000000@1
-glyph 240 clip=- "l" at 262.357759 186.818672 size=9 angle=0 #000000@1
-glyph 241 clip=- "e" at 264.859271 186.818672 size=9 angle=0 #000000@1
-glyph 242 clip=- "c" at 270.388412 186.818672 size=9 angle=0 #000000@1
-glyph 243 clip=- "t" at 275.343295 186.818672 size=9 angle=0 #000000@1
-glyph 244 clip=- "r" at 278.873736 186.818672 size=9 angle=0 #000000@1
-glyph 245 clip=- "o" at 282.372541 186.818672 size=9 angle=0 #000000@1
-glyph 246 clip=- "n" at 287.874194 186.818672 size=9 angle=0 #000000@1
-glyph 247 clip=- "s" at 293.579217 186.818672 size=9 angle=0 #000000@1
+glyph 232 clip=- "s" at 227.3225 186.818672 size=9 adv=4.689 angle=0 #000000@1
+glyph 233 clip=- "i" at 232.010035 186.818672 size=9 adv=2.502 angle=0 #000000@1
+glyph 234 clip=- "n" at 234.511547 186.818672 size=9 adv=5.706 angle=0 #000000@1
+glyph 235 clip=- "g" at 240.216571 186.818672 size=9 adv=5.715001 angle=0 #000000@1
+glyph 236 clip=- "l" at 245.937431 186.818672 size=9 adv=2.502 angle=0 #000000@1
+glyph 237 clip=- "e" at 248.438943 186.818672 size=9 adv=5.535 angle=0 #000000@1
+glyph 238 clip=- " " at 253.968083 186.818672 size=9 adv=2.862 angle=0 #000000@1
+glyph 239 clip=- "e" at 256.828619 186.818672 size=9 adv=5.535 angle=0 #000000@1
+glyph 240 clip=- "l" at 262.357759 186.818672 size=9 adv=2.502 angle=0 #000000@1
+glyph 241 clip=- "e" at 264.859271 186.818672 size=9 adv=5.535 angle=0 #000000@1
+glyph 242 clip=- "c" at 270.388412 186.818672 size=9 adv=4.95 angle=0 #000000@1
+glyph 243 clip=- "t" at 275.343295 186.818672 size=9 adv=3.528 angle=0 #000000@1
+glyph 244 clip=- "r" at 278.873736 186.818672 size=9 adv=3.699 angle=0 #000000@1
+glyph 245 clip=- "o" at 282.372541 186.818672 size=9 adv=5.508001 angle=0 #000000@1
+glyph 246 clip=- "n" at 287.874194 186.818672 size=9 adv=5.706 angle=0 #000000@1
+glyph 247 clip=- "s" at 293.579217 186.818672 size=9 adv=4.689 angle=0 #000000@1

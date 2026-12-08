@@ -1,13 +1,14 @@
 //! Lynceus: deterministic extraction of the numbers behind plots.
 //!
-//! This facade is what an orchestrator links against. Milestone 1 provides the Scene layer
-//! ([`scene`]) and the extractor inventory ([`inventory`]); layout and the per-kind extractors
-//! follow (see PLAN.md).
+//! This facade is what an orchestrator links against: the Scene layer ([`scene`]), the
+//! layout of a figure ([`layout`]: axes, ticks, calibration, legends) and the extractor
+//! inventory ([`inventory`]). The per-kind extractors follow (see PLAN.md).
 
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+pub use lynceus_layout::{self as layout_ir, Layout};
 pub use lynceus_scene::{self as ir, Primitive, Scene};
 
 mod inventory;
@@ -73,4 +74,14 @@ pub fn scene_file(path: impl AsRef<Path>, opts: &Options) -> Result<Scene, Error
         source,
     })?;
     scene(&bytes, opts)
+}
+
+/// Layout of a figure: text runs, axes frames, calibrated axes and legends.
+pub fn layout(bytes: &[u8], opts: &Options) -> Result<Layout, Error> {
+    Ok(lynceus_layout::layout(&scene(bytes, opts)?))
+}
+
+/// [`layout`] for a file on disk.
+pub fn layout_file(path: impl AsRef<Path>, opts: &Options) -> Result<Layout, Error> {
+    Ok(lynceus_layout::layout(&scene_file(path, opts)?))
 }

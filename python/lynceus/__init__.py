@@ -5,6 +5,7 @@ The work is done in Rust (crates/); this package exposes it to Python with the s
 
     import lynceus
     scene = lynceus.scene("figures/fig01.pdf")      # schema lynceus/scene/1
+    layout = lynceus.layout("figures/fig01.pdf")    # axes, ticks, calibration, legends
     lynceus.inventory()                              # extractor status per plot kind
 """
 
@@ -16,7 +17,7 @@ import os
 from lynceus import _lynceus
 
 __version__ = _lynceus.__version__
-__all__ = ["__version__", "inventory", "scene", "scene_dump", "scene_text"]
+__all__ = ["__version__", "inventory", "layout", "layout_summary", "scene", "scene_dump", "scene_text"]
 
 
 def scene(source: str | os.PathLike | bytes, page: int = 0) -> dict:
@@ -34,6 +35,16 @@ def scene_dump(path: str | os.PathLike, page: int = 0) -> str:
 def scene_text(s: dict) -> str:
     """All glyph texts of a scene in drawing order."""
     return "".join(p["text"] for p in s["primitives"] if p["type"] == "glyph")
+
+
+def layout(path: str | os.PathLike, page: int = 0) -> dict:
+    """Axes frames, ticks, axis calibration and legends of a figure (schema lynceus/layout/1)."""
+    return json.loads(_lynceus.layout_json(os.fspath(path), page))
+
+
+def layout_summary(path: str | os.PathLike, page: int = 0) -> str:
+    """Short text summary of the layout (same as `lynceus layout --format text`)."""
+    return _lynceus.layout_text(os.fspath(path), page)
 
 
 def inventory() -> dict:

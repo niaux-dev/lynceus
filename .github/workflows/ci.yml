@@ -26,8 +26,10 @@ jobs:
       - run: cargo test --locked
       - name: Inventory is current
         run: cargo run -q -p lynceus-cli -- list --markdown | diff - docs/extractors.md
-      - name: Scene schema is current
-        run: cargo run -q -p lynceus-cli -- schema scene | diff - schemas/scene-1.json
+      - name: Schemas are current
+        run: |
+          cargo run -q -p lynceus-cli -- schema scene | diff - schemas/scene-1.json
+          cargo run -q -p lynceus-cli -- schema layout | diff - schemas/layout-1.json
 
   python:
     name: python bindings (Python ${{ matrix.python }})
@@ -48,9 +50,32 @@ jobs:
       - name: Site builds
         run: python tools/build_site.py --out /tmp/site-check/
 
+  eval:
+    name: evaluation on test figures
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: pip install .
+      - name: Install the test-figure generator (testing only)
+        run: pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+      - name: Axis recovery on every test plot kind
+        run: python tools/eval_axes.py --seeds 1-50 --out eval/ --check tests/eval/axes-thresholds.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval
+          path: eval/
+          retention-days: 30
+
   pages:
     name: site (GitHub Pages)
-    needs: [rust, python]
+    needs: [rust, python, eval]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -71,9 +96,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: pip install .
+      - uses: actions/download-artifact@v4
+        with:
+          name: eval
+          path: eval/
       - name: Build the site
         run: >
-          python tools/build_site.py --out _site/
+          python tools/build_site.py --out _site/ --eval eval/
           --commit "$GITHUB_SHA"
           --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - uses: actions/configure-pages@v5
