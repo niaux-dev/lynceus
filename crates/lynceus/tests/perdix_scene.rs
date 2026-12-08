@@ -2,6 +2,8 @@
 //! that Perdix drew must show up as primitives with the colour Perdix recorded, and every
 //! legend and axis label as glyphs.
 
+mod common;
+
 use std::path::{Path, PathBuf};
 
 use lynceus::{Options, Primitive, Scene};
@@ -26,13 +28,9 @@ fn load(kind: &str) -> (Scene, Value, Value) {
     (scene, truth, spec)
 }
 
-/// Number of data rows in a Perdix CSV.
+/// Number of points of the first series in the truth item.
 fn csv_rows(kind: &str) -> usize {
-    std::fs::read_to_string(bundle(kind).join("data/fig01.csv"))
-        .unwrap()
-        .lines()
-        .count()
-        - 1
+    common::rows(&common::truth_item("perdix", kind), 0).len()
 }
 
 fn series(truth: &Value) -> Vec<(String, String)> {
@@ -167,13 +165,10 @@ fn markers_are_all_there() {
 #[test]
 fn scatter_points_are_all_there() {
     let (scene, truth, spec) = load("scatter");
-    let data: Value = serde_json::from_str(
-        &std::fs::read_to_string(bundle("scatter").join("data/fig01.json")).unwrap(),
-    )
-    .unwrap();
+    let item = common::truth_item("perdix", "scatter");
     let ser = series(&truth);
     for (name, color) in &ser {
-        let n = data[format!("{name}:x")].as_array().unwrap().len();
+        let n = common::rows_named(&item, name).len();
         let m = markers(&scene, color);
         assert!(m == n || m == n + 1, "{name}: {m} markers for {n} points");
     }
@@ -189,11 +184,7 @@ fn hist1d_step_is_one_stairs_path() {
     let (scene, truth, spec) = load("hist1d");
     let ch = &truth["figure"]["style_choices"];
     assert_eq!(ch["mode"], "step", "fixture is the step mode");
-    let data: Value = serde_json::from_str(
-        &std::fs::read_to_string(bundle("hist1d").join("data/fig01.json")).unwrap(),
-    )
-    .unwrap();
-    let nbins = data["counts"].as_array().unwrap().len();
+    let nbins = common::rows(&common::truth_item("perdix", "hist1d"), 0).len();
     let s = strokes(&scene, ch["color"].as_str().unwrap());
     assert!(
         s.iter().any(|v| (2 * nbins..=2 * nbins + 2).contains(v)),
