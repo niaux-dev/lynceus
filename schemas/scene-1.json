@@ -169,6 +169,14 @@
           "description": "One glyph with the text it stands for.",
           "type": "object",
           "properties": {
+            "advance": {
+              "description": "Advance width in page points (distance to the next glyph's origin), if the font gives it.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
             "angle": {
               "description": "Rotation of the baseline in degrees, counter-clockwise (90 for y-axis labels).",
               "type": "number",
