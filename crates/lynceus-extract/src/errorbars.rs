@@ -156,11 +156,12 @@ pub fn cut_at_frame(
 
 /// Per point: is its error bar not fully drawn? Cut at the edge of an unclipped frame (see
 /// [`cut_at_frame`]), or missing in a direction where other points of the same series have
-/// one (left out by the renderer because it is shorter than the marker). Both only where the
-/// renderer cut the data itself: with a clip path, the whole bar is in the drawing.
-pub fn partial(frame: &lynceus_layout::Frame, bars: &Bars) -> Vec<bool> {
+/// one, or where the plot kind always has one (`expect_y`): left out by the renderer because
+/// it is shorter than the marker. Both only where the renderer cut the data itself: with a
+/// clip path, the whole bar is in the drawing.
+pub fn partial(frame: &lynceus_layout::Frame, bars: &Bars, expect_y: bool) -> Vec<bool> {
     let unclipped = frame.clips.is_empty();
-    let any_y = unclipped && bars.y.iter().any(Option::is_some);
+    let any_y = unclipped && (expect_y || bars.y.iter().any(Option::is_some));
     let any_x = unclipped && bars.x.iter().any(Option::is_some);
     bars.y
         .iter()

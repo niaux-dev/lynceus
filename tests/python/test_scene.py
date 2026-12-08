@@ -17,7 +17,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile"]
 
 
 def on(renderer, kind):
@@ -94,7 +94,7 @@ def test_layout_summary_matches_rust_golden():
 # kinds with an extractor, and the extractor their fixture is read by
 EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar", "hist1d": "hist1d/stairs",
               "scatter": "scatter/markers", "hist_stacked": "hist_stacked/stairs",
-              "band": "band/fill"}
+              "band": "band/fill", "profile": "profile/errorbar"}
 AT = "2026-12-08T00:00:00Z"  # fixed creation time (the item id does not depend on it)
 
 

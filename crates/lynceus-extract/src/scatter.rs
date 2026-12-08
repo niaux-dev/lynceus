@@ -1,7 +1,7 @@
 //! Scatter plots: clouds of small markers (closed shapes or "x"/"+" crosses), one series per
 //! colour and shape, without error bars.
 
-use crate::markers::marker_panels;
+use crate::markers::{ErrorBars, marker_panels};
 use crate::{ExtractError, Extraction, Extractor};
 use lynceus_layout::Layout;
 use lynceus_scene::Scene;
@@ -20,6 +20,6 @@ impl Extractor for Markers {
         "a small marker or cross per point, one series per colour and shape, no error bars"
     }
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
-        marker_panels(self, scene, layout, false)
+        marker_panels(self, scene, layout, ErrorBars::No)
     }
 }

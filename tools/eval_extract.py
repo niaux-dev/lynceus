@@ -110,6 +110,24 @@ def band_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return out
 
 
+def profile_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """Table with bins x_lo, x_hi and per sample "<name>:mean", "<name>:err": a point per bin
+    at its centre, the bin as x error, the error of the mean as y error."""
+    with open(bundle / truth["figure"]["data"], newline="") as f:
+        rows = list(csv.DictReader(f))
+    out = []
+    for s in spec["series"]:
+        n = s["name"]
+        pts = []
+        for r in rows:
+            lo, hi = _num(r["x_lo"]), _num(r["x_hi"])
+            e = _num(r[f"{n}:err"])
+            pts.append({"x": 0.5 * (lo + hi), "y": _num(r[f"{n}:mean"]), "xerr": [0.5 * (hi - lo)] * 2,
+                        "yerr": [e, e]})
+        out.append({"name": n, "points": pts})
+    return out
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -117,6 +135,7 @@ TRUTH = {
     "scatter": groups_truth,
     "hist_stacked": stacked_truth,
     "band": band_truth,
+    "profile": profile_truth,
 }
 
 

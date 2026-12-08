@@ -23,33 +23,45 @@ impl Extractor for ErrorBar {
         "small closed markers per series, optional error bars and caps in the series colour"
     }
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError> {
-        marker_panels(self, scene, layout, true)
+        marker_panels(self, scene, layout, ErrorBars::Read)
     }
 }
 
+/// Which error bars to read with markers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorBars {
+    /// None (scatter plots).
+    No,
+    /// Where drawn.
+    Read,
+    /// Where drawn; the plot kind always has vertical ones, so a point without one has an
+    /// error shorter than its marker (some renderers then leave it out) and is flagged.
+    ExpectY,
+}
+
 /// Every frame's markers as series, grouped by colour and shape, each labelled from the
-/// legend; with `bars`, error bars of the series colour through the centres are read too.
-/// Shared by the extractors of point-like plots (markers, scatter, profiles).
+/// legend, with error bars of the series colour through the centres as `bars` says. Shared
+/// by the extractors of point-like plots (markers, scatter, profiles).
 pub fn marker_panels(
     e: &dyn Extractor,
     scene: &Scene,
     layout: &Layout,
-    bars: bool,
+    bars: ErrorBars,
 ) -> Result<Extraction, ExtractError> {
     frame_panels(e, scene, layout, |scene, frame, map| {
         (read_markers(scene, frame, map, &frame.data, bars), vec![])
     })
 }
 
-/// The markers among `zs` of one frame as series, grouped by colour and shape; with `bars`,
-/// with the error bars of the series colour through their centres. The series style is that
+/// The markers among `zs` of one frame as series, grouped by colour and shape, with the error
+/// bars of the series colour through their centres as `bars` says. The series style is that
 /// of the markers alone, as legend handles show them.
 pub fn read_markers(
     scene: &Scene,
     frame: &Frame,
     map: &Mapper,
     zs: &[usize],
-    bars: bool,
+    bars: ErrorBars,
 ) -> Vec<Found> {
     let groups = group_by(zs, |z| {
         marker(&scene.primitives[z]).map(|m| (m.colour, m.sig))
@@ -60,7 +72,7 @@ pub fn read_markers(
             .iter()
             .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
             .collect();
-        let found_bars = if bars {
+        let found_bars = if bars != ErrorBars::No {
             error_bars(scene, zs, &centres, Some(colour))
         } else {
             Bars {
@@ -69,7 +81,7 @@ pub fn read_markers(
                 used: vec![],
             }
         };
-        let part = partial(frame, &found_bars);
+        let part = partial(frame, &found_bars, bars == ErrorBars::ExpectY);
         let points = centres
             .iter()
             .enumerate()
