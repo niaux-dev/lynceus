@@ -40,9 +40,54 @@ pub fn marker(p: &Primitive) -> Option<Marker> {
     Some(Marker {
         colour,
         sig,
-        centre: centre(bbox),
+        centre: polygon_centre(p).unwrap_or_else(|| centre(bbox)),
         open,
     })
+}
+
+/// The centre of a pentagon or five-pointed star (5 or 10 corners), which is not the middle
+/// of its bounding box (the top point reaches further out than the bottom corners): the
+/// mean of its corners. Other markers are symmetric about their box (or, triangles, drawn
+/// so).
+fn polygon_centre(p: &Primitive) -> Option<[f64; 2]> {
+    let Primitive::Path { segs, .. } = p else {
+        return None;
+    };
+    let mut pts: Vec<[f64; 2]> = Vec::new();
+    for s in segs {
+        match s {
+            Seg::M(q) | Seg::L(q) => {
+                if !pts
+                    .iter()
+                    .any(|r| (r[0] - q[0]).abs() < 1e-6 && (r[1] - q[1]).abs() < 1e-6)
+                {
+                    pts.push(*q)
+                }
+            }
+            Seg::Z => {}
+            _ => return None,
+        }
+    }
+    if pts.len() != 5 && pts.len() != 10 {
+        return None;
+    }
+    let n = pts.len() as f64;
+    let c = [
+        pts.iter().map(|q| q[0]).sum::<f64>() / n,
+        pts.iter().map(|q| q[1]).sum::<f64>() / n,
+    ];
+    // regular: every corner on one of two circles about the mean (a star's points and its
+    // inner corners); a renderer's own coarse star is drawn about its box instead
+    let r: Vec<f64> = pts
+        .iter()
+        .map(|q| (q[0] - c[0]).hypot(q[1] - c[1]))
+        .collect();
+    let (lo, hi) = r
+        .iter()
+        .fold((f64::INFINITY, 0.0_f64), |(a, b), v| (a.min(*v), b.max(*v)));
+    r.iter()
+        .all(|v| (v - lo).abs() < 0.02 * hi || (v - hi).abs() < 0.02 * hi)
+        .then_some(c)
 }
 
 /// A cross marker: exactly two straight strokes (M L M L) crossing at their middles.

@@ -29,6 +29,7 @@ const KINDS: &[(&str, &str)] = &[
     ("hist2d", "hist2d/cells"),
     ("matrix", "matrix/text"),
     ("pie", "pie/wedges"),
+    ("contour", "contour/lines"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -47,6 +48,7 @@ const ROOT_KINDS: &[&str] = &[
     "hist2d",
     "matrix",
     "pie",
+    "contour",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -165,6 +167,11 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
         s.iter().filter(|g| g.1 == mark && g.2 == panel).count()
     };
     for (ti, (name, mark, tp)) in ts.iter().enumerate() {
+        if mark == "contour" {
+            // the sampled function is not drawn: its level lines are
+            worst = worst.max(check_contour(truth, ti, got, &gs, &panels[0], what));
+            continue;
+        }
         let gi = gs
             .iter()
             .position(|g| &g.0 == name && &g.1 == mark && g.2 == *tp)
@@ -315,6 +322,105 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
                 };
                 let e = rel(gv, v, axis);
                 assert!(e < TOL, "{what} {name}: {col} {gv} vs {v} (error {e:.1e})");
+                worst = worst.max(e);
+            }
+        }
+    }
+    worst
+}
+
+/// Contour lines: every level of the truth has lines (Mneme "line" series named after the
+/// level), and every vertex of them lies where the truth's z, linear between neighbouring
+/// grid points, crosses the level on a grid line (as contouring draws it), within TOL of
+/// the axis span; the ends of a line may also be where an inline label cuts it. Returns the
+/// largest error.
+fn check_contour(
+    truth: &Item,
+    ti: usize,
+    got: &Item,
+    gs: &[(String, String, usize)],
+    panel: &Value,
+    what: &str,
+) -> f64 {
+    let extra = &truth.description["extra"];
+    let levels: Vec<f64> = extra["levels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap())
+        .collect();
+    let names: Vec<String> = extra["level_names"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    let grid = rows(truth, ti);
+    let uniq = |c: &str| {
+        let mut v: Vec<f64> = grid.iter().map(|r| r[c]).collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup();
+        v
+    };
+    let (xs, ys) = (uniq("x"), uniq("y"));
+    let z: BTreeMap<(usize, usize), f64> = grid
+        .iter()
+        .map(|r| {
+            let i = xs.partition_point(|v| *v < r["x"]);
+            let j = ys.partition_point(|v| *v < r["y"]);
+            ((i, j), r["z"])
+        })
+        .collect();
+    let (ax, ay) = (&panel["x"], &panel["y"]);
+    // where z crosses `level` on grid line `fixed` (x = xs[fixed] if `x_line`, else
+    // y = ys[fixed]), between the grid points along it either side of `v`
+    let crossing = |level: f64, along: &[f64], fixed: usize, v: f64, x_line: bool| {
+        let lo = along.partition_point(|a| *a <= v).clamp(1, along.len() - 1) - 1;
+        let zz = |m: usize| {
+            if x_line {
+                z[&(fixed, m)]
+            } else {
+                z[&(m, fixed)]
+            }
+        };
+        let (z0, z1) = (zz(lo), zz(lo + 1));
+        if (z1 - z0).abs() < 1e-300 {
+            return f64::INFINITY;
+        }
+        along[lo] + (level - z0) / (z1 - z0) * (along[lo + 1] - along[lo])
+    };
+    let mut worst: f64 = 0.0;
+    for (level, name) in levels.iter().zip(&names) {
+        let lines: Vec<usize> = (0..gs.len())
+            .filter(|g| gs[*g].0 == *name && gs[*g].1 == "line")
+            .collect();
+        assert!(!lines.is_empty(), "{what}: no lines of level {name:?}");
+        for g in lines {
+            let line = rows(got, g);
+            let n = line.len();
+            for (k, r) in line.iter().enumerate() {
+                let (x, y) = (r["x"], r["y"]);
+                // on a vertical grid line (x = xs[i]) or a horizontal one (y = ys[j])
+                let i = xs.partition_point(|v| *v < x - TOL * span(ax));
+                let j = ys.partition_point(|v| *v < y - TOL * span(ay));
+                let mut e = f64::INFINITY;
+                if i < xs.len() && rel(x, xs[i], ax) < TOL {
+                    e = e.min(rel(y, crossing(*level, &ys, i, y, true), ay));
+                }
+                if j < ys.len() && rel(y, ys[j], ay) < TOL {
+                    e = e.min(rel(x, crossing(*level, &xs, j, x, false), ax));
+                }
+                let at_end = |q: &Row| rel(x, q["x"], ax) < TOL && rel(y, q["y"], ay) < TOL;
+                if e.is_infinite()
+                    && (k == 0 || k + 1 == n || at_end(&line[0]) || at_end(&line[n - 1]))
+                {
+                    // the end of a line cut where an inline label hides it: on no grid line
+                    continue;
+                }
+                assert!(
+                    e < TOL,
+                    "{what} {name}: vertex ({x}, {y}) off the level (error {e:.1e})"
+                );
                 worst = worst.max(e);
             }
         }
@@ -556,6 +662,16 @@ fn pie_matches_truth() {
 #[test]
 fn pie_matches_golden() {
     check_golden("pie");
+}
+
+#[test]
+fn contour_matches_truth() {
+    check_truth("contour");
+}
+
+#[test]
+fn contour_matches_golden() {
+    check_golden("contour");
 }
 
 #[test]

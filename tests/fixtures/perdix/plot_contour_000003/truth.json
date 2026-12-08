@@ -1,0 +1,35 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "contour",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "inline_labels": true,
+      "best_fit_marker": "+",
+      "filled": false
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:a4385c3735bfbabba8645292ddb8eccc86f29bb3edc1b7d6cb79a141e8a93bb7",
+      "file": "mneme/fig01.mneme.parquet"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:d73a412f576f20c1169dbdc25064b2e457dd208b4342f7fb54e14ef481c0035a",
+    "specs/fig01.json": "sha256:93d65115bdf9c795305d03956944a629961b1953141a0b114ac608b8a892378f"
+  }
+}

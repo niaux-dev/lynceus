@@ -21,6 +21,7 @@ pub mod band;
 pub mod bar;
 pub mod bins;
 pub mod colours;
+pub mod contour;
 pub mod errorbars;
 pub mod hist1d;
 pub mod hist2d;
@@ -117,6 +118,14 @@ pub struct Series {
     /// Wedges of a pie chart, each a share of the whole.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wedges: Vec<WedgeValue>,
+    /// Separate lines of one series, each [x, y] in drawing order (the contour lines of one
+    /// level: closed loops, or open where the frame or an inline label cuts them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<Vec<[f64; 2]>>,
+    /// Where the series' line is not drawn because a label sits on it (inline contour
+    /// labels): [x0, y0, x1, y1] in data coordinates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gaps: Vec<[f64; 4]>,
     /// The values are on the panel's second y axis.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub y2: bool,
@@ -531,6 +540,10 @@ pub struct Found {
     pub band: Vec<BandPoint>,
     pub bars: Vec<BarValue>,
     pub cells: Vec<Cell>,
+    pub pieces: Vec<Vec<[f64; 2]>>,
+    pub gaps: Vec<[f64; 4]>,
+    /// Label to use if the legend has none for it (a label drawn on the series itself).
+    pub label: Option<String>,
     /// Style to match legend entries with, if not that of all its primitives.
     pub style: Option<Style>,
 }
@@ -574,7 +587,7 @@ pub fn frame_panels(
             .zip(styles)
             .zip(labels)
             .map(|((f, style), label)| Series {
-                label,
+                label: label.or(f.label),
                 style,
                 z: f.z,
                 points: f.points,
@@ -583,6 +596,8 @@ pub fn frame_panels(
                 bars: f.bars,
                 cells: f.cells,
                 wedges: vec![],
+                pieces: f.pieces,
+                gaps: f.gaps,
                 y2: false,
             })
             .collect();
@@ -676,6 +691,9 @@ impl Extraction {
                 }
                 if !se.wedges.is_empty() {
                     n += &format!(" wedges={}", se.wedges.len());
+                }
+                if !se.pieces.is_empty() {
+                    n += &format!(" pieces={}", se.pieces.len());
                 }
                 if se.y2 {
                     n += " y2";

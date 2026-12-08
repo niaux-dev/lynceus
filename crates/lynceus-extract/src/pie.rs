@@ -341,6 +341,8 @@ fn read(e: &Wedges, scene: &Scene, layout: &Layout) -> Result<Extraction, Extrac
             bars: vec![],
             cells: vec![],
             wedges: values,
+            pieces: vec![],
+            gaps: vec![],
             y2: false,
         }],
     });

@@ -17,7 +17,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar", "twin_y", "multipanel", "hist2d", "matrix", "pie"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar", "twin_y", "multipanel", "hist2d", "matrix", "pie", "contour"]
 
 
 def on(renderer, kind):
@@ -100,7 +100,8 @@ EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar", "hist1d": 
               "multipanel": "multipanel/lines",
               "hist2d": "hist2d/cells",
               "matrix": "matrix/text",
-              "pie": "pie/wedges"}
+              "pie": "pie/wedges",
+              "contour": "contour/lines"}
 AT = "2026-12-08T00:00:00Z"  # fixed creation time (the item id does not depend on it)
 
 
@@ -145,7 +146,12 @@ def test_extract_item_has_the_truth_series(kind, renderer, tmp_path):
         return {names[i]: n for i, n in sorted(Counter(item.data["series"]).items())}
 
     want, have = counts(truth), counts(got)
+    levels = (truth.description.get("extra") or {}).get("level_names") or []
     for (name, mark, panel, y_axis), n in want.items():
+        if mark == "contour":
+            # a sampled function is not drawn, its level lines are: lines named by level
+            assert {k[0] for k in have if k[1] == "line"} == set(levels), (name, mark)
+            continue
         hits = [k for k in have if k[:2] == (name, mark)]
         # a series without its own legend entry (a band's central curve) carries the label of
         # the entry it belongs to, which starts with its name

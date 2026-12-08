@@ -89,6 +89,8 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     let mut t = Rows::default();
     let mut approx: Vec<String> = Vec::new();
     let mut cut: Vec<String> = Vec::new();
+    let mut levels: Vec<String> = Vec::new();
+    let mut hidden: Vec<String> = Vec::new();
     for (pi, p) in x.panels.iter().enumerate() {
         // Mneme puts a bar chart's categories on x, also for horizontal bars (a grid with
         // categories on both axes, a matrix, keeps them)
@@ -138,6 +140,26 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 for b in &s.band {
                     t.push_band(bi, b.x, b.lo, b.hi);
                 }
+                continue;
+            }
+            if !s.pieces.is_empty() {
+                // contour lines: Mneme has no mark for lines of a level (its "contour" is the
+                // sampled function, which a drawing does not show), so each separate line is
+                // a "line" series named after its level
+                for piece in &s.pieces {
+                    let mut ms = mneme::Series::new(&name, "line");
+                    ms.panel = pi;
+                    ms.style = style(s);
+                    series.push(ms);
+                    let li = series.len() as i64 - 1;
+                    for q in piece {
+                        t.push(li, Some(q[0]), None, None, Some(q[1]), None, None);
+                    }
+                }
+                if !s.gaps.is_empty() {
+                    hidden.push(format!("{} of {name:?}", s.gaps.len()));
+                }
+                levels.push(name);
                 continue;
             }
             if !s.wedges.is_empty() {
@@ -261,6 +283,10 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     if x.kind == "matrix" {
         desc.extra.insert("y_origin".into(), json!("top"));
     }
+    if !levels.is_empty() {
+        // contour levels, innermost first; their lines are the "line" series of that name
+        desc.extra.insert("contour_levels".into(), json!(levels));
+    }
     if x.kind == "pie" {
         // a drawing shows shares: y is each wedge's share of the whole, not the number
         desc.extra.insert("normalised".into(), json!(true));
@@ -278,6 +304,12 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                    it, so a true value lies anywhere in its colour's level (z is the level's \
                    middle); undrawn cells are empty (z = 0)"
         };
+    }
+    if !hidden.is_empty() {
+        detail += &format!(
+            "; contour lines broken where an inline label hides them: {}",
+            hidden.join(", ")
+        );
     }
     if !approx.is_empty() {
         detail += &format!(
