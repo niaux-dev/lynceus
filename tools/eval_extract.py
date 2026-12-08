@@ -498,6 +498,22 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
                                                ("seed", "ok", "max_err", "flagged", "extractor")}) + "\n")
 
 
+def keep_failed(bundle: Path, kind: str, out: Path) -> None:
+    """Copy a failing test figure's bundle, with Lynceus's extraction of it."""
+    import shutil
+
+    truth = json.loads((bundle / "truth.json").read_text())
+    d = out / kind / f"{truth['seed']:06d}"
+    if d.exists():
+        shutil.rmtree(d)
+    shutil.copytree(bundle, d)
+    try:
+        ext = lynceus.extract(bundle / truth["figure"]["files"]["vector"], kind)
+        (d / "extraction.json").write_text(json.dumps(ext, indent=1) + "\n")
+    except ValueError as e:
+        (d / "extraction.json").write_text(json.dumps({"error": str(e)}) + "\n")
+
+
 def summarise(results: list[dict]) -> dict:
     def rate(k: int, n: int) -> dict:
         return {"pass": k, "n": n, "rate": round(k / n, 4) if n else 0.0, "ci95": wilson(k, n)}
@@ -552,6 +568,9 @@ def main(argv=None) -> int:
     ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
                     "with truth and extracted Mneme items, for the site")
     ap.add_argument("--gallery-n", type=int, default=3, help="figures per kind for --gallery")
+    ap.add_argument("--keep-failed", type=int, default=0,
+                    help="keep the first N failing test figures of each kind (bundle and extraction) "
+                    "in <out>/failed/, to look at what CI saw")
     args = ap.parse_args(argv)
     from perdix.items import generate_plot
 
@@ -568,6 +587,9 @@ def main(argv=None) -> int:
                 results.append(evaluate(bundle, kind))
                 if args.gallery and seed < a + args.gallery_n:
                     export_example(bundle, kind, results[-1], args.gallery)
+                failed = sum(1 for r in results if not r["ok"])
+                if not results[-1]["ok"] and failed <= args.keep_failed:
+                    keep_failed(bundle, kind, args.out / "failed")
             report["kinds"][kind] = summarise(results)
             print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)
