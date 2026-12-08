@@ -54,6 +54,12 @@ def lim_error(got, want, scale) -> float:
     return e if math.isfinite(e) else 1.0
 
 
+def _plain(t):
+    """Title without script markup: ROOT draws "V_bias" with a real subscript, which reads
+    back as "V_{bias}"."""
+    return None if t is None else t.replace("{", "").replace("}", "")
+
+
 def evaluate(bundle: Path) -> dict:
     truth = json.loads((bundle / "truth.json").read_text())
     fig = truth["figure"]
@@ -70,7 +76,7 @@ def evaluate(bundle: Path) -> dict:
             cal = ax["calibration"]
             r["scale_ok"] = cal["scale"] == want["scale"]
             r["lim_err"] = lim_error(ax["lim"], want["lim"], want["scale"])
-            r["title_ok"] = ax["title"] == want["label"]
+            r["title_ok"] = _plain(ax["title"]) == _plain(want["label"])
             r["residual_pt"] = cal["residual_pt"]
         res["axes"][key] = r
     return res
@@ -127,6 +133,8 @@ def main(argv=None) -> int:
     ap.add_argument("--seeds", default="1-20", help="range a-b")
     ap.add_argument("--kinds", default="", help="comma-separated; default: every Perdix plot kind")
     ap.add_argument("--out", type=Path, default=Path("eval"))
+    ap.add_argument("--style", default="matplotlib",
+                    help="renderer of the test figures (matplotlib, root); the root style needs PyROOT")
     ap.add_argument("--check", type=Path, help="thresholds JSON; exit 1 if a kind falls below")
     args = ap.parse_args(argv)
     from perdix.items import generate_plot
@@ -136,10 +144,10 @@ def main(argv=None) -> int:
     kinds = [k for k in args.kinds.split(",") if k] or [g.kind for g in all_plot_generators()]
     report = {"schema": SCHEMA, "lynceus_version": lynceus.__version__,
               "perdix_commit": (Path(__file__).resolve().parent.parent / "tests/eval/perdix-commit.txt").read_text().strip(),
-              "seeds": [a, b], "lim_tolerance": LIM_TOL, "kinds": {}}
+              "style": args.style, "seeds": [a, b], "lim_tolerance": LIM_TOL, "kinds": {}}
     with tempfile.TemporaryDirectory() as tmp:
         for kind in kinds:
-            results = [evaluate(generate_plot(seed, kind, Path(tmp))) for seed in range(a, b + 1)]
+            results = [evaluate(generate_plot(seed, kind, Path(tmp), style=args.style)) for seed in range(a, b + 1)]
             report["kinds"][kind] = summarise(kind, results)
             print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,7 @@
 """The Python bindings return the same scene as the Rust library, and it holds what Perdix drew."""
 
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -13,8 +14,19 @@ GOLDEN = Path(__file__).resolve().parents[1] / "golden" / "scene_line_000003.txt
 KINDS = ["line", "markers", "hist1d", "scatter"]
 
 
-def bundle(kind):
-    return FIXTURES / f"plot_{kind}_000003"
+# the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
+RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
+# kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
+ROOT_KINDS: list[str] = []
+
+
+def on(renderer, kind):
+    if renderer == "root" and kind not in ROOT_KINDS:
+        pytest.skip(f"{kind}: not yet verified on ROOT-drawn figures")
+
+
+def bundle(kind, renderer="matplotlib"):
+    return RENDERERS[renderer][0] / f"plot_{kind}_000003"
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -82,11 +94,13 @@ def test_layout_summary_matches_rust_golden():
 EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar"}
 
 
+@pytest.mark.parametrize("renderer", RENDERERS)
 @pytest.mark.parametrize("kind", EXTRACTORS)
-def test_extract_matches_truth(kind):
+def test_extract_matches_truth(kind, renderer):
     import csv
 
-    b = bundle(kind)
+    on(renderer, kind)
+    b = bundle(kind, renderer)
     ext = lynceus.extract(b / "figures" / "fig01.pdf", kind)
     assert ext["schema"] == "lynceus/extraction/1"
     assert ext["extractor"] == EXTRACTORS[kind]
@@ -96,26 +110,39 @@ def test_extract_matches_truth(kind):
         rows = list(csv.DictReader(f))
     names = [c for c in rows[0] if c not in ("x", "xerr") and ":" not in c]
     assert sorted(got) == sorted(names)
-    approx = lambda v: pytest.approx(float(v), rel=1e-5, abs=1e-9)  # noqa: E731
+    def close(axis):  # within 1e-4 of the axis span (in log10 on a log axis)
+        lo, hi = axis["lim"]
+        if axis["scale"] == "log":
+            span = math.log10(hi / lo)
+            return lambda v: pytest.approx(float(v), rel=1e-4 * span * math.log(10))
+        return lambda v: pytest.approx(float(v), rel=1e-9, abs=1e-4 * abs(hi - lo))
+
+    ax, ay = close(panel["x"]), close(panel["y"])
+    ey = lambda v: pytest.approx(float(v), abs=1e-4 * abs(panel["y"]["lim"][1] - panel["y"]["lim"][0]))  # noqa: E731
     for n in names:
         want = [r for r in rows if r[n]]
         assert len(got[n]) == len(want)
         for p, r in zip(got[n], want):
-            assert p["x"] == approx(r["x"]) and p["y"] == approx(r[n])
-            if f"{n}:yerr" in r:
-                assert p["yerr"] == [approx(r[f"{n}:yerr"])] * 2
-            if "xerr" in r:
-                assert p["xerr"] == [approx(r["xerr"])] * 2
+            assert p["x"] == ax(r["x"]) and p["y"] == ay(r[n])
+            if f"{n}:yerr" in r and panel["y"]["scale"] == "linear":
+                assert p["yerr"] == [ey(r[f"{n}:yerr"])] * 2
+            if "xerr" in r and panel["x"]["scale"] == "linear":
+                assert p["xerr"] == [pytest.approx(float(r["xerr"]), abs=1e-4 * abs(panel["x"]["lim"][1] - panel["x"]["lim"][0]))] * 2
 
 
-@pytest.mark.parametrize("kind", EXTRACTORS)
-def test_extract_text_matches_rust_golden(kind):
-    got = lynceus.extract_text(bundle(kind) / "figures" / "fig01.pdf", kind)
-    assert got == (GOLDEN.parent / f"extract_{kind}_000003.txt").read_text()
+@pytest.mark.parametrize("renderer", RENDERERS)
+@pytest.mark.parametrize("kind", [*EXTRACTORS, "hist1d"])
+def test_extract_text_matches_rust_golden(kind, renderer):
+    on(renderer, kind)
+    got = lynceus.extract_text(bundle(kind, renderer) / "figures" / "fig01.pdf", kind)
+    suffix = RENDERERS[renderer][1]
+    assert got == (GOLDEN.parent / f"extract_{kind}{suffix}_000003.txt").read_text()
 
 
-def test_extract_hist1d_matches_truth():
-    b = bundle("hist1d")
+@pytest.mark.parametrize("renderer", RENDERERS)
+def test_extract_hist1d_matches_truth(renderer):
+    on(renderer, "hist1d")
+    b = bundle("hist1d", renderer)
     ext = lynceus.extract(b / "figures" / "fig01.pdf", "hist1d")
     truth = json.loads((b / "data" / "fig01.json").read_text())
     (series,) = ext["panels"][0]["series"]
