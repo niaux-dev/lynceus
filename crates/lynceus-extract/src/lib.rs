@@ -111,6 +111,11 @@ pub struct Point {
     /// Error bar left and right of x (as distances), if drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub xerr: Option<[f64; 2]>,
+    /// An error bar is not fully drawn: cut at the edge of a frame the renderer cut the data
+    /// to itself (no clip path), or left out because it is shorter than the marker while other
+    /// points of the series have one. The drawn part is given; the true error may be larger.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub err_partial: bool,
 }
 
 impl Point {
@@ -120,6 +125,7 @@ impl Point {
             y: p[1],
             yerr: None,
             xerr: None,
+            err_partial: false,
         }
     }
 }
@@ -393,6 +399,9 @@ impl Extraction {
                     }
                     if let Some([a, b]) = pt.xerr {
                         s += &format!(" xerr -{a} +{b}");
+                    }
+                    if pt.err_partial {
+                        s += " err_partial";
                     }
                     s.push('\n');
                 }

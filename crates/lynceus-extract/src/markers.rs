@@ -1,7 +1,7 @@
 //! Marker plots: repeated small closed shapes per series, with optional vertical and
 //! horizontal error bars (and caps) through their centres.
 
-use crate::errorbars::error_bars;
+use crate::errorbars::{error_bars, partial};
 use crate::shapes::marker;
 use crate::{
     ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels, group_by,
@@ -40,6 +40,7 @@ impl Extractor for ErrorBar {
                     .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
                     .collect();
                 let bars = error_bars(scene, &frame.data, &centres, Some(colour));
+                let part = partial(frame, &bars);
                 let points = centres
                     .iter()
                     .enumerate()
@@ -47,6 +48,7 @@ impl Extractor for ErrorBar {
                         let mut p = Point::new(map.data(*c));
                         p.yerr = bars.y[i].map(|[a, b]| map.y_err(*c, a, b));
                         p.xerr = bars.x[i].map(|[a, b]| map.x_err(*c, a, b));
+                        p.err_partial = part[i];
                         p
                     })
                     .collect();

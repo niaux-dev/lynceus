@@ -7,6 +7,9 @@ use lynceus_scene::Scene;
 /// How close (points) a bar must pass to a centre, and a cap to a bar end.
 pub const TOL: f64 = 0.05;
 
+/// Largest gap (points) between a centre and the start of a bar arm.
+pub const ARM_GAP: f64 = 6.0;
+
 /// Error bars found for a list of points, in page coordinates.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bars {
@@ -54,14 +57,50 @@ pub fn error_bars(scene: &Scene, zs: &[usize], centres: &[[f64; 2]], want: Optio
             .max_by(|a, b| (a.1.2[1] - a.1.2[0]).total_cmp(&(b.1.2[1] - b.1.2[0])))
             .map(|(i, _)| i)
     };
+    // or two arms on the same line, starting a little away from the centre (ROOT leaves the
+    // marker free): the nearest free arm on each side, its near end within ARM_GAP
+    let arms = |segs: &[(usize, f64, [f64; 2])], taken: &[bool], across: f64, along: f64| {
+        let side = |below: bool| {
+            segs.iter()
+                .enumerate()
+                .filter(|(i, (_, c, r))| {
+                    let near = if below { along - r[1] } else { r[0] - along };
+                    !taken[*i] && (c - across).abs() < TOL && near > -TOL && near < ARM_GAP
+                })
+                .min_by(|a, b| {
+                    let d = |r: [f64; 2]| if below { along - r[1] } else { r[0] - along };
+                    d(a.1.2).total_cmp(&d(b.1.2))
+                })
+                .map(|(i, _)| i)
+        };
+        (side(true), side(false))
+    };
     for (pi, c) in centres.iter().enumerate() {
         if let Some(i) = through(&vert, &taken_v, c[0], c[1]) {
             taken_v[i] = true;
             out.y[pi] = Some(vert[i].2);
+        } else if let (lo, hi) = arms(&vert, &taken_v, c[0], c[1])
+            && (lo.is_some() || hi.is_some())
+        {
+            let mut r = [c[1], c[1]];
+            for i in [lo, hi].into_iter().flatten() {
+                taken_v[i] = true;
+                r = [r[0].min(vert[i].2[0]), r[1].max(vert[i].2[1])];
+            }
+            out.y[pi] = Some(r);
         }
         if let Some(i) = through(&horiz, &taken_h, c[1], c[0]) {
             taken_h[i] = true;
             out.x[pi] = Some(horiz[i].2);
+        } else if let (lo, hi) = arms(&horiz, &taken_h, c[1], c[0])
+            && (lo.is_some() || hi.is_some())
+        {
+            let mut r = [c[0], c[0]];
+            for i in [lo, hi].into_iter().flatten() {
+                taken_h[i] = true;
+                r = [r[0].min(horiz[i].2[0]), r[1].max(horiz[i].2[1])];
+            }
+            out.x[pi] = Some(r);
         }
     }
     // caps: horizontal segments centred on a vertical bar's end, and vice versa
@@ -98,4 +137,36 @@ pub fn error_bars(scene: &Scene, zs: &[usize], centres: &[[f64; 2]], want: Optio
         .collect();
     out.used.sort_unstable();
     out
+}
+
+/// Does a bar end on the edge of an unclipped frame (cut there by the renderer)? Frames with
+/// a clip path keep the whole bar in the drawing, so nothing is lost there.
+pub fn cut_at_frame(
+    frame: &lynceus_layout::Frame,
+    y: Option<[f64; 2]>,
+    x: Option<[f64; 2]>,
+) -> bool {
+    if !frame.clips.is_empty() {
+        return false;
+    }
+    let [x0, y0, x1, y1] = frame.bbox;
+    let on = |v: f64, e: f64| (v - e).abs() < TOL;
+    y.is_some_and(|[a, b]| on(a, y0) || on(b, y1)) || x.is_some_and(|[a, b]| on(a, x0) || on(b, x1))
+}
+
+/// Per point: is its error bar not fully drawn? Cut at the edge of an unclipped frame (see
+/// [`cut_at_frame`]), or missing in a direction where other points of the same series have
+/// one (left out by the renderer because it is shorter than the marker). Both only where the
+/// renderer cut the data itself: with a clip path, the whole bar is in the drawing.
+pub fn partial(frame: &lynceus_layout::Frame, bars: &Bars) -> Vec<bool> {
+    let unclipped = frame.clips.is_empty();
+    let any_y = unclipped && bars.y.iter().any(Option::is_some);
+    let any_x = unclipped && bars.x.iter().any(Option::is_some);
+    bars.y
+        .iter()
+        .zip(&bars.x)
+        .map(|(y, x)| {
+            cut_at_frame(frame, *y, *x) || (any_y && y.is_none()) || (any_x && x.is_none())
+        })
+        .collect()
 }

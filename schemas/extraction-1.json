@@ -160,6 +160,10 @@
       "description": "One data point.",
       "type": "object",
       "properties": {
+        "err_partial": {
+          "description": "An error bar is not fully drawn: cut at the edge of a frame the renderer cut the data\nto itself (no clip path), or left out because it is shorter than the marker while other\npoints of the series have one. The drawn part is given; the true error may be larger.",
+          "type": "boolean"
+        },
         "x": {
           "type": "number",
           "format": "double"
