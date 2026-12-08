@@ -163,6 +163,9 @@ pub struct Mapper {
     pub y: Calibration,
     pub x_axis: AxisInfo,
     pub y_axis: AxisInfo,
+    /// The renderer cut the data to the frame itself (no clip path): what lies beyond the
+    /// frame is drawn on its edge.
+    pub cut: bool,
 }
 
 impl Mapper {
@@ -184,6 +187,7 @@ impl Mapper {
             y: y.calibration.clone()?,
             x_axis: axis_info(x)?,
             y_axis: axis_info(y)?,
+            cut: frame.clips.is_empty(),
         })
     }
 
@@ -197,9 +201,15 @@ impl Mapper {
         round_sig(self.x.value(px))
     }
 
-    /// Data y of page y; on a log axis, heights below the frame (where zero is drawn) are 0.
+    /// Data y of page y; on a log axis, heights below the frame (where zero is drawn) are 0,
+    /// and so are heights on its floor where the renderer cut the data to the frame.
     pub fn y_value(&self, py: f64) -> f64 {
-        if self.y.scale == Scale::Log && py < self.bbox[1] - 0.5 {
+        let floor = if self.cut {
+            self.bbox[1] + 0.05
+        } else {
+            self.bbox[1] - 0.5
+        };
+        if self.y.scale == Scale::Log && py < floor {
             return 0.0;
         }
         round_sig(self.y.value(py))

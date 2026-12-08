@@ -10,7 +10,7 @@
 use crate::bins::{
     EDGE_TOL, Step, complete_grid, heights, stairs, straight_vertices, unique_sorted,
 };
-use crate::errorbars::error_bars;
+use crate::errorbars::{error_bars, partial};
 use crate::shapes::{colour, marker};
 use crate::{
     Bin, ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels,
@@ -216,6 +216,7 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
             .collect();
         let bars = error_bars(scene, &frame.data, &centres, Some(&col));
+        let part = partial(frame, &bars);
         // bin edges from horizontal bars where drawn, else around the centres
         let raw: Vec<f64> = if bars.x.iter().all(Option::is_some) {
             bars.x.iter().flatten().flat_map(|b| [b[0], b[1]]).collect()
@@ -242,6 +243,7 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             let mut p = Point::new(map.data(*c));
             p.yerr = bars.y[i].map(|[a, b]| map.y_err(*c, a, b));
             p.xerr = bars.x[i].map(|[a, b]| map.x_err(*c, a, b));
+            p.err_partial = part[i];
             if let Some(k) = edges.windows(2).position(|e| e[0] < c[0] && c[0] < e[1]) {
                 bins[k].value = p.y;
                 bins[k].err = p.yerr;
