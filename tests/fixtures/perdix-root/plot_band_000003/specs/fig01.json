@@ -1,0 +1,84 @@
+{
+  "id": "fig01",
+  "kind": "band",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "relative momentum resolution",
+      "symbol": "sigma(pT)/pT",
+      "unit": "%",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "sigma(pT)/pT [%]",
+    "scale": "linear",
+    "lim": [
+      0.09099707999999995,
+      10.15138592
+    ]
+  },
+  "series": [
+    {
+      "name": "model B",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.1541,
+          "b": 0.6962,
+          "c": 0.6997,
+          "w": 0.0754
+        },
+        "noise_frac": 0.0,
+        "width": [
+          0.19920068520096745,
+          0.37317620093914344
+        ],
+        "asym": 1.0081610782063135
+      }
+    },
+    {
+      "name": "simulation",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.1343,
+          "b": 0.4883,
+          "c": 0.5956,
+          "w": 0.108
+        },
+        "noise_frac": 0.0,
+        "width": [
+          0.6641430183146663,
+          0.4792079328853043
+        ],
+        "asym": 0.8036628394985139
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    4.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "band_label": "68% uncertainty band",
+    "points_name": "data"
+  }
+}

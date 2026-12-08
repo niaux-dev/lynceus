@@ -20,10 +20,18 @@ const KINDS: &[(&str, &str)] = &[
     ("hist1d", "hist1d/stairs"),
     ("scatter", "scatter/markers"),
     ("hist_stacked", "hist_stacked/stairs"),
+    ("band", "band/fill"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
-const ROOT_KINDS: &[&str] = &["line", "markers", "hist1d", "scatter", "hist_stacked"];
+const ROOT_KINDS: &[&str] = &[
+    "line",
+    "markers",
+    "hist1d",
+    "scatter",
+    "hist_stacked",
+    "band",
+];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
 const TOL: f64 = 1e-4;
@@ -145,6 +153,14 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str) -> f64 {
                 (same_mark(&ts, mark) == 1 && same_mark(&gs, mark) == 1)
                     .then(|| gs.iter().position(|g| &g.1 == mark))
                     .flatten()
+            })
+            .or_else(|| {
+                // a series without its own legend entry (a band's central curve) carries the
+                // label of the entry it belongs to, which starts with its name
+                let hits: Vec<usize> = (0..gs.len())
+                    .filter(|g| gs[*g].1 == *mark && gs[*g].0.starts_with(name.as_str()))
+                    .collect();
+                (hits.len() == 1).then(|| hits[0])
             })
             .unwrap_or_else(|| panic!("{what}: no {mark} series {name:?} in {gs:?}"));
         let p = &panels[gs[gi].2];
@@ -275,6 +291,16 @@ fn hist_stacked_matches_truth() {
 #[test]
 fn hist_stacked_matches_golden() {
     check_golden("hist_stacked");
+}
+
+#[test]
+fn band_matches_truth() {
+    check_truth("band");
+}
+
+#[test]
+fn band_matches_golden() {
+    check_golden("band");
 }
 
 #[test]

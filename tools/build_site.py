@@ -147,8 +147,8 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
     panels = desc.get("panels", [])
     n = len(data.get("series", []))
     col = lambda c: data.get(c) or [None] * n  # noqa: E731
-    xs, ys, xlo, xhi, eylo, eyhi, exlo, exhi = (
-        col(c) for c in ("x", "y", "x_lo", "x_hi", "ey_lo", "ey_hi", "ex_lo", "ex_hi"))
+    xs, ys, xlo, xhi, eylo, eyhi, exlo, exhi, ylo, yhi = (
+        col(c) for c in ("x", "y", "x_lo", "x_hi", "ey_lo", "ey_hi", "ex_lo", "ex_hi", "y_lo", "y_hi"))
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
            f'font-family="IBM Plex Mono, monospace" font-size="10"><rect width="100%" height="100%" fill="#fff"/>']
     np_ = max(len(panels), 1)
@@ -218,6 +218,14 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                         continue
                     d.append(f"M{a:.1f} {base:.1f}V{yy:.1f}H{b:.1f}V{base:.1f}")
                 g.append(f'<path d="{"".join(d)}" stroke="{c}" stroke-width="1.2"/>')
+                continue
+            if mark == "band":
+                rs = sorted(rows, key=lambda r: xs[r])
+                up = [(X(xs[r]), Y(yhi[r])) for r in rs]
+                dn = [(X(xs[r]), Y(ylo[r])) for r in reversed(rs)]
+                poly = [p for p in up + dn if None not in p]
+                g.append('<polygon points="' + " ".join(f"{a:.1f},{b:.1f}" for a, b in poly)
+                         + f'" fill="{c}" fill-opacity="0.3" stroke="none"/>')
                 continue
             pts = [(X(xs[r]), Y(ys[r]), r) for r in rows]
             pts = [p for p in pts if None not in p[:2]]

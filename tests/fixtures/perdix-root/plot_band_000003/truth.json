@@ -1,0 +1,49 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "band",
+    "style": "root",
+    "style_choices": {
+      "palette": "petroff6",
+      "font": "helvetica",
+      "font_size": 11.0,
+      "grid": false,
+      "ticks_all_sides": true,
+      "band_alpha": 0.25,
+      "hatched": false,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "model B",
+          "color": "#5790fc"
+        },
+        {
+          "name": "simulation",
+          "color": "#f89c20"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "svg": "figures/fig01.svg",
+      "root": "figures/fig01.root"
+    },
+    "mneme": {
+      "id": "mneme:sha256:bcd5ebecbd0cd7df02ab9ae4d45276dbfe62f34ed9d3237bca1e1aa737692432",
+      "file": "mneme/fig01.mneme.parquet"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:564b0dfc3ff2a30ac0fa2153f9b676d978954e4ceb9a9f1cef1c626a7fe6c67e",
+    "specs/fig01.json": "sha256:0dc2c0f3baff5efa20d2de7f5c44a12166f2ac1ef3b6170df95ca9b551758e73"
+  }
+}
