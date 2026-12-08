@@ -1,0 +1,351 @@
+//! Lynceus extractors: from a [`Scene`] and its [`Layout`] to the numbers behind a plot.
+//!
+//! One plot kind can have several extractors, one per way of drawing it (renderers write
+//! the same plot differently). Every extractor builds on the shared tooling here, and new
+//! sub-tasks go here first when more than one extractor can use them:
+//!
+//! - [`Mapper`]: page coordinates → data values through the layout's axis calibrations,
+//! - [`shapes`]: what a primitive is (polyline, segment, closed shape, marker centre),
+//! - [`group_by`] and [`series_style`]: split a frame's data primitives into series,
+//! - [`assign_labels`]: match series to legend entries by style,
+//! - [`Extraction`]: the common output (`lynceus/extraction/1`),
+//! - [`registry`]: every extractor, looked up by plot kind.
+//!
+//! The input is a [`Scene`], whatever produced it, so a future raster front end that
+//! vectorises an image into a Scene reuses all of this unchanged.
+
+pub mod line;
+pub mod registry;
+pub mod shapes;
+
+use lynceus_layout::{Axis, Calibration, Frame, Layout, Scale, Side, Style, style_of};
+use lynceus_scene::{Scene, Source};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub use registry::{Extractor, extract, extractors};
+
+/// Schema identifier of [`Extraction`].
+pub const SCHEMA: &str = "lynceus/extraction/1";
+
+/// Numbers read from one figure.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Extraction {
+    pub schema: String,
+    /// Plot kind, e.g. "line".
+    pub kind: String,
+    /// Extractor that produced this, e.g. "line/polyline".
+    pub extractor: String,
+    pub source: Source,
+    /// One panel per axes frame with data.
+    pub panels: Vec<Panel>,
+    /// Things the extractor skipped or was unsure about.
+    pub notes: Vec<String>,
+}
+
+/// The data of one axes frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Panel {
+    /// Layout frame id.
+    pub frame: usize,
+    pub x: AxisInfo,
+    pub y: AxisInfo,
+    pub series: Vec<Series>,
+}
+
+/// The axis a panel's values are expressed in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct AxisInfo {
+    pub side: Side,
+    pub scale: Scale,
+    pub lim: [f64; 2],
+    pub title: Option<String>,
+    pub name: Option<String>,
+    pub unit: Option<String>,
+}
+
+/// One data series.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Series {
+    /// Legend label, if the series has a legend entry.
+    pub label: Option<String>,
+    pub style: Style,
+    /// z of the scene primitives the series was read from.
+    pub z: Vec<usize>,
+    pub points: Vec<Point>,
+}
+
+/// One data point.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+    /// Error bar below and above y (as distances), if drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yerr: Option<[f64; 2]>,
+    /// Error bar left and right of x (as distances), if drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xerr: Option<[f64; 2]>,
+}
+
+impl Point {
+    pub fn new(p: [f64; 2]) -> Self {
+        Point {
+            x: p[0],
+            y: p[1],
+            yerr: None,
+            xerr: None,
+        }
+    }
+}
+
+/// Why an extractor could not read a figure.
+#[derive(Debug, thiserror::Error, Clone, PartialEq)]
+pub enum ExtractError {
+    #[error("no extractor for plot kind {0:?}")]
+    UnknownKind(String),
+    #[error("no axes frame with calibrated x and y axes")]
+    NoFrame,
+    #[error("{0}")]
+    NoData(String),
+}
+
+impl ExtractError {
+    /// Stable machine-readable code.
+    pub fn code(&self) -> &'static str {
+        match self {
+            ExtractError::UnknownKind(_) => "unknown_kind",
+            ExtractError::NoFrame => "no_frame",
+            ExtractError::NoData(_) => "no_data",
+        }
+    }
+}
+
+// ---------------------------------------------------------------- mapping
+
+/// Page → data mapping of one frame, from its x and y axis calibrations.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mapper {
+    pub x: Calibration,
+    pub y: Calibration,
+    pub x_axis: AxisInfo,
+    pub y_axis: AxisInfo,
+}
+
+impl Mapper {
+    /// Bottom (else top) x axis and left (else right) y axis, both calibrated.
+    pub fn for_frame(frame: &Frame) -> Option<Mapper> {
+        let pick = |sides: [Side; 2]| {
+            sides.iter().find_map(|s| {
+                frame
+                    .axes
+                    .iter()
+                    .find(|a| a.side == *s && a.calibration.is_some() && a.lim.is_some())
+            })
+        };
+        let x = pick([Side::Bottom, Side::Top])?;
+        let y = pick([Side::Left, Side::Right])?;
+        Some(Mapper {
+            x: x.calibration.clone()?,
+            y: y.calibration.clone()?,
+            x_axis: axis_info(x)?,
+            y_axis: axis_info(y)?,
+        })
+    }
+
+    /// Data value of page point `p`, rounded to 12 significant digits.
+    pub fn data(&self, p: [f64; 2]) -> [f64; 2] {
+        [round_sig(self.x.value(p[0])), round_sig(self.y.value(p[1]))]
+    }
+
+    /// Data distance below/above `p` of the page interval [y0, y1] around it.
+    pub fn y_err(&self, p: [f64; 2], y0: f64, y1: f64) -> [f64; 2] {
+        let v = self.y.value(p[1]);
+        let (lo, hi) = (self.y.value(y0.min(y1)), self.y.value(y0.max(y1)));
+        [round_sig(v - lo), round_sig(hi - v)]
+    }
+
+    /// Data distance left/right of `p` of the page interval [x0, x1] around it.
+    pub fn x_err(&self, p: [f64; 2], x0: f64, x1: f64) -> [f64; 2] {
+        let v = self.x.value(p[0]);
+        let (lo, hi) = (self.x.value(x0.min(x1)), self.x.value(x0.max(x1)));
+        [round_sig(v - lo), round_sig(hi - v)]
+    }
+}
+
+fn axis_info(a: &Axis) -> Option<AxisInfo> {
+    Some(AxisInfo {
+        side: a.side,
+        scale: a.calibration.as_ref()?.scale,
+        lim: a.lim?,
+        title: a.title.clone(),
+        name: a.name.clone(),
+        unit: a.unit.clone(),
+    })
+}
+
+/// Round to 12 significant digits (hides float noise of the inverse map).
+pub fn round_sig(v: f64) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let p = 11 - v.abs().log10().floor() as i32;
+    let f = 10f64.powi(p);
+    (v * f).round() / f
+}
+
+// ---------------------------------------------------------------- series
+
+/// Split primitives into groups by `key` (None drops the primitive), in order of first z.
+pub fn group_by<K: PartialEq>(
+    zs: &[usize],
+    key: impl Fn(usize) -> Option<K>,
+) -> Vec<(K, Vec<usize>)> {
+    let mut out: Vec<(K, Vec<usize>)> = Vec::new();
+    for &z in zs {
+        let Some(k) = key(z) else { continue };
+        match out.iter_mut().find(|(g, _)| *g == k) {
+            Some((_, v)) => v.push(z),
+            None => out.push((k, vec![z])),
+        }
+    }
+    out
+}
+
+/// Style of a series, in the same terms as legend handles (see [`style_of`]).
+pub fn series_style(scene: &Scene, zs: &[usize]) -> Style {
+    style_of(scene, zs)
+}
+
+/// How well a series style matches a legend handle style; None if the colours differ.
+pub fn style_match(series: &Style, handle: &Style) -> Option<u32> {
+    let colours = |s: &Style| [s.stroke.clone(), s.fill.clone()];
+    let shared = colours(series)
+        .iter()
+        .flatten()
+        .any(|c| colours(handle).iter().flatten().any(|d| d == c));
+    if !shared {
+        return None;
+    }
+    let mut score: u32 = 1;
+    if series.stroke.is_some() && series.stroke == handle.stroke {
+        score += 1;
+    }
+    if series.fill.is_some() && series.fill == handle.fill {
+        score += 1;
+    }
+    if series.stroke.is_some() && handle.stroke.is_some() && series.dash == handle.dash {
+        score += 2;
+    }
+    if series.marker.is_some() && series.marker == handle.marker {
+        score += 2;
+    }
+    if series.marker.is_some() != handle.marker.is_some() {
+        score = score.saturating_sub(1);
+    }
+    Some(score)
+}
+
+/// Legend label of each series style: best-matching entry first, each entry used once.
+/// Legends of `frame` are used, or the only legend of the figure.
+pub fn assign_labels(layout: &Layout, frame: usize, styles: &[Style]) -> Vec<Option<String>> {
+    let legends: Vec<_> = if layout.legends.len() == 1 {
+        layout.legends.iter().collect()
+    } else {
+        layout
+            .legends
+            .iter()
+            .filter(|l| l.frame == Some(frame))
+            .collect()
+    };
+    let entries: Vec<_> = legends.iter().flat_map(|l| &l.entries).collect();
+    let mut pairs: Vec<(u32, usize, usize)> = Vec::new(); // (score, series, entry)
+    for (si, s) in styles.iter().enumerate() {
+        for (ei, e) in entries.iter().enumerate() {
+            if let Some(sc) = style_match(s, &e.style) {
+                pairs.push((sc, si, ei));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut out = vec![None; styles.len()];
+    let mut taken = vec![false; entries.len()];
+    for (_, si, ei) in pairs {
+        if out[si].is_none() && !taken[ei] {
+            out[si] = Some(entries[ei].label.clone());
+            taken[ei] = true;
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- output
+
+impl Extraction {
+    pub fn new(kind: &str, extractor: &str, scene: &Scene) -> Self {
+        Extraction {
+            schema: SCHEMA.into(),
+            kind: kind.into(),
+            extractor: extractor.into(),
+            source: scene.source.clone(),
+            panels: vec![],
+            notes: vec![],
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).expect("extraction serialises")
+    }
+    pub fn to_json_pretty(&self) -> String {
+        serde_json::to_string_pretty(self).expect("extraction serialises")
+    }
+    pub fn json_schema() -> String {
+        serde_json::to_string_pretty(&schemars::schema_for!(Extraction)).expect("schema") + "\n"
+    }
+
+    /// Line-oriented dump: one line per panel, series and point.
+    pub fn to_text(&self) -> String {
+        let mut s = format!("extraction {} by {}\n", self.kind, self.extractor);
+        let ax = |a: &AxisInfo| {
+            format!(
+                "{:?} {} [{} {}]",
+                a.title.as_deref().unwrap_or(""),
+                match a.scale {
+                    Scale::Linear => "linear",
+                    Scale::Log => "log",
+                },
+                a.lim[0],
+                a.lim[1]
+            )
+        };
+        for p in &self.panels {
+            s += &format!("panel frame={} x={} y={}\n", p.frame, ax(&p.x), ax(&p.y));
+            for se in &p.series {
+                let st = &se.style;
+                s += &format!(
+                    "  series {:?} n={} stroke={} dash={:?} fill={} marker={}\n",
+                    se.label.as_deref().unwrap_or(""),
+                    se.points.len(),
+                    st.stroke.as_deref().unwrap_or("-"),
+                    st.dash,
+                    st.fill.as_deref().unwrap_or("-"),
+                    st.marker.as_deref().unwrap_or("-"),
+                );
+                for pt in &se.points {
+                    s += &format!("    {} {}", pt.x, pt.y);
+                    if let Some([a, b]) = pt.yerr {
+                        s += &format!(" yerr -{a} +{b}");
+                    }
+                    if let Some([a, b]) = pt.xerr {
+                        s += &format!(" xerr -{a} +{b}");
+                    }
+                    s.push('\n');
+                }
+            }
+        }
+        for n in &self.notes {
+            s += &format!("note {n}\n");
+        }
+        s
+    }
+}

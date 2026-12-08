@@ -2,12 +2,13 @@
 //!
 //! This facade is what an orchestrator links against: the Scene layer ([`scene`]), the
 //! layout of a figure ([`layout`]: axes, ticks, calibration, legends) and the extractor
-//! inventory ([`inventory`]). The per-kind extractors follow (see PLAN.md).
+//! inventory ([`inventory`]) and the per-kind extractors ([`extract`]).
 
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
+pub use lynceus_extract::{self as extractors, ExtractError, Extraction};
 pub use lynceus_layout::{self as layout_ir, Layout};
 pub use lynceus_scene::{self as ir, Primitive, Scene};
 
@@ -36,6 +37,8 @@ pub enum Error {
     UnsupportedFormat,
     #[error(transparent)]
     Pdf(#[from] lynceus_pdf::PdfError),
+    #[error(transparent)]
+    Extract(#[from] ExtractError),
 }
 
 impl Error {
@@ -46,6 +49,7 @@ impl Error {
             Error::UnsupportedFormat => "unsupported_format",
             Error::Pdf(lynceus_pdf::PdfError::Load(_)) => "pdf_load",
             Error::Pdf(lynceus_pdf::PdfError::PageOutOfRange { .. }) => "page_out_of_range",
+            Error::Extract(e) => e.code(),
         }
     }
 }
@@ -84,4 +88,22 @@ pub fn layout(bytes: &[u8], opts: &Options) -> Result<Layout, Error> {
 /// [`layout`] for a file on disk.
 pub fn layout_file(path: impl AsRef<Path>, opts: &Options) -> Result<Layout, Error> {
     Ok(lynceus_layout::layout(&scene_file(path, opts)?))
+}
+
+/// Extract the data of a plot of `kind` from file bytes.
+pub fn extract(bytes: &[u8], kind: &str, opts: &Options) -> Result<Extraction, Error> {
+    let scene = scene(bytes, opts)?;
+    let layout = lynceus_layout::layout(&scene);
+    Ok(lynceus_extract::extract(kind, &scene, &layout)?)
+}
+
+/// Extract the data of a plot of `kind` from a file.
+pub fn extract_file(
+    path: impl AsRef<Path>,
+    kind: &str,
+    opts: &Options,
+) -> Result<Extraction, Error> {
+    let scene = scene_file(path, opts)?;
+    let layout = lynceus_layout::layout(&scene);
+    Ok(lynceus_extract::extract(kind, &scene, &layout)?)
 }

@@ -1,0 +1,203 @@
+"""Extraction evaluation (testing only): how well each Lynceus extractor recovers the data of
+the test figures, per plot kind, against the truth saved with them.
+
+Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt):
+
+    pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+    python tools/eval_extract.py --kinds line --seeds 1-20 --out eval/
+
+Per figure it runs `lynceus.extract(figure, kind)` and compares with the truth table:
+every truth series must be found under its legend label, with the right number of points,
+and every point within TOL of the truth (error relative to the axis span, in log10 for log
+axes; error bars likewise). Writes eval/extract.json (schema lynceus/eval-extract/1) and
+prints a Markdown table.
+
+Truth readers (one per data layout of the truth tables) live in TRUTH below.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from eval_axes import wilson  # noqa: E402
+
+import lynceus  # noqa: E402
+
+SCHEMA = "lynceus/eval-extract/1"
+TOL = 1e-4  # values count as right within 1e-4 of the axis span
+
+
+# ---------------------------------------------------------------- truth readers
+
+def _num(v: str) -> float:
+    try:
+        return float(v)
+    except ValueError:
+        return math.nan
+
+
+def columns_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """Table with an x column and one column per series ("<name>:yerr" for error bars)."""
+    with open(bundle / truth["figure"]["data"], newline="") as f:
+        rows = list(csv.DictReader(f))
+    names = [c for c in rows[0] if c != "x" and ":" not in c]
+    out = []
+    for n in names:
+        pts = []
+        for r in rows:
+            p = {"x": _num(r["x"]), "y": _num(r[n])}
+            if f"{n}:yerr" in r:
+                e = _num(r[f"{n}:yerr"])
+                p["yerr"] = [e, e]
+            if not math.isnan(p["y"]):
+                pts.append(p)
+        out.append({"name": n, "points": pts})
+    return out
+
+
+TRUTH = {
+    "line": columns_truth,
+}
+
+
+# ---------------------------------------------------------------- comparison
+
+def _t(scale: str):
+    return (lambda v: math.log10(v) if v > 0 else math.nan) if scale == "log" else (lambda v: v)
+
+
+def _err(got: float, want: float, scale: str, lim: list[float]) -> float:
+    t = _t(scale)
+    span = abs(t(lim[1]) - t(lim[0])) or 1.0
+    e = abs(t(got) - t(want)) / span
+    return e if math.isfinite(e) else 1.0
+
+
+def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
+    res = {"series": len(series_truth), "found": 0, "count_ok": 0, "spurious": 0, "max_err": 0.0}
+    if ext is None:
+        res["error"] = True
+        res["max_err"] = 1.0
+        return res
+    got = {s["label"]: s for p in ext["panels"] for s in p["series"]}
+    names = {s["name"] for s in series_truth}
+    res["spurious"] = sum(1 for k in got if k not in names)
+    xs, ys = spec["x"], spec["y"]
+    for st in series_truth:
+        s = got.get(st["name"])
+        if s is None:
+            res["max_err"] = 1.0
+            continue
+        res["found"] += 1
+        want = sorted(st["points"], key=lambda p: p["x"])
+        have = sorted(s["points"], key=lambda p: p["x"])
+        if len(want) != len(have):
+            res["max_err"] = 1.0
+            continue
+        res["count_ok"] += 1
+        for w, h in zip(want, have):
+            e = max(_err(h["x"], w["x"], xs["scale"], xs["lim"]), _err(h["y"], w["y"], ys["scale"], ys["lim"]))
+            if "yerr" in w:
+                he = h.get("yerr") or [math.inf, math.inf]
+                e = max(e, _err(h["y"] - he[0], w["y"] - w["yerr"][0], ys["scale"], ys["lim"]),
+                        _err(h["y"] + he[1], w["y"] + w["yerr"][1], ys["scale"], ys["lim"]))
+            res["max_err"] = max(res["max_err"], e)
+    return res
+
+
+def evaluate(bundle: Path, kind: str) -> dict:
+    truth = json.loads((bundle / "truth.json").read_text())
+    spec = json.loads((bundle / truth["figure"]["spec"]).read_text())
+    series = TRUTH[kind](bundle, truth, spec)
+    try:
+        ext = lynceus.extract(bundle / truth["figure"]["files"]["vector"], kind)
+    except ValueError:
+        ext = None
+    r = compare(series, ext, spec)
+    r["seed"] = truth["seed"]
+    r["ok"] = (not r.get("error") and r["found"] == r["series"] and r["count_ok"] == r["series"]
+               and r["spurious"] == 0 and r["max_err"] < TOL)
+    return r
+
+
+def summarise(results: list[dict]) -> dict:
+    def rate(k: int, n: int) -> dict:
+        return {"pass": k, "n": n, "rate": round(k / n, 4) if n else 0.0, "ci95": wilson(k, n)}
+
+    n_series = sum(r["series"] for r in results)
+    errs = sorted(r["max_err"] for r in results if r["found"] == r["series"] == r["count_ok"])
+    out = {
+        "plots": len(results),
+        "checks": {
+            "extracted": rate(sum(not r.get("error") for r in results), len(results)),
+            "series_found": rate(sum(r["found"] for r in results), n_series),
+            "point_count": rate(sum(r["count_ok"] for r in results), n_series),
+            "no_spurious": rate(sum(r["spurious"] == 0 for r in results), len(results)),
+            "values": rate(sum(r["max_err"] < TOL for r in results), len(results)),
+            "all": rate(sum(r["ok"] for r in results), len(results)),
+        },
+        "max_err": {},
+        "failed_seeds": [r["seed"] for r in results if not r["ok"]][:10],
+    }
+    if errs:
+        out["max_err"] = {"median": errs[len(errs) // 2], "p95": errs[min(len(errs) - 1, int(0.95 * len(errs)))],
+                          "max": errs[-1]}
+    return out
+
+
+COLS = ["extracted", "series_found", "point_count", "no_spurious", "values", "all"]
+
+
+def markdown(report: dict) -> str:
+    s = "| kind | plots | " + " | ".join(COLS) + " | max error p95 |\n|" + "---|" * (len(COLS) + 3) + "\n"
+    for kind, k in report["kinds"].items():
+        cells = [f"{k['checks'][c]['pass']}/{k['checks'][c]['n']}" for c in COLS]
+        p95 = k["max_err"].get("p95")
+        tail = f"{p95:.1e}" if p95 is not None else "–"
+        s += f"| `{kind}` | {k['plots']} | " + " | ".join(cells) + f" | {tail} |\n"
+    return s
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--seeds", default="1-20", help="range a-b")
+    ap.add_argument("--kinds", default="", help="comma-separated; default: every kind with an extractor")
+    ap.add_argument("--out", type=Path, default=Path("eval"))
+    ap.add_argument("--check", type=Path, help="thresholds JSON; exit 1 if a kind falls below")
+    args = ap.parse_args(argv)
+    from perdix.items import generate_plot
+
+    a, b = (int(x) for x in args.seeds.split("-"))
+    kinds = [k for k in args.kinds.split(",") if k] or list(TRUTH)
+    report = {"schema": SCHEMA, "lynceus_version": lynceus.__version__,
+              "perdix_commit": (Path(__file__).resolve().parent.parent / "tests/eval/perdix-commit.txt").read_text().strip(),
+              "seeds": [a, b], "tolerance": TOL, "kinds": {}}
+    with tempfile.TemporaryDirectory() as tmp:
+        for kind in kinds:
+            results = [evaluate(generate_plot(seed, kind, Path(tmp)), kind) for seed in range(a, b + 1)]
+            report["kinds"][kind] = summarise(results)
+            print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "extract.json").write_text(json.dumps(report, indent=1) + "\n")
+    md = markdown(report)
+    (args.out / "extract.md").write_text(md)
+    print(md)
+    if args.check:
+        need = json.loads(args.check.read_text())["all"]
+        low = [f"{k}: {report['kinds'][k]['checks']['all']['rate']} < {v}"
+               for k, v in need.items() if k in report["kinds"] and report["kinds"][k]["checks"]["all"]["rate"] < v]
+        if low:
+            print("below threshold: " + "; ".join(low), file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

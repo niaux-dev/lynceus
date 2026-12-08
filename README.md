@@ -24,7 +24,9 @@ See [PLAN.md](PLAN.md) for the plan.
 - **Layout** (milestone 2): text runs, axes frames, ticks and their labels, the page→data
   calibration of each axis (linear or log), axis titles and legends (`lynceus layout`).
   Shared by all extractors.
-- Extractors per plot kind (`line`, `markers`, `hist1d` first) come next; see
+- **Extractors** (milestone 3 on): one or more per plot kind, all on shared tooling (page→data
+  mapping, primitive shapes, series grouping, legend matching). Available: `line`
+  (`lynceus extract --kind line`). `markers` and `hist1d` come next; see
   [docs/extractors.md](docs/extractors.md).
 
 ## Layout
@@ -34,6 +36,7 @@ See [PLAN.md](PLAN.md) for the plan.
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
+| `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
 | `crates/lynceus-cli` | the `lynceus` command |
 | `crates/lynceus-py`, `python/lynceus` | Python bindings (PyO3 + maturin) |
@@ -48,6 +51,7 @@ Needs Rust 1.88+ and, for the Python package, Python 3.10+.
 cargo test                                             # Rust tests on the test figures
 cargo run -p lynceus-cli -- scene tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
 cargo run -p lynceus-cli -- layout tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
+cargo run -p lynceus-cli -- extract --kind line tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
 cargo run -p lynceus-cli -- list                       # extractor status per plot kind
 pip install ".[dev]" && pytest                         # Python bindings + tests
 python tools/build_site.py --out _site/                # the site, locally
@@ -55,7 +59,8 @@ python tools/build_site.py --out _site/                # the site, locally
 
 ```python
 import lynceus
-scene = lynceus.scene("fig01.pdf")   # dict, same JSON as `lynceus scene`
+scene = lynceus.scene("fig01.pdf")            # dict, same JSON as `lynceus scene`
+data = lynceus.extract("fig01.pdf", "line")    # panels -> series -> points
 ```
 
 ## Testing
@@ -72,4 +77,5 @@ scores Lynceus against their truth; CI runs it on every PR and the site shows th
 ```bash
 pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
 python tools/eval_axes.py --seeds 1-50 --out eval/      # axis recovery per plot kind
+python tools/eval_extract.py --seeds 1-100 --out eval/  # data recovery per extractor
 ```
