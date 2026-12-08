@@ -24,6 +24,7 @@ const KINDS: &[(&str, &str)] = &[
     ("profile", "profile/errorbar"),
     ("ratio", "ratio/panels"),
     ("bar", "bar/rect"),
+    ("twin_y", "twin_y/lines"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -37,6 +38,7 @@ const ROOT_KINDS: &[&str] = &[
     "profile",
     "ratio",
     "bar",
+    "twin_y",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -166,6 +168,27 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
                     .flatten()
             })
             .or_else(|| {
+                // unlabelled series of a panel with two y axes: the only one of its kind on
+                // its axis
+                let on = |item: &Item, i: usize| {
+                    item.description["series"][i]["y_axis"]
+                        .as_str()
+                        .unwrap_or("y")
+                        .to_string()
+                };
+                let ty = on(truth, ti);
+                let hits: Vec<usize> = (0..gs.len())
+                    .filter(|g| gs[*g].1 == *mark && gs[*g].2 == *tp && on(got, *g) == ty)
+                    .collect();
+                let twins = ts
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, t)| t.1 == *mark && t.2 == *tp && on(truth, *i) == ty)
+                    .count();
+                let twin = (0..ts.len()).any(|i| on(truth, i) == "y2");
+                (twin && hits.len() == 1 && twins == 1).then(|| hits[0])
+            })
+            .or_else(|| {
                 // a series without its own legend entry (a band's central curve) carries the
                 // label of the entry it belongs to, which starts with its name
                 let hits: Vec<usize> = (0..gs.len())
@@ -190,7 +213,10 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
             }
             continue;
         }
-        let (ax, ay) = (&p["x"], &p["y"]);
+        let y_axis = got.description["series"][gi]["y_axis"]
+            .as_str()
+            .unwrap_or("y");
+        let (ax, ay) = (&p["x"], &p[y_axis]);
         let want = rows(truth, ti);
         let have = rows(got, gi);
         assert_eq!(have.len(), want.len(), "{what} {name}: row count");
@@ -380,6 +406,16 @@ fn bar_matches_truth() {
 #[test]
 fn bar_matches_golden() {
     check_golden("bar");
+}
+
+#[test]
+fn twin_y_matches_truth() {
+    check_truth("twin_y");
+}
+
+#[test]
+fn twin_y_matches_golden() {
+    check_golden("twin_y");
 }
 
 #[test]

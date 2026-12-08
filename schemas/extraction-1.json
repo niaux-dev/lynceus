@@ -200,6 +200,17 @@
         },
         "y": {
           "$ref": "#/$defs/AxisInfo"
+        },
+        "y2": {
+          "description": "Second y axis (on the right), for series drawn against it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AxisInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -305,6 +316,10 @@
         },
         "style": {
           "$ref": "#/$defs/Style"
+        },
+        "y2": {
+          "description": "The values are on the panel's second y axis.",
+          "type": "boolean"
         },
         "z": {
           "description": "z of the scene primitives the series was read from.",

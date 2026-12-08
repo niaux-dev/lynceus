@@ -211,6 +211,10 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
         for si, se in enumerate(desc.get("series", [])):
             if se.get("panel", 0) != pi:
                 continue
+            # Y() reads y0, y1, logy: the series' own y axis (a second one on the right)
+            ya = pan.get("y2") if se.get("y_axis") == "y2" and pan.get("y2") else ay
+            y0, y1 = ya.get("lim") or [0, 1]
+            logy = ya.get("scale") == "log"
             c = _e((se.get("style") or {}).get("color") or PALETTE[si % len(PALETTE)])
             rows = [r for r in range(n) if data["series"][r] == si]
             mark = se.get("mark")

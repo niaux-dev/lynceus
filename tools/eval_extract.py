@@ -150,6 +150,18 @@ def bar_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return [{"name": g, "bars": dict(zip(d["categories"], v))} for g, v in d["groups"].items()]
 
 
+def twin_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """Table with x, "left", "right": a line on the left y axis and one on the right (second)
+    y axis, named by their quantities (the legend labels, when a legend is drawn)."""
+    with open(bundle / truth["figure"]["data"], newline="") as f:
+        rows = list(csv.DictReader(f))
+    y2 = spec["extra"]["y2"]
+    return [{"name": spec["y"]["quantity"]["name"], "y2": False,
+             "points": [{"x": _num(r["x"]), "y": _num(r["left"])} for r in rows]},
+            {"name": y2["quantity"]["name"], "y2": True, "y_axis": y2,
+             "points": [{"x": _num(r["x"]), "y": _num(r["right"])} for r in rows]}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -160,6 +172,7 @@ TRUTH = {
     "profile": profile_truth,
     "ratio": ratio_truth,
     "bar": bar_truth,
+    "twin_y": twin_truth,
 }
 
 
@@ -235,10 +248,18 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
         res["error"] = True
         res["max_err"] = 1.0
         return res
-    got = {s["label"]: s for p in ext["panels"] for s in p["series"]}
+    every = [s for p in ext["panels"] for s in p["series"]]
+    got = {s["label"]: s for s in every}
     if len(series_truth) == 1 and list(got) == [None]:
         # one series without a legend entry
         got = {series_truth[0]["name"]: got[None]}
+    if any("y2" in st for st in series_truth) and all(s["label"] is None for s in every):
+        # no legend: the series of each y axis
+        got = {}
+        for st in series_truth:
+            hits = [s for s in every if bool(s.get("y2")) == st["y2"]]
+            if len(hits) == 1:
+                got[st["name"]] = hits[0]
     names = {s["name"] for s in series_truth}
     res["spurious"] = sum(1 for k in got if k not in names)
     if any("bars" in st for st in series_truth):

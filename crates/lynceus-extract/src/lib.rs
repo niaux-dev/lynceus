@@ -29,6 +29,7 @@ pub mod ratio;
 pub mod registry;
 pub mod scatter;
 pub mod shapes;
+pub mod twin_y;
 
 use lynceus_layout::{Axis, Calibration, Frame, Layout, Scale, Side, Style, style_of};
 use lynceus_scene::{Scene, Source};
@@ -62,6 +63,9 @@ pub struct Panel {
     pub frame: usize,
     pub x: AxisInfo,
     pub y: AxisInfo,
+    /// Second y axis (on the right), for series drawn against it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y2: Option<AxisInfo>,
     pub series: Vec<Series>,
 }
 
@@ -98,6 +102,9 @@ pub struct Series {
     /// Bars over the categories of a categorical axis (bar charts).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bars: Vec<BarValue>,
+    /// The values are on the panel's second y axis.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub y2: bool,
 }
 
 /// One bar: its category and value (a stacked bar's own part, not the running sum).
@@ -233,6 +240,23 @@ impl Mapper {
             shared([Side::Bottom, Side::Top], 0, 2)?,
             shared([Side::Left, Side::Right], 1, 3)?,
         )
+    }
+
+    /// The same x mapping with the frame's right y axis, when the y axis in use is the left
+    /// one and the right one is labelled on its own (a second y axis, not a mirror).
+    pub fn second_y(&self, frame: &Frame) -> Option<Mapper> {
+        if self.y_axis.side != Side::Left {
+            return None;
+        }
+        let a = frame
+            .axes
+            .iter()
+            .find(|a| a.side == Side::Right && calibration(a).is_some())?;
+        Some(Mapper {
+            y: calibration(a)?,
+            y_axis: axis_info(a, frame.bbox)?,
+            ..self.clone()
+        })
     }
 
     fn from_axes(frame: &Frame, x: &Axis, y: &Axis) -> Option<Mapper> {
@@ -503,12 +527,14 @@ pub fn frame_panels(
                 bins: f.bins,
                 band: f.band,
                 bars: f.bars,
+                y2: false,
             })
             .collect();
         out.panels.push(Panel {
             frame: frame.id,
             x: map.x_axis.clone(),
             y: map.y_axis.clone(),
+            y2: None,
             series,
         });
     }
@@ -568,7 +594,11 @@ impl Extraction {
             )
         };
         for p in &self.panels {
-            s += &format!("panel frame={} x={} y={}\n", p.frame, ax(&p.x), ax(&p.y));
+            s += &format!("panel frame={} x={} y={}", p.frame, ax(&p.x), ax(&p.y));
+            if let Some(y2) = &p.y2 {
+                s += &format!(" y2={}", ax(y2));
+            }
+            s.push('\n');
             for se in &p.series {
                 let st = &se.style;
                 let mut n = format!("n={}", se.points.len());
@@ -580,6 +610,9 @@ impl Extraction {
                 }
                 if !se.bars.is_empty() {
                     n += &format!(" bars={}", se.bars.len());
+                }
+                if se.y2 {
+                    n += " y2";
                 }
                 s += &format!(
                     "  series {:?} {n} stroke={} dash={:?} fill={} marker={}\n",

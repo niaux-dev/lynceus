@@ -21,4 +21,4 @@ One extractor per plot kind and input type.
 | `profile` | profile histogram (mean of y per x bin) | available | planned |  | `profile/errorbar` |
 | `ratio` | data over prediction with a ratio panel | available | planned |  | `ratio/panels` |
 | `scatter` | 1-3 groups of x/y points | available | planned |  | `scatter/markers` |
-| `twin_y` | two quantities on left and right y axes | planned | planned |  |  |
+| `twin_y` | two quantities on left and right y axes | available | planned |  | `twin_y/lines` |
