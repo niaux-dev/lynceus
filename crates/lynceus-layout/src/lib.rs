@@ -236,13 +236,27 @@ pub fn layout(scene: &Scene) -> Layout {
         if !frames[f].clips.is_empty() {
             continue;
         }
+        // a handle is drawn in one go: what lies between its first and last primitive is
+        // part of it (the error bar arms of a ROOT "lep" handle)
         let mut out: std::collections::BTreeSet<usize> = l
             .entries
             .iter()
-            .flat_map(|e| e.handle.iter().copied())
+            .filter_map(|e| Some((*e.handle.iter().min()?, *e.handle.iter().max()?)))
+            .flat_map(|(a, b)| a..=b)
+            .filter(|z| frames[f].data.contains(z))
             .collect();
         if let Some(bz) = l.box_z {
             out.insert(bz);
+            // the box may be painted twice (fill, then outline), as one shape
+            if let Primitive::Path { segs, .. } = &scene.primitives[bz] {
+                for z in &frames[f].data {
+                    if let Primitive::Path { segs: s2, .. } = &scene.primitives[*z]
+                        && s2 == segs
+                    {
+                        out.insert(*z);
+                    }
+                }
+            }
             if let Some(bb) = bbox_of(&scene.primitives[bz]) {
                 // drawn after the box and inside it (data under the legend stays data)
                 for z in frames[f].data.iter().filter(|z| **z > bz) {
@@ -1095,6 +1109,13 @@ pub fn style_of(scene: &Scene, zs: &[usize]) -> Style {
     st
 }
 
+/// Does a legend box `b` hold an entry with bounding box `e`? It must enclose its left edge
+/// and its height; long labels may run past the right edge of a box sized too small (ROOT
+/// sizes the box from its own text estimate), so most but not all of it is enough.
+fn holds(b: [f64; 4], e: [f64; 4]) -> bool {
+    b[0] < e[0] && b[1] < e[1] && b[3] > e[3] && b[2] - e[0] > 0.6 * (e[2] - e[0])
+}
+
 /// Largest drawing-order distance between a legend label and its handle inside unclipped data.
 const HANDLE_Z: usize = 12;
 
@@ -1132,10 +1153,7 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                     segs,
                     ..
                 } if segs.iter().any(|s| matches!(s, Seg::Z))
-                    && bbox[0] < r.bbox[0]
-                    && bbox[1] < r.bbox[1]
-                    && bbox[2] > r.bbox[2]
-                    && bbox[3] > r.bbox[3]
+                    && holds(*bbox, r.bbox)
                     && !frames.iter().any(|f| same_box(f.bbox, *bbox))
                     && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
                 {
@@ -1227,10 +1245,7 @@ fn legends(scene: &Scene, frames: &[Frame], texts: &[TextRun], used: &mut [bool]
                 segs,
                 ..
             } if segs.iter().any(|s| matches!(s, Seg::Z))
-                && bbox[0] < bb[0]
-                && bbox[1] < bb[1]
-                && bbox[2] > bb[2]
-                && bbox[3] > bb[3]
+                && holds(*bbox, bb)
                 && !frames.iter().any(|f| f.bbox == *bbox)
                 && (bbox[2] - bbox[0]) < scene.size[0] * 0.9 =>
             {

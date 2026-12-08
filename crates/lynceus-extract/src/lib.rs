@@ -16,6 +16,7 @@
 //! The input is a [`Scene`], whatever produced it, so a future raster front end that
 //! vectorises an image into a Scene reuses all of this unchanged.
 
+pub mod band;
 pub mod bins;
 pub mod errorbars;
 pub mod hist1d;
@@ -85,6 +86,17 @@ pub struct Series {
     /// Bins, for binned series (histograms).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bins: Vec<Bin>,
+    /// Lower and upper edge of a shaded band around the series (e.g. an uncertainty band).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub band: Vec<BandPoint>,
+}
+
+/// One position of a shaded band: its lower and upper edge at x.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BandPoint {
+    pub x: f64,
+    pub lo: f64,
+    pub hi: f64,
 }
 
 /// One bin of a binned series.
@@ -340,20 +352,28 @@ pub fn assign_labels(layout: &Layout, frame: usize, styles: &[Style]) -> Vec<Opt
 
 // ---------------------------------------------------------------- frames
 
-/// (series z, points, bins, style if not that of its primitives) found in one frame, series
-/// in output order.
-pub type Found = Vec<(Vec<usize>, Vec<Point>, Vec<Bin>, Option<Style>)>;
+/// One series as a reader found it in a frame, before it is labelled from the legend.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Found {
+    /// z of the primitives it was read from.
+    pub z: Vec<usize>,
+    pub points: Vec<Point>,
+    pub bins: Vec<Bin>,
+    pub band: Vec<BandPoint>,
+    /// Style to match legend entries with, if not that of all its primitives.
+    pub style: Option<Style>,
+}
 
-/// What a reader found in one frame, and notes about it.
-pub type Read = (Found, Vec<String>);
+/// What a reader found in one frame (series in output order), and notes about it.
+pub type Read = (Vec<Found>, Vec<String>);
 
 /// Run `read` on every frame with calibrated axes and label the series it finds from the
-/// legend: the common driver of the binned extractors.
+/// legend: the common driver of the extractors.
 pub fn frame_panels(
     e: &dyn Extractor,
     scene: &Scene,
     layout: &Layout,
-    read: fn(&Scene, &Frame, &Mapper) -> Read,
+    read: impl Fn(&Scene, &Frame, &Mapper) -> Read,
 ) -> Result<Extraction, ExtractError> {
     let mut out = Extraction::new(e.kind(), e.name(), scene);
     for frame in &layout.frames {
@@ -365,7 +385,7 @@ pub fn frame_panels(
         if found.is_empty() {
             continue;
         }
-        let used: usize = found.iter().map(|f| f.0.len()).sum();
+        let used: usize = found.iter().map(|f| f.z.len()).sum();
         if frame.data.len() > used {
             out.notes.push(format!(
                 "frame {}: ignored {} primitives",
@@ -375,19 +395,20 @@ pub fn frame_panels(
         }
         let styles: Vec<_> = found
             .iter()
-            .map(|f| f.3.clone().unwrap_or_else(|| series_style(scene, &f.0)))
+            .map(|f| f.style.clone().unwrap_or_else(|| series_style(scene, &f.z)))
             .collect();
         let labels = assign_labels(layout, frame.id, &styles);
         let series = found
             .into_iter()
             .zip(styles)
             .zip(labels)
-            .map(|(((z, points, bins, _), style), label)| Series {
+            .map(|((f, style), label)| Series {
                 label,
                 style,
-                z,
-                points,
-                bins,
+                z: f.z,
+                points: f.points,
+                bins: f.bins,
+                band: f.band,
             })
             .collect();
         out.panels.push(Panel {
@@ -452,11 +473,13 @@ impl Extraction {
             s += &format!("panel frame={} x={} y={}\n", p.frame, ax(&p.x), ax(&p.y));
             for se in &p.series {
                 let st = &se.style;
-                let n = if se.bins.is_empty() {
-                    format!("n={}", se.points.len())
-                } else {
-                    format!("n={} bins={}", se.points.len(), se.bins.len())
-                };
+                let mut n = format!("n={}", se.points.len());
+                if !se.bins.is_empty() {
+                    n += &format!(" bins={}", se.bins.len());
+                }
+                if !se.band.is_empty() {
+                    n += &format!(" band={}", se.band.len());
+                }
                 s += &format!(
                     "  series {:?} {n} stroke={} dash={:?} fill={} marker={}\n",
                     se.label.as_deref().unwrap_or(""),
@@ -474,6 +497,9 @@ impl Extraction {
                         s += " approx";
                     }
                     s.push('\n');
+                }
+                for b in &se.band {
+                    s += &format!("    band {} [{} {}]\n", b.x, b.lo, b.hi);
                 }
                 for pt in &se.points {
                     s += &format!("    {} {}", pt.x, pt.y);

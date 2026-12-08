@@ -91,12 +91,32 @@ def stacked_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return [{"name": n, "edges": d["edges"], "counts": c, "stacked": True} for n, c in d["components"].items()]
 
 
+def band_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """Table with x, per curve "<name>", "<name>:lo", "<name>:hi", optional "points" and
+    "points:err". A curve and its band form one series, under the band's legend label."""
+    with open(bundle / truth["figure"]["data"], newline="") as f:
+        rows = list(csv.DictReader(f))
+    label = spec["extra"]["band_label"]
+    out = []
+    for s in spec["series"]:
+        n = s["name"]
+        out.append({"name": f"{n} ({label})",
+                    "points": [{"x": _num(r["x"]), "y": _num(r[n])} for r in rows],
+                    "band": [{"x": _num(r["x"]), "lo": _num(r[f"{n}:lo"]), "hi": _num(r[f"{n}:hi"])} for r in rows]})
+    if spec["extra"].get("points_name"):
+        out.append({"name": spec["extra"]["points_name"],
+                    "points": [{"x": _num(r["x"]), "y": _num(r["points"]),
+                                "yerr": [_num(r["points:err"])] * 2} for r in rows]})
+    return out
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
     "hist1d": hist_truth,
     "scatter": groups_truth,
     "hist_stacked": stacked_truth,
+    "band": band_truth,
 }
 
 
@@ -193,6 +213,15 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
         if st.get("unordered"):
             res["max_err"] = max(res["max_err"], cloud_err(st["points"], s["points"], xs, ys))
             continue
+        if "band" in st:
+            band = sorted(s.get("band") or [], key=lambda p: p["x"])
+            if len(band) != len(st["band"]):
+                res["max_err"] = 1.0
+                continue
+            for w, h in zip(sorted(st["band"], key=lambda p: p["x"]), band):
+                e = max(_err(h["x"], w["x"], xs["scale"], xs["lim"]), _err(h["lo"], w["lo"], ys["scale"], ys["lim"]),
+                        _err(h["hi"], w["hi"], ys["scale"], ys["lim"]))
+                res["max_err"] = max(res["max_err"], e)
         want = sorted(st["points"], key=lambda p: p["x"])
         have = sorted(s["points"], key=lambda p: p["x"])
         for w, h in zip(want, have):

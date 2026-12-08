@@ -98,6 +98,28 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         for s in &p.series {
             let si = series.len() as i64;
             let name = s.label.clone().unwrap_or_else(|| format!("series {si}"));
+            // a shaded band is its own Mneme series (x, y_lo, y_hi), next to its central curve
+            if !s.band.is_empty() {
+                if !s.points.is_empty() {
+                    let mut ms = mneme::Series::new(&name, "line");
+                    ms.panel = pi;
+                    ms.style = style(s);
+                    series.push(ms);
+                    let li = series.len() as i64 - 1;
+                    for pt in &s.points {
+                        t.push(li, Some(pt.x), None, None, Some(pt.y), None, None);
+                    }
+                }
+                let mut ms = mneme::Series::new(&name, "band");
+                ms.panel = pi;
+                ms.style = style(s);
+                series.push(ms);
+                let bi = series.len() as i64 - 1;
+                for b in &s.band {
+                    t.push_band(bi, b.x, b.lo, b.hi);
+                }
+                continue;
+            }
             // what the series is drawn as, in Mneme's marks
             let mark = if !s.bins.is_empty() {
                 "hist"
@@ -112,7 +134,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             series.push(ms);
             if mark == "hist" {
                 for b in &s.bins {
-                    t.push(si, None, Some(b.lo), Some(b.hi), b.value, None, b.err);
+                    t.push(si, None, Some(b.lo), Some(b.hi), Some(b.value), None, b.err);
                 }
                 let n = s.bins.iter().filter(|b| b.approx).count();
                 if n > 0 {
@@ -120,7 +142,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
                 }
             } else {
                 for pt in &s.points {
-                    t.push(si, Some(pt.x), None, None, pt.y, pt.xerr, pt.yerr);
+                    t.push(si, Some(pt.x), None, None, Some(pt.y), pt.xerr, pt.yerr);
                 }
                 let n = s.points.iter().filter(|p| p.err_partial).count();
                 if n > 0 {
@@ -205,6 +227,8 @@ struct Rows {
     x_lo: Vec<Option<f64>>,
     x_hi: Vec<Option<f64>>,
     y: Vec<Option<f64>>,
+    y_lo: Vec<Option<f64>>,
+    y_hi: Vec<Option<f64>>,
     ex_lo: Vec<Option<f64>>,
     ex_hi: Vec<Option<f64>>,
     ey_lo: Vec<Option<f64>>,
@@ -219,7 +243,7 @@ impl Rows {
         x: Option<f64>,
         lo: Option<f64>,
         hi: Option<f64>,
-        y: f64,
+        y: Option<f64>,
         ex: Option<[f64; 2]>,
         ey: Option<[f64; 2]>,
     ) {
@@ -227,11 +251,20 @@ impl Rows {
         self.x.push(x);
         self.x_lo.push(lo);
         self.x_hi.push(hi);
-        self.y.push(Some(y));
+        self.y.push(y);
+        self.y_lo.push(None);
+        self.y_hi.push(None);
         self.ex_lo.push(ex.map(|e| e[0]));
         self.ex_hi.push(ex.map(|e| e[1]));
         self.ey_lo.push(ey.map(|e| e[0]));
         self.ey_hi.push(ey.map(|e| e[1]));
+    }
+
+    /// A row of a band: lower and upper edge at x.
+    fn push_band(&mut self, s: i64, x: f64, lo: f64, hi: f64) {
+        self.push(s, Some(x), None, None, None, None, None);
+        *self.y_lo.last_mut().expect("pushed") = Some(lo);
+        *self.y_hi.last_mut().expect("pushed") = Some(hi);
     }
 
     fn table(self) -> Table {
@@ -244,6 +277,8 @@ impl Rows {
             ("x_lo", self.x_lo),
             ("x_hi", self.x_hi),
             ("y", self.y),
+            ("y_lo", self.y_lo),
+            ("y_hi", self.y_hi),
             ("ex_lo", self.ex_lo),
             ("ex_hi", self.ex_hi),
             ("ey_lo", self.ey_lo),

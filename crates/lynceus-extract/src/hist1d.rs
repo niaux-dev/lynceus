@@ -11,7 +11,7 @@ use crate::bins::{Step, bin_heights, complete_grid, stairs, straight_vertices, u
 use crate::errorbars::{error_bars, partial};
 use crate::shapes::{colour, marker};
 use crate::{
-    Bin, ExtractError, Extraction, Extractor, Mapper, Point, Read, frame_panels, group_by,
+    Bin, ExtractError, Extraction, Extractor, Found, Mapper, Point, Read, frame_panels, group_by,
 };
 use lynceus_layout::{Frame, Layout, Scale};
 use lynceus_scene::Scene;
@@ -112,7 +112,11 @@ fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     approx: h.is_some_and(|(_, exact)| !exact),
                 })
                 .collect();
-            (zs, vec![], bins, None)
+            Found {
+                z: zs,
+                bins,
+                ..Default::default()
+            }
         })
         .collect();
     (found, notes)
@@ -166,7 +170,12 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         let mut all = zs.clone();
         all.extend(&bars.used);
         all.sort_unstable();
-        out.push((all, points, bins, None));
+        out.push(Found {
+            z: all,
+            points,
+            bins,
+            ..Default::default()
+        });
     }
     (out, vec![])
 }

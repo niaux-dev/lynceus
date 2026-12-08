@@ -298,6 +298,16 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      driver of the binned extractors (`frame_panels`) and the per-bin heights of stairs drawn
      by several primitives (`bins::bin_heights`) moved into the shared tooling. The eval holds
      stacked components to the precision of the drawing: it compares the cumulative sums.
+   - `band` (`band/fill`): filled (or hatched) band polygons; the lower and upper edge at each x
+     are the lowest and highest polygon vertex there. Each band is paired with the stroked
+     polyline inside it (its central curve), preferring its own colour (hatched bands have a
+     pattern, not a colour), and labelled from the legend; data points on top are read with the
+     shared marker reader (`markers::read_markers`). Series carry `band` ({x, lo, hi}); a Mneme
+     item gives the central curve as a `line` series and the band as a `band` series. Layout:
+     legend boxes may be narrower than long labels (ROOT), and everything drawn between a
+     handle's first and last primitive is part of it (the error-bar arms of a ROOT "lep"
+     handle). ROOT leaves out a data point at the upper edge of a log x axis (5 of 100 test
+     figures); it is not drawn, so it cannot be read.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

@@ -17,7 +17,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band"]
 
 
 def on(renderer, kind):
@@ -93,7 +93,8 @@ def test_layout_summary_matches_rust_golden():
 
 # kinds with an extractor, and the extractor their fixture is read by
 EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar", "hist1d": "hist1d/stairs",
-              "scatter": "scatter/markers", "hist_stacked": "hist_stacked/stairs"}
+              "scatter": "scatter/markers", "hist_stacked": "hist_stacked/stairs",
+              "band": "band/fill"}
 AT = "2026-12-08T00:00:00Z"  # fixed creation time (the item id does not depend on it)
 
 
@@ -139,8 +140,12 @@ def test_extract_item_has_the_truth_series(kind, renderer, tmp_path):
     want, have = counts(truth), counts(got)
     if len(want) == len(have) == 1:  # one unlabelled series (no legend)
         assert list(want.values()) == list(have.values())
-    else:
-        assert have == want
+        return
+    for (name, mark), n in want.items():
+        # a series without its own legend entry (a band's central curve) carries the label of
+        # the entry it belongs to, which starts with its name
+        hits = [k for k in have if k == (name, mark)] or [k for k in have if k[1] == mark and k[0].startswith(name)]
+        assert len(hits) == 1 and have[hits[0]] == n, (name, mark)
 
 
 def test_extract_unknown_kind():
@@ -160,7 +165,9 @@ def test_extract_item_is_a_valid_mneme_item(kind, tmp_path):
     assert core["method"]["detail"].startswith("lynceus extractor ")
     item = mneme.read(out)  # verifies the id and the record's log
     assert item.id == d["record"]["id"]
-    n = len(lynceus.extract(bundle(kind) / "figures" / "fig01.pdf", kind)["panels"][0]["series"])
+    series = lynceus.extract(bundle(kind) / "figures" / "fig01.pdf", kind)["panels"][0]["series"]
+    # a band with its central curve is two Mneme series ("line" and "band")
+    n = sum(1 + bool(s.get("band") and s["points"]) for s in series)
     assert len(d["description"]["series"]) == n
 
 
