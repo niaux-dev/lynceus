@@ -1,0 +1,18 @@
+[package]
+name = "lynceus-py"
+description = "Python bindings for Lynceus (PyO3)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "_lynceus"
+crate-type = ["cdylib"]
+
+[dependencies]
+lynceus.workspace = true
+serde_json.workspace = true
+pyo3.workspace = true

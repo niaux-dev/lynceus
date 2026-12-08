@@ -1,0 +1,38 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "scatter",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "marker": "^",
+      "size": 4.0,
+      "alpha": 0.6,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "protons",
+          "color": "#1b9e77"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:e6dd4e2fb50f7818c1e591ef438f3d1f538803d6625aa186b37112196a38cda6",
+    "specs/fig01.json": "sha256:19d78c255ac861089ccdb0f06ffe0855b5597ae21975fbde2a70c55e6f56e785"
+  }
+}

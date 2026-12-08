@@ -1,0 +1,53 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "line",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "marker": "^",
+      "vary_linestyle": true,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "Layout B",
+          "color": "#1b9e77",
+          "linestyle": "-"
+        },
+        {
+          "name": "Layout D",
+          "color": "#d95f02",
+          "linestyle": "--"
+        },
+        {
+          "name": "test beam",
+          "color": "#7570b3",
+          "linestyle": "-."
+        },
+        {
+          "name": "single electrons",
+          "color": "#e7298a",
+          "linestyle": ":"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:c3e292916a36d712fda19a2ae01cb3a2d2ee2403f78b39b6d9c7cf98059a0136",
+    "specs/fig01.json": "sha256:87b5ff787a97f952e0bc80a1103cb2bc4c77baa9c4cf769ba4d41fa768c910da"
+  }
+}

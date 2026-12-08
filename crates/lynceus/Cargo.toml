@@ -1,0 +1,17 @@
+[package]
+name = "lynceus"
+description = "Deterministic extraction of the numbers behind plots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lynceus-scene.workspace = true
+lynceus-pdf.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+sha2.workspace = true

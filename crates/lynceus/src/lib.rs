@@ -1,0 +1,76 @@
+//! Lynceus: deterministic extraction of the numbers behind plots.
+//!
+//! This facade is what an orchestrator links against. Milestone 1 provides the Scene layer
+//! ([`scene`]) and the extractor inventory ([`inventory`]); layout and the per-kind extractors
+//! follow (see PLAN.md).
+
+use std::path::Path;
+
+use sha2::{Digest, Sha256};
+
+pub use lynceus_scene::{self as ir, Primitive, Scene};
+
+mod inventory;
+pub use inventory::{Inventory, KindStatus, Status, inventory};
+
+/// Version of this library, written into every output.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Options for reading a figure.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// Page index (0-based) for multi-page inputs.
+    pub page: usize,
+}
+
+/// Errors, each with a stable machine-readable [`Error::code`].
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("cannot read {path}: {source}")]
+    Io {
+        path: String,
+        source: std::io::Error,
+    },
+    #[error("unsupported input format (expected a PDF; SVG support is planned)")]
+    UnsupportedFormat,
+    #[error(transparent)]
+    Pdf(#[from] lynceus_pdf::PdfError),
+}
+
+impl Error {
+    /// Stable error code for JSON outputs and exit statuses.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Error::Io { .. } => "io",
+            Error::UnsupportedFormat => "unsupported_format",
+            Error::Pdf(lynceus_pdf::PdfError::Load(_)) => "pdf_load",
+            Error::Pdf(lynceus_pdf::PdfError::PageOutOfRange { .. }) => "page_out_of_range",
+        }
+    }
+}
+
+/// "sha256:<hex>" of some bytes.
+pub fn sha256(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    format!("sha256:{hex}")
+}
+
+/// Read a figure (PDF for now) into a [`Scene`].
+pub fn scene(bytes: &[u8], opts: &Options) -> Result<Scene, Error> {
+    if bytes.starts_with(b"%PDF") {
+        Ok(lynceus_pdf::read_pdf(bytes, opts.page, sha256(bytes))?)
+    } else {
+        Err(Error::UnsupportedFormat)
+    }
+}
+
+/// [`scene`] for a file on disk.
+pub fn scene_file(path: impl AsRef<Path>, opts: &Options) -> Result<Scene, Error> {
+    let path = path.as_ref();
+    let bytes = std::fs::read(path).map_err(|source| Error::Io {
+        path: path.display().to_string(),
+        source,
+    })?;
+    scene(&bytes, opts)
+}

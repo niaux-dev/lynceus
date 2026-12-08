@@ -1,0 +1,52 @@
+//! Python bindings: `lynceus._lynceus`. Functions return JSON strings; the Python package
+//! (`python/lynceus`) turns them into dicts, so Python sees exactly the CLI's JSON.
+
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+
+fn to_py(e: lynceus::Error) -> PyErr {
+    PyValueError::new_err(format!("[{}] {}", e.code(), e))
+}
+
+/// Scene of a figure file as JSON (schema lynceus/scene/1).
+#[pyfunction]
+#[pyo3(signature = (path, page=0))]
+fn scene_json(path: &str, page: usize) -> PyResult<String> {
+    lynceus::scene_file(path, &lynceus::Options { page })
+        .map(|s| s.to_json())
+        .map_err(to_py)
+}
+
+/// Scene of in-memory figure bytes as JSON.
+#[pyfunction]
+#[pyo3(signature = (data, page=0))]
+fn scene_json_bytes(data: &[u8], page: usize) -> PyResult<String> {
+    lynceus::scene(data, &lynceus::Options { page })
+        .map(|s| s.to_json())
+        .map_err(to_py)
+}
+
+/// Scene of a figure file as the line-oriented text dump (one line per primitive).
+#[pyfunction]
+#[pyo3(signature = (path, page=0))]
+fn scene_text(path: &str, page: usize) -> PyResult<String> {
+    lynceus::scene_file(path, &lynceus::Options { page })
+        .map(|s| s.to_text())
+        .map_err(to_py)
+}
+
+/// Extractor inventory as JSON.
+#[pyfunction]
+fn inventory_json() -> String {
+    serde_json::to_string(&lynceus::inventory()).expect("inventory serialises")
+}
+
+#[pymodule]
+fn _lynceus(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add("__version__", lynceus::VERSION)?;
+    m.add_function(wrap_pyfunction!(scene_json, m)?)?;
+    m.add_function(wrap_pyfunction!(scene_json_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(scene_text, m)?)?;
+    m.add_function(wrap_pyfunction!(inventory_json, m)?)?;
+    Ok(())
+}

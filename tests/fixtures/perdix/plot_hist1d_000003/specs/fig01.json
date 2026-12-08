@@ -1,0 +1,56 @@
+{
+  "id": "fig01",
+  "kind": "hist1d",
+  "x": {
+    "quantity": {
+      "name": "deposited charge",
+      "symbol": "Q",
+      "unit": "ke",
+      "lo": 0.0,
+      "hi": 60.0,
+      "log": false
+    },
+    "label": "Q [ke]",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      60.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 363.0,
+      "log": false
+    },
+    "label": "Entries / 2.4 ke",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      418.45
+    ]
+  },
+  "series": [
+    {
+      "name": "single muons",
+      "generator": {
+        "shape": "gauss_on_exp",
+        "mu": 0.5818153592990455,
+        "sigma": 0.0588875820326388,
+        "frac": 0.33871881031678197,
+        "tau": 0.36648113065097565,
+        "n_generated": 3350
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    4.5,
+    3.5
+  ],
+  "title": null,
+  "extra": {}
+}

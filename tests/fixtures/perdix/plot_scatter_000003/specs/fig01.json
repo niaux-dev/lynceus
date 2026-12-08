@@ -1,0 +1,60 @@
+{
+  "id": "fig01",
+  "kind": "scatter",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "linear",
+    "lim": [
+      5.0398095000000005,
+      10.647180500000001
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "relative momentum resolution",
+      "symbol": "sigma(pT)/pT",
+      "unit": "%",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "sigma(pT)/pT [%]",
+    "scale": "linear",
+    "lim": [
+      0.36150200000000005,
+      10.752938
+    ]
+  },
+  "series": [
+    {
+      "name": "protons",
+      "generator": {
+        "n": 960,
+        "mean": [
+          7.8548059318468635,
+          5.624974333204213
+        ],
+        "sigma": [
+          0.8492448781972812,
+          1.4711452620991945
+        ],
+        "rho": 0.8987215839419714
+      }
+    }
+  ],
+  "legend_loc": "lower right",
+  "figsize": [
+    4.5,
+    4.5
+  ],
+  "title": null,
+  "extra": {}
+}

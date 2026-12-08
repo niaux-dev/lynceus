@@ -1,0 +1,48 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "markers",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 9.0,
+      "grid": true,
+      "capsize": 2.0,
+      "open_markers": false,
+      "legend_frame": false,
+      "series": [
+        {
+          "name": "pitch 25 um",
+          "color": "#1b9e77",
+          "marker": "o"
+        },
+        {
+          "name": "Layout B",
+          "color": "#d95f02",
+          "marker": "s"
+        },
+        {
+          "name": "single electrons",
+          "color": "#7570b3",
+          "marker": "^"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:df5f83849d848a741a9feaa231d973fec9894d643e28d88e47c8a212fc0376e6",
+    "specs/fig01.json": "sha256:c5e64e798baeba5918fb50201f5b9677ca61a122e165c6b89bdb375a33f44c8c"
+  }
+}
