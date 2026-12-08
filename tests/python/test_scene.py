@@ -17,7 +17,7 @@ KINDS = ["line", "markers", "hist1d", "scatter"]
 # the same test figures drawn by matplotlib and by ROOT: (fixture folder, golden suffix)
 RENDERERS = {"matplotlib": (FIXTURES, ""), "root": (FIXTURES.parent / "perdix-root", "_root")}
 # kinds whose extractors are verified on ROOT-drawn figures too (all, eventually)
-ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar"]
+ROOT_KINDS = ["line", "markers", "hist1d", "scatter", "hist_stacked", "band", "profile", "ratio", "bar", "twin_y"]
 
 
 def on(renderer, kind):
@@ -95,7 +95,8 @@ def test_layout_summary_matches_rust_golden():
 EXTRACTORS = {"line": "line/polyline", "markers": "markers/errorbar", "hist1d": "hist1d/stairs",
               "scatter": "scatter/markers", "hist_stacked": "hist_stacked/stairs",
               "band": "band/fill", "profile": "profile/errorbar",
-              "ratio": "ratio/panels", "bar": "bar/rect"}
+              "ratio": "ratio/panels", "bar": "bar/rect",
+              "twin_y": "twin_y/lines"}
 AT = "2026-12-08T00:00:00Z"  # fixed creation time (the item id does not depend on it)
 
 
@@ -135,18 +136,20 @@ def test_extract_item_has_the_truth_series(kind, renderer, tmp_path):
     got = mneme.read(tmp_path / "x.mneme.json")
 
     def counts(item):
-        names = [(s["name"], s["mark"], s.get("panel", 0)) for s in item.description["series"]]
+        names = [(s["name"], s["mark"], s.get("panel", 0), s.get("y_axis", "y"))
+                 for s in item.description["series"]]
         return {names[i]: n for i, n in sorted(Counter(item.data["series"]).items())}
 
     want, have = counts(truth), counts(got)
-    for (name, mark, panel), n in want.items():
+    for (name, mark, panel, y_axis), n in want.items():
         hits = [k for k in have if k[:2] == (name, mark)]
         # a series without its own legend entry (a band's central curve) carries the label of
         # the entry it belongs to, which starts with its name
         hits = hits or [k for k in have if k[1] == mark and k[0].startswith(name)]
-        # an unlabelled series (no legend): the only one of its mark in its panel on both sides
-        if not hits and [k[1:] for k in want].count((mark, panel)) == 1:
-            hits = [k for k in have if k[1:] == (mark, panel)]
+        # an unlabelled series (no legend): the only one of its mark in its panel (and on its
+        # y axis) on both sides
+        if not hits and [k[1:] for k in want].count((mark, panel, y_axis)) == 1:
+            hits = [k for k in have if k[1:] == (mark, panel, y_axis)]
         assert len(hits) == 1 and have[hits[0]] == n, (name, mark)
 
 

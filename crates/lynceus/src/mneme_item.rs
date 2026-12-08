@@ -99,6 +99,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         panels.push(mneme::Panel {
             x: axis(px),
             y: axis(py),
+            y2: p.y2.as_ref().map(axis),
             ..Default::default()
         });
         for s in &p.series {
@@ -140,13 +141,16 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             // what the series is drawn as, in Mneme's marks
             let mark = if !s.bins.is_empty() {
                 "hist"
-            } else if x.kind == "line" {
+            } else if x.kind == "line" || x.kind == "twin_y" {
                 "line"
             } else {
                 "markers"
             };
             let mut ms = mneme::Series::new(&name, mark);
             ms.panel = pi;
+            if s.y2 {
+                ms.y_axis = "y2".into();
+            }
             ms.style = style(s);
             series.push(ms);
             if mark == "hist" {

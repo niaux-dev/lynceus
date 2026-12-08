@@ -6,7 +6,7 @@ use crate::{
     ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels, group_by,
     series_style,
 };
-use lynceus_layout::Layout;
+use lynceus_layout::{Layout, Style};
 use lynceus_scene::{Primitive, Scene};
 
 /// "line/polyline": stroked polylines (any dash), markers at vertices.
@@ -38,6 +38,7 @@ impl Extractor for Polyline {
                     frame: frame.id,
                     x: map.x_axis.clone(),
                     y: map.y_axis.clone(),
+                    y2: None,
                     series,
                 });
             }
@@ -84,6 +85,44 @@ fn read_frame(
     data: &[usize],
     map: &Mapper,
 ) -> (Vec<Series>, usize) {
+    let (found, ignored) = find_lines(scene, layout, frame, data);
+    let series = found
+        .into_iter()
+        .map(|l| Series {
+            label: l.label,
+            style: l.style,
+            z: l.z,
+            points: l
+                .page
+                .into_iter()
+                .map(|p| Point::new(map.data(p)))
+                .collect(),
+            bins: vec![],
+            band: vec![],
+            bars: vec![],
+            y2: false,
+        })
+        .collect();
+    (series, ignored)
+}
+
+/// One line series as drawn, before its points are mapped to data.
+pub struct PageLine {
+    pub z: Vec<usize>,
+    /// Vertices (or marker centres) in page coordinates.
+    pub page: Vec<[f64; 2]>,
+    pub style: Style,
+    pub label: Option<String>,
+}
+
+/// The line series among `data` (polylines with the markers on them, or markers alone), in
+/// drawing order, labelled from the legend; and how many primitives were left over.
+pub fn find_lines(
+    scene: &Scene,
+    layout: &Layout,
+    frame: usize,
+    data: &[usize],
+) -> (Vec<PageLine>, usize) {
     let prim = |z: usize| &scene.primitives[z];
     let line_key = |z: usize| -> Option<LineKey> {
         let Primitive::Path {
@@ -147,19 +186,16 @@ fn read_frame(
 
     let styles: Vec<_> = found.iter().map(|f| series_style(scene, &f.1)).collect();
     let labels = assign_labels(layout, frame, &styles);
-    let series = found
+    let lines = found
         .into_iter()
         .zip(styles)
         .zip(labels)
-        .map(|(((_, z, pts), style), label)| Series {
-            label,
-            style,
+        .map(|(((_, z, page), style), label)| PageLine {
             z,
-            points: pts.into_iter().map(|p| Point::new(map.data(p))).collect(),
-            bins: vec![],
-            band: vec![],
-            bars: vec![],
+            page,
+            style,
+            label,
         })
         .collect();
-    (series, data.len() - used)
+    (lines, data.len() - used)
 }

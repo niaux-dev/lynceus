@@ -336,6 +336,11 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      runs: the glyph drawn next continues a run first, and a number does not go on after its
      exponent (colliding tick labels). One figure in 100 has category labels that run into
      each other ("timingluminosity"); it is not read.
+   - `twin_y` (`twin_y/lines`): line series over one x axis, each against the left or the
+     right y axis (`Mapper::second_y`, `Panel.y2`, `Series.y2`; Mneme `y2` axis and
+     `y_axis: "y2"`). The series are the line reader's (`line::find_lines`). Which axis a
+     series belongs to: the axis whose text (tick labels, title) has the series' colour, else
+     the drawing order (the left axis' plot is drawn first).
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 
