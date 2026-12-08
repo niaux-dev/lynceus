@@ -7,8 +7,8 @@
 //! way the upper outline of each colour is a cumulative sum; sorted from low to high, the
 //! differences of consecutive outlines are the components' own counts.
 
-use crate::bins::{Step, bin_heights, complete_grid, stairs, straight_vertices, unique_sorted};
-use crate::hist1d::{ranges, x_span};
+use crate::bins::{Step, bin_heights, stairs, stairs_grid, straight_vertices};
+use crate::hist1d::{baseline, ranges, x_span};
 use crate::shapes::hidden;
 use crate::{
     Bin, ExtractError, Extraction, Extractor, Found, Mapper, Read, frame_panels, group_by,
@@ -80,16 +80,20 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .flat_map(|z| straight_vertices(prim(*z)).expect("checked"))
         .map(|p| p[0])
         .collect();
-    let edges = complete_grid(&unique_sorted(xs), log_y.then(|| x_span(map)));
+    let parts_of = |zs: &[usize]| -> Vec<Vec<Step>> {
+        zs.iter()
+            .map(|z| stairs(&straight_vertices(prim(*z)).expect("checked")).expect("checked"))
+            .collect()
+    };
+    let all_parts: Vec<Vec<Step>> = groups.iter().flat_map(|(_, zs)| parts_of(zs)).collect();
+    // equal or variable bins, from all components' outlines together
+    let grid = stairs_grid(xs, &all_parts, baseline(map), log_y.then(|| x_span(map)));
+    let edges = grid.edges;
     // per colour: the top of its areas in each bin (page y), and whether it is exact
     let mut tops: Vec<Outline> = groups
         .into_iter()
         .map(|(colour, zs)| {
-            let parts: Vec<Vec<Step>> = zs
-                .iter()
-                .map(|z| stairs(&straight_vertices(prim(*z)).expect("checked")).expect("checked"))
-                .collect();
-            let h = bin_heights(&edges, &parts);
+            let h = bin_heights(&edges, &parts_of(&zs));
             (colour, zs, h)
         })
         .collect();
@@ -114,7 +118,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             .enumerate()
             .map(|(i, e)| {
                 let top = h[i].map_or(below[i], |(y, _)| map.y_value(y));
-                let exact = h[i].is_none_or(|(_, ex)| ex);
+                let exact = h[i].is_none_or(|(_, ex)| ex) && !grid.guessed[i];
                 if !exact {
                     approx.push(i);
                 }
