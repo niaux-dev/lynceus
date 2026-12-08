@@ -40,6 +40,9 @@ impl Extractor for Stairs {
     }
 }
 
+/// One colour: its fill colour, primitives, and top per bin (page y, exact).
+type Outline = (String, Vec<usize>, Vec<Option<(f64, bool)>>);
+
 fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
     let prim = |z: usize| &scene.primitives[z];
     let is_stairs = |z: usize| {
@@ -78,7 +81,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .collect();
     let edges = complete_grid(&unique_sorted(xs), log_y.then(|| x_span(map)));
     // per colour: the top of its areas in each bin (page y), and whether it is exact
-    let mut tops: Vec<(String, Vec<usize>, Vec<Option<(f64, bool)>>)> = groups
+    let mut tops: Vec<Outline> = groups
         .into_iter()
         .map(|(colour, zs)| {
             let parts: Vec<Vec<Step>> = zs
