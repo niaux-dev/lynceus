@@ -73,7 +73,14 @@ pub fn read_markers(
             .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
             .collect();
         let found_bars = if bars != ErrorBars::No {
-            error_bars(scene, zs, &centres, Some(colour))
+            // bars in the markers' colour; else bars of any colour through the centres
+            // (ROOT draws a histogram's markers and error bars in different colours)
+            let own = error_bars(scene, zs, &centres, Some(colour));
+            if own.used.is_empty() {
+                error_bars(scene, zs, &centres, None)
+            } else {
+                own
+            }
         } else {
             Bars {
                 y: vec![None; centres.len()],

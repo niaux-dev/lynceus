@@ -24,6 +24,7 @@ pub mod hist_stacked;
 pub mod line;
 pub mod markers;
 pub mod profile;
+pub mod ratio;
 pub mod registry;
 pub mod scatter;
 pub mod shapes;
@@ -186,16 +187,39 @@ pub struct Mapper {
 impl Mapper {
     /// Bottom (else top) x axis and left (else right) y axis, both calibrated.
     pub fn for_frame(frame: &Frame) -> Option<Mapper> {
-        let pick = |sides: [Side; 2]| {
-            sides.iter().find_map(|s| {
-                frame
-                    .axes
+        Mapper::from_axes(
+            frame,
+            pick(frame, [Side::Bottom, Side::Top])?,
+            pick(frame, [Side::Left, Side::Right])?,
+        )
+    }
+
+    /// As [`Mapper::for_frame`], but an axis without tick labels is taken from another frame
+    /// of the layout that spans the same range on the page: stacked panels share their x
+    /// axis (labelled on the lowest panel only), panels side by side their y axis.
+    pub fn for_frame_in(layout: &Layout, frame: &Frame) -> Option<Mapper> {
+        let same = |a: f64, b: f64| (a - b).abs() < 0.5;
+        let shared = |sides: [Side; 2], lo: usize, hi: usize| {
+            pick(frame, sides).or_else(|| {
+                layout
+                    .frames
                     .iter()
-                    .find(|a| a.side == *s && a.calibration.is_some() && a.lim.is_some())
+                    .filter(|f| {
+                        f.id != frame.id
+                            && same(f.bbox[lo], frame.bbox[lo])
+                            && same(f.bbox[hi], frame.bbox[hi])
+                    })
+                    .find_map(|f| pick(f, sides))
             })
         };
-        let x = pick([Side::Bottom, Side::Top])?;
-        let y = pick([Side::Left, Side::Right])?;
+        Mapper::from_axes(
+            frame,
+            shared([Side::Bottom, Side::Top], 0, 2)?,
+            shared([Side::Left, Side::Right], 1, 3)?,
+        )
+    }
+
+    fn from_axes(frame: &Frame, x: &Axis, y: &Axis) -> Option<Mapper> {
         Some(Mapper {
             bbox: frame.bbox,
             x: x.calibration.clone()?,
@@ -243,6 +267,16 @@ impl Mapper {
         let (lo, hi) = (self.x.value(x0.min(x1)), self.x.value(x0.max(x1)));
         [round_sig(v - lo), round_sig(hi - v)]
     }
+}
+
+/// The first calibrated axis of `frame` on one of `sides`.
+fn pick(frame: &Frame, sides: [Side; 2]) -> Option<&Axis> {
+    sides.iter().find_map(|s| {
+        frame
+            .axes
+            .iter()
+            .find(|a| a.side == *s && a.calibration.is_some() && a.lim.is_some())
+    })
 }
 
 fn axis_info(a: &Axis) -> Option<AxisInfo> {
@@ -319,17 +353,15 @@ pub fn style_match(series: &Style, handle: &Style) -> Option<u32> {
 }
 
 /// Legend label of each series style: best-matching entry first, each entry used once.
-/// Legends of `frame` are used, or the only legend of the figure.
+/// Legends of `frame` are used, and legends that belong to no frame.
 pub fn assign_labels(layout: &Layout, frame: usize, styles: &[Style]) -> Vec<Option<String>> {
-    let legends: Vec<_> = if layout.legends.len() == 1 {
-        layout.legends.iter().collect()
-    } else {
-        layout
-            .legends
-            .iter()
-            .filter(|l| l.frame == Some(frame))
-            .collect()
-    };
+    // a legend labels the series of its own frame (in a ratio plot, the main panel's legend
+    // does not name the ratio points); a legend that belongs to no frame labels them all
+    let legends: Vec<_> = layout
+        .legends
+        .iter()
+        .filter(|l| l.frame.is_none_or(|f| f == frame))
+        .collect();
     let entries: Vec<_> = legends.iter().flat_map(|l| &l.entries).collect();
     let mut pairs: Vec<(u32, usize, usize)> = Vec::new(); // (score, series, entry)
     for (si, s) in styles.iter().enumerate() {
@@ -378,7 +410,7 @@ pub fn frame_panels(
 ) -> Result<Extraction, ExtractError> {
     let mut out = Extraction::new(e.kind(), e.name(), scene);
     for frame in &layout.frames {
-        let Some(map) = Mapper::for_frame(frame) else {
+        let Some(map) = Mapper::for_frame_in(layout, frame) else {
             continue;
         };
         let (found, notes) = read(scene, frame, &map);
@@ -421,7 +453,11 @@ pub fn frame_panels(
     }
     if out.panels.is_empty() {
         return Err(
-            if layout.frames.iter().any(|f| Mapper::for_frame(f).is_some()) {
+            if layout
+                .frames
+                .iter()
+                .any(|f| Mapper::for_frame_in(layout, f).is_some())
+            {
                 ExtractError::NoData(format!("{}: nothing of this drawing found", e.name()))
             } else {
                 ExtractError::NoFrame

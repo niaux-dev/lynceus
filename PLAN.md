@@ -313,6 +313,16 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      errors (`markers::ErrorBars::ExpectY`): a point without a vertical bar has an error
      shorter than its marker, which ROOT leaves out, and is flagged `err_partial`. That is most
      ROOT profiles (87 of 100 test figures: means and bins right, errors not drawn).
+   - `ratio` (`ratio/panels`): a main panel over a ratio panel sharing the x axis. Each panel
+     is read on its own (`frame_panels`): stairs with the hist1d reader, then markers with
+     error bars with the shared marker reader (`ErrorBars::ExpectY`). Shared tooling added:
+     `Mapper::for_frame_in` takes the x calibration of a panel without x tick labels from the
+     panel with the same x span; legends label only the series of their own frame; error bars
+     drawn in another colour than the marker (ROOT: #000099 bars, black markers) are found by
+     a second pass without colour. Layout: a grid line must lie at a tick (a full-height error
+     bar is data), and bottom/top tick labels must reach into the frame's x span (the y labels
+     of the panel below are not the x labels of the panel above). ROOT leaves out short error
+     bars as in profiles (86 of 100 test figures, all flagged).
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

@@ -22,6 +22,7 @@ const KINDS: &[(&str, &str)] = &[
     ("hist_stacked", "hist_stacked/stairs"),
     ("band", "band/fill"),
     ("profile", "profile/errorbar"),
+    ("ratio", "ratio/panels"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -33,6 +34,7 @@ const ROOT_KINDS: &[&str] = &[
     "hist_stacked",
     "band",
     "profile",
+    "ratio",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -147,16 +149,18 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
     let panels = got.description["panels"].as_array().unwrap();
     let mut worst: f64 = 0.0;
     let mut below: BTreeMap<i64, (f64, f64)> = BTreeMap::new(); // stacked: running sums per bin
-    let same_mark =
-        |s: &[(String, String, usize)], mark: &str| s.iter().filter(|g| g.1 == mark).count();
-    for (ti, (name, mark, _)) in ts.iter().enumerate() {
+    let same_mark = |s: &[(String, String, usize)], mark: &str, panel: usize| {
+        s.iter().filter(|g| g.1 == mark && g.2 == panel).count()
+    };
+    for (ti, (name, mark, tp)) in ts.iter().enumerate() {
         let gi = gs
             .iter()
             .position(|g| &g.0 == name && &g.1 == mark)
             .or_else(|| {
-                // an unlabelled series (no legend), the only one of its kind on both sides
-                (same_mark(&ts, mark) == 1 && same_mark(&gs, mark) == 1)
-                    .then(|| gs.iter().position(|g| &g.1 == mark))
+                // an unlabelled series (no legend), the only one of its kind in its panel
+                // on both sides
+                (same_mark(&ts, mark, *tp) == 1 && same_mark(&gs, mark, *tp) == 1)
+                    .then(|| gs.iter().position(|g| &g.1 == mark && g.2 == *tp))
                     .flatten()
             })
             .or_else(|| {
@@ -339,6 +343,16 @@ fn profile_matches_truth() {
 #[test]
 fn profile_matches_golden() {
     check_golden("profile");
+}
+
+#[test]
+fn ratio_matches_truth() {
+    check_truth("ratio");
+}
+
+#[test]
+fn ratio_matches_golden() {
+    check_golden("ratio");
 }
 
 #[test]

@@ -57,7 +57,8 @@ pub fn x_span(map: &Mapper) -> [f64; 2] {
     [map.bbox[0], map.bbox[2]]
 }
 
-fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
+/// Stairs outlines and filled stairs areas of a frame, one histogram per colour.
+pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
     // stairs-shaped paths (not markers), grouped by colour
     let groups = group_by(&frame.data, |z| {
         let p = &scene.primitives[z];

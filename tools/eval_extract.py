@@ -128,6 +128,21 @@ def profile_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
     return out
 
 
+def ratio_truth(bundle: Path, truth: dict, spec: dict) -> list[dict]:
+    """JSON with `edges`, `data`, `prediction`, `ratio`, `ratio_err`: the prediction histogram
+    and the data points (bins with data, √N errors) in the main panel, the ratio points (bins
+    with data and a ratio) in the lower panel, which has no legend entry and its own y axis."""
+    d = json.loads((bundle / truth["figure"]["data"]).read_text())
+    ex, e = spec["extra"], d["edges"]
+    centres = [0.5 * (a + b) for a, b in zip(e, e[1:])]
+    data = [{"x": c, "y": n, "yerr": [math.sqrt(n)] * 2} for c, n in zip(centres, d["data"]) if n > 0]
+    ratio = [{"x": c, "y": r, "yerr": [re, re]} for c, n, r, re in zip(centres, d["data"], d["ratio"], d["ratio_err"])
+             if n > 0 and r is not None]
+    return [{"name": ex["prediction_name"], "edges": e, "counts": d["prediction"]},
+            {"name": ex["data_name"], "points": data},
+            {"name": None, "points": ratio, "y_axis": {"scale": "linear", "lim": ex["ratio_axis"]["lim"]}}]
+
+
 TRUTH = {
     "line": columns_truth,
     "markers": columns_truth,
@@ -136,6 +151,7 @@ TRUTH = {
     "hist_stacked": stacked_truth,
     "band": band_truth,
     "profile": profile_truth,
+    "ratio": ratio_truth,
 }
 
 
@@ -145,7 +161,18 @@ def _t(scale: str):
     return (lambda v: math.log10(v) if v > 0 else math.nan) if scale == "log" else (lambda v: v)
 
 
+def _clamp(v: float, lim: list[float]) -> float:
+    lo, hi = min(lim), max(lim)
+    return min(max(v, lo), hi) if math.isfinite(v) else v
+
+
 def _err(got: float, want: float, scale: str, lim: list[float]) -> float:
+    # what lies outside the axis range is not in view (on a log axis, not even drawable at
+    # or below 0): only "beyond this edge" can be read there
+    if scale == "log":
+        lo = min(lim)
+        got, want = (lo if v <= 0 else v for v in (got, want))
+    got, want = _clamp(got, lim), _clamp(want, lim)
     t = _t(scale)
     span = abs(t(lim[1]) - t(lim[0])) or 1.0
     e = abs(t(got) - t(want)) / span
@@ -155,7 +182,10 @@ def _err(got: float, want: float, scale: str, lim: list[float]) -> float:
 def _count_err(got: float, want: float, axis: dict) -> float:
     """Error of a bin content; on a log axis an empty bin must read exactly 0."""
     if axis["scale"] == "log" and (got <= 0 or want <= 0):
-        return 0.0 if got == want == 0 else 1.0
+        # nothing drawn on a log axis reads 0: right if the truth is 0 or below the axis
+        w_hidden = want <= 0 or want < min(axis["lim"])
+        g_hidden = got <= 0 or got < min(axis["lim"])
+        return 0.0 if w_hidden and g_hidden else 1.0
     return _err(got, want, axis["scale"], axis["lim"])
 
 
@@ -202,7 +232,9 @@ def compare(series_truth: list[dict], ext: dict | None, spec: dict) -> dict:
     res["spurious"] = sum(1 for k in got if k not in names)
     xs, ys = spec["x"], spec["y"]
     below_want, below_got = None, None  # running sums of stacked components, in truth order
+    y_main = ys
     for st in series_truth:
+        ys = st.get("y_axis") or y_main  # a series in a panel of its own (ratio panel)
         s = got.get(st["name"])
         if s is None:
             res["max_err"] = 1.0
