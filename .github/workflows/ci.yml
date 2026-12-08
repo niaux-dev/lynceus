@@ -69,7 +69,9 @@ jobs:
       - name: Axis recovery on every test plot kind
         run: python tools/eval_axes.py --seeds 1-50 --out eval/ --check tests/eval/axes-thresholds.json
       - name: Data recovery of every extractor
-        run: python tools/eval_extract.py --seeds 1-100 --out eval/ --check tests/eval/extract-thresholds.json
+        run: >
+          python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery
+          --check tests/eval/extract-thresholds.json
       - uses: actions/upload-artifact@v4
         with:
           name: eval
@@ -90,7 +92,7 @@ jobs:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: pip install .
+      - run: pip install ".[site]"
       - uses: actions/download-artifact@v4
         with:
           name: eval

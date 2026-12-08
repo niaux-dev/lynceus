@@ -132,3 +132,27 @@ def test_extract_hist1d_text_matches_rust_golden():
 def test_extract_unknown_kind():
     with pytest.raises(ValueError, match="unknown_kind"):
         lynceus.extract(bundle("line") / "figures" / "fig01.pdf", "nope")
+
+
+@pytest.mark.parametrize("kind", ["line", "markers", "hist1d"])
+def test_extract_item_is_a_valid_mneme_item(kind, tmp_path):
+    mneme = pytest.importorskip("mneme")
+    out = tmp_path / "x.mneme.json"
+    d = lynceus.extract_item(bundle(kind) / "figures" / "fig01.pdf", kind,
+                             confidentiality="open", out=out, at="2026-12-08T00:00:00Z")
+    core = d["record"]["core"]
+    assert core["stage"] == "extracted"
+    assert core["method"]["name"] == "direct"
+    assert core["method"]["detail"].startswith("lynceus extractor ")
+    item = mneme.read(out)  # verifies the id and the record's log
+    assert item.id == d["record"]["id"]
+    n = len(lynceus.extract(bundle(kind) / "figures" / "fig01.pdf", kind)["panels"][0]["series"])
+    assert len(d["description"]["series"]) == n
+
+
+def test_extract_item_needs_confidentiality():
+    pdf = bundle("line") / "figures" / "fig01.pdf"
+    with pytest.raises(TypeError):
+        lynceus.extract_item(pdf, "line")  # no default: Lynceus cannot know who may see it
+    with pytest.raises(ValueError):
+        lynceus.extract_item(pdf, "line", confidentiality="restricted")  # groups missing

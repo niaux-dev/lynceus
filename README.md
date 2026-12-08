@@ -28,6 +28,11 @@ See [PLAN.md](PLAN.md) for the plan.
   mapping, primitive shapes, error bars, bin grids, series grouping, legend matching).
   Available: `line`, `markers` and `hist1d` (`lynceus extract --kind hist1d`); see
   [docs/extractors.md](docs/extractors.md).
+- **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
+  plot item, the common data format of the Daedalus libraries (`--format mneme`,
+  `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
+  extractor and any approximate bins), the source document's hash and who may see it; the
+  caller must give the confidentiality, since Lynceus cannot know it for a figure.
 
 ## Layout
 
@@ -52,15 +57,18 @@ cargo test                                             # Rust tests on the test 
 cargo run -p lynceus-cli -- scene tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
 cargo run -p lynceus-cli -- layout tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
 cargo run -p lynceus-cli -- extract --kind line tests/fixtures/perdix/plot_line_000003/figures/fig01.pdf --format text
+cargo run -p lynceus-cli -- extract --kind line fig01.pdf --format mneme --confidentiality open --out fig01.mneme.json
 cargo run -p lynceus-cli -- list                       # extractor status per plot kind
 pip install ".[dev]" && pytest                         # Python bindings + tests
-python tools/build_site.py --out _site/                # the site, locally
+pip install ".[site]" && python tools/build_site.py --out _site/   # the site, locally
 ```
 
 ```python
 import lynceus
 scene = lynceus.scene("fig01.pdf")            # dict, same JSON as `lynceus scene`
 data = lynceus.extract("fig01.pdf", "line")    # panels -> series -> points
+item = lynceus.extract_item("fig01.pdf", "line", confidentiality="internal:my-group",
+                            out="fig01.mneme.json")   # Mneme plot item (read with mneme.read)
 ```
 
 ## Testing
@@ -77,5 +85,11 @@ scores Lynceus against their truth; CI runs it on every PR and the site shows th
 ```bash
 pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
 python tools/eval_axes.py --seeds 1-50 --out eval/      # axis recovery per plot kind
-python tools/eval_extract.py --seeds 1-100 --out eval/  # data recovery per extractor
+python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery  # data recovery per extractor
+python tools/build_site.py --out _site/ --eval eval/
 ```
+
+`--gallery` keeps the first test figures of each kind as Mneme items: the generator's truth item
+(stage `generated`) and Lynceus's extraction (stage `extracted`), linked `compared_with` the truth.
+The site shows each pair as [Polyidus](https://github.com/niaux-dev/polyidus) flip cards whose
+back is the item's record.

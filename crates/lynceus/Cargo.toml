@@ -12,6 +12,7 @@ lynceus-scene.workspace = true
 lynceus-pdf.workspace = true
 lynceus-layout.workspace = true
 lynceus-extract.workspace = true
+mneme.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true

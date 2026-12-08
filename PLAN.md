@@ -180,6 +180,22 @@ Input hash, version and parameter hash are there for Ariadne (provenance) later.
 recorded in `params`, stable tie-breaking by z-order, floats serialised with shortest round-trip
 form. A golden test checks byte-identical output on the committed fixtures.
 
+### 5.5 Mneme items (Andi, 2026-12-08)
+
+Everything Lynceus produces for others is also available as a Mneme plot item (`mneme/plot/1`,
+Mneme pinned in `Cargo.toml` to the commit Polyidus uses): `lynceus extract --format mneme
+--confidentiality …`, `lynceus.extract_item(…)`, `lynceus::extract_item_file`. Mapping:
+
+- panels → Mneme panels (axis title, name, unit, scale, limits); series → Mneme series (legend
+  label, mark `line` / `markers` / `hist`, colour, dash, marker); points and bins → the long table
+  (`x`, `y`, `ey_lo`/`ey_hi`, `ex_lo`/`ex_hi`; `x_lo`/`x_hi` for bins).
+- record core: stage `extracted`, method `direct` with detail `lynceus extractor <name>` and, when
+  some bins are approximate, which ones; producer `lynceus <version>`; source = the input
+  document (format, page, sha256).
+- confidentiality is required from the caller (open, internal:<groups>, restricted:<groups>).
+- The evaluation links each extraction `compared_with` the generator's truth item; the site shows
+  both as Polyidus flip cards (record on the back).
+
 ## 6. Evaluation harness (`python/lynceus/eval`)
 
 `lynceus-eval --kind line --seeds 1-1000 --out eval/` (and `--corpus <dir>` for fixed Perdix bundles):

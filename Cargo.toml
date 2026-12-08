@@ -14,6 +14,7 @@ lynceus-scene = { path = "crates/lynceus-scene", version = "0.1.0" }
 lynceus-pdf = { path = "crates/lynceus-pdf", version = "0.1.0" }
 lynceus-layout = { path = "crates/lynceus-layout", version = "0.1.0" }
 lynceus-extract = { path = "crates/lynceus-extract", version = "0.1.0" }
+mneme = { git = "https://github.com/niaux-dev/mneme", rev = "39e3e405740fb761ed763cca6dc4cf3b6629e0bd" }
 lynceus = { path = "crates/lynceus", version = "0.1.0" }
 hayro-interpret = "0.9"
 serde = { version = "1", features = ["derive"] }

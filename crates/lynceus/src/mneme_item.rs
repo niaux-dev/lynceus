@@ -1,0 +1,281 @@
+//! Extractions as Mneme items (the Daedalus common data model, `mneme/plot/1` with a
+//! `mneme/record/1` record): stage `extracted`, method `direct` (values computed from the
+//! figure's own vector drawing through the axis calibration), the input file as source.
+//!
+//! The description says what was drawn (panels, axes, series and their marks) and the data
+//! table holds one row per point or bin, so the item compares directly with any other Mneme
+//! item of the same plot, whoever made it.
+
+use lynceus_extract::{AxisInfo, Extraction, Series};
+use lynceus_layout::Scale;
+use mneme::{Column, ColumnData, Origin, PlotDescription, Table};
+use serde_json::{Value, json};
+
+/// Who may see an extracted item. Lynceus cannot know this for a figure from an unknown
+/// author, so callers always say it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Confidentiality {
+    /// "open", "internal" or "restricted".
+    pub level: String,
+    /// Access groups, required unless the level is "open".
+    pub groups: Vec<String>,
+}
+
+impl Confidentiality {
+    pub fn open() -> Self {
+        Confidentiality {
+            level: "open".into(),
+            groups: vec![],
+        }
+    }
+
+    /// Parse "open" or "<level>:<group>[,<group>...]".
+    pub fn parse(s: &str) -> Result<Self, String> {
+        let (level, groups) = s.split_once(':').unwrap_or((s, ""));
+        let mut groups: Vec<String> = groups
+            .split(',')
+            .map(str::trim)
+            .filter(|g| !g.is_empty())
+            .map(String::from)
+            .collect();
+        groups.sort();
+        groups.dedup();
+        match level {
+            "open" if groups.is_empty() => Ok(Confidentiality::open()),
+            "open" => Err("an open item has no access groups".into()),
+            "internal" | "restricted" if !groups.is_empty() => Ok(Confidentiality {
+                level: level.into(),
+                groups,
+            }),
+            "internal" | "restricted" => Err(format!(
+                "a {level} item needs access groups: {level}:<group>[,<group>...]"
+            )),
+            _ => Err(format!(
+                "confidentiality {level:?}: use open, internal:<groups> or restricted:<groups>"
+            )),
+        }
+    }
+}
+
+/// Options for [`to_item`].
+#[derive(Debug, Clone)]
+pub struct ItemOptions {
+    pub confidentiality: Confidentiality,
+    /// Creation time (RFC 3339 UTC); now if None.
+    pub at: Option<String>,
+    /// Item title.
+    pub title: Option<String>,
+}
+
+/// The extraction as a Mneme plot item.
+pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme::Error> {
+    let mut panels = Vec::new();
+    let mut series = Vec::new();
+    let mut t = Rows::default();
+    let mut approx: Vec<String> = Vec::new();
+    for (pi, p) in x.panels.iter().enumerate() {
+        panels.push(mneme::Panel {
+            x: axis(&p.x),
+            y: axis(&p.y),
+            ..Default::default()
+        });
+        for s in &p.series {
+            let si = series.len() as i64;
+            let name = s.label.clone().unwrap_or_else(|| format!("series {si}"));
+            // what the series is drawn as, in Mneme's marks
+            let mark = if !s.bins.is_empty() {
+                "hist"
+            } else if x.kind == "line" {
+                "line"
+            } else {
+                "markers"
+            };
+            let mut ms = mneme::Series::new(&name, mark);
+            ms.panel = pi;
+            ms.style = style(s);
+            series.push(ms);
+            if mark == "hist" {
+                for b in &s.bins {
+                    t.push(si, None, Some(b.lo), Some(b.hi), b.value, None, b.err);
+                }
+                let n = s.bins.iter().filter(|b| b.approx).count();
+                if n > 0 {
+                    approx.push(format!("{n} bins of {name:?}"));
+                }
+            } else {
+                for pt in &s.points {
+                    t.push(si, Some(pt.x), None, None, pt.y, pt.xerr, pt.yerr);
+                }
+            }
+        }
+    }
+    let desc = PlotDescription::new(&x.kind, panels, series);
+    let mut detail = format!("lynceus extractor {}", x.extractor);
+    if !approx.is_empty() {
+        detail += &format!(
+            "; approximate (drawing merged steps): {}",
+            approx.join(", ")
+        );
+    }
+    let origin = Origin {
+        stage: "extracted".into(),
+        method: Some(json!({"name": "direct", "detail": detail})),
+        producer: json!({"tool": "lynceus", "version": crate::VERSION}),
+        sources: vec![json!({
+            "kind": "document",
+            "format": x.source.format,
+            "page": x.source.page,
+            "sha256": x.source.sha256,
+        })],
+        labels: json!({"confidentiality": {
+            "level": opts.confidentiality.level,
+            "groups": opts.confidentiality.groups,
+        }}),
+        title: opts.title.clone(),
+        by: String::new(),
+        at: opts.at.clone().unwrap_or_else(now),
+    };
+    mneme::plot_item(&desc, t.table(), &origin)
+}
+
+fn axis(a: &AxisInfo) -> mneme::Axis {
+    mneme::Axis {
+        label: a.title.clone().unwrap_or_default(),
+        symbol: a.name.clone(),
+        unit: a.unit.clone(),
+        scale: match a.scale {
+            Scale::Linear => "linear",
+            Scale::Log => "log",
+        }
+        .into(),
+        lim: Some(a.lim),
+        ..Default::default()
+    }
+}
+
+fn style(s: &Series) -> serde_json::Map<String, Value> {
+    let mut m = serde_json::Map::new();
+    if let Some(c) = s.style.stroke.as_ref().or(s.style.fill.as_ref()) {
+        m.insert("color".into(), json!(c));
+    }
+    if !s.style.dash.is_empty() {
+        m.insert("dash".into(), json!(s.style.dash));
+    }
+    if s.style.marker.is_some() {
+        m.insert("marker".into(), json!(true));
+    }
+    m
+}
+
+/// Long-format rows, columns in Mneme's canonical order.
+#[derive(Default)]
+struct Rows {
+    series: Vec<Option<i64>>,
+    x: Vec<Option<f64>>,
+    x_lo: Vec<Option<f64>>,
+    x_hi: Vec<Option<f64>>,
+    y: Vec<Option<f64>>,
+    ex_lo: Vec<Option<f64>>,
+    ex_hi: Vec<Option<f64>>,
+    ey_lo: Vec<Option<f64>>,
+    ey_hi: Vec<Option<f64>>,
+}
+
+impl Rows {
+    #[allow(clippy::too_many_arguments)]
+    fn push(
+        &mut self,
+        s: i64,
+        x: Option<f64>,
+        lo: Option<f64>,
+        hi: Option<f64>,
+        y: f64,
+        ex: Option<[f64; 2]>,
+        ey: Option<[f64; 2]>,
+    ) {
+        self.series.push(Some(s));
+        self.x.push(x);
+        self.x_lo.push(lo);
+        self.x_hi.push(hi);
+        self.y.push(Some(y));
+        self.ex_lo.push(ex.map(|e| e[0]));
+        self.ex_hi.push(ex.map(|e| e[1]));
+        self.ey_lo.push(ey.map(|e| e[0]));
+        self.ey_hi.push(ey.map(|e| e[1]));
+    }
+
+    fn table(self) -> Table {
+        let mut columns = vec![Column {
+            name: "series".into(),
+            data: ColumnData::Int64(self.series),
+        }];
+        for (name, v) in [
+            ("x", self.x),
+            ("x_lo", self.x_lo),
+            ("x_hi", self.x_hi),
+            ("y", self.y),
+            ("ex_lo", self.ex_lo),
+            ("ex_hi", self.ex_hi),
+            ("ey_lo", self.ey_lo),
+            ("ey_hi", self.ey_hi),
+        ] {
+            if v.iter().any(Option::is_some) {
+                columns.push(Column {
+                    name: name.into(),
+                    data: ColumnData::Float64(v),
+                });
+            }
+        }
+        Table { columns }
+    }
+}
+
+/// Current time, RFC 3339 UTC to the second.
+fn now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
+    // civil date from days since 1970-01-01 (Howard Hinnant's algorithm)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn confidentiality_parses() {
+        assert_eq!(
+            Confidentiality::parse("open").unwrap(),
+            Confidentiality::open()
+        );
+        let c = Confidentiality::parse("internal:b,a,a").unwrap();
+        assert_eq!(c.groups, vec!["a", "b"]);
+        assert!(Confidentiality::parse("internal").is_err());
+        assert!(Confidentiality::parse("open:a").is_err());
+        assert!(Confidentiality::parse("secret:a").is_err());
+    }
+
+    #[test]
+    fn now_is_rfc3339() {
+        let n = now();
+        assert_eq!(n.len(), 20);
+        assert!(n.ends_with('Z') && n.starts_with("20"));
+    }
+}

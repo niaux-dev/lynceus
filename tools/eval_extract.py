@@ -167,6 +167,33 @@ def evaluate(bundle: Path, kind: str) -> dict:
     return r
 
 
+def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
+    """Keep one test figure for the site: its image, the generator's truth item, and Lynceus's
+    extracted item linked to it ("compared_with"), both Mneme items."""
+    import shutil
+
+    import mneme
+
+    truth = json.loads((bundle / "truth.json").read_text())
+    fig = truth["figure"]
+    d = out / kind / f"{truth['seed']:06d}"
+    d.mkdir(parents=True, exist_ok=True)
+    shutil.copy(bundle / fig["files"]["raster"], d / "figure.png")
+    t_items = sorted((bundle / "mneme").glob(f"{fig['id']}.mneme.*"))
+    t_id = None
+    if t_items:
+        t = mneme.read(t_items[0])
+        mneme.write(t, d / "truth.mneme.json")
+        t_id = t.id
+    lynceus.extract_item(bundle / fig["files"]["vector"], kind, confidentiality="open",
+                         out=d / "extracted.mneme.json")
+    if t_id:
+        x = mneme.read(d / "extracted.mneme.json").link("compared_with", t_id, by="lynceus-eval")
+        mneme.write(x, d / "extracted.mneme.json")
+    (d / "result.json").write_text(json.dumps({k: result[k] for k in
+                                               ("seed", "ok", "max_err", "flagged", "extractor")}) + "\n")
+
+
 def summarise(results: list[dict]) -> dict:
     def rate(k: int, n: int) -> dict:
         return {"pass": k, "n": n, "rate": round(k / n, 4) if n else 0.0, "ci95": wilson(k, n)}
@@ -216,6 +243,9 @@ def main(argv=None) -> int:
     ap.add_argument("--kinds", default="", help="comma-separated; default: every kind with an extractor")
     ap.add_argument("--out", type=Path, default=Path("eval"))
     ap.add_argument("--check", type=Path, help="thresholds JSON; exit 1 if a kind falls below")
+    ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
+                    "with truth and extracted Mneme items, for the site")
+    ap.add_argument("--gallery-n", type=int, default=3, help="figures per kind for --gallery")
     args = ap.parse_args(argv)
     from perdix.items import generate_plot
 
@@ -226,7 +256,12 @@ def main(argv=None) -> int:
               "seeds": [a, b], "tolerance": TOL, "kinds": {}}
     with tempfile.TemporaryDirectory() as tmp:
         for kind in kinds:
-            results = [evaluate(generate_plot(seed, kind, Path(tmp)), kind) for seed in range(a, b + 1)]
+            results = []
+            for seed in range(a, b + 1):
+                bundle = generate_plot(seed, kind, Path(tmp))
+                results.append(evaluate(bundle, kind))
+                if args.gallery and seed < a + args.gallery_n:
+                    export_example(bundle, kind, results[-1], args.gallery)
             report["kinds"][kind] = summarise(results)
             print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)

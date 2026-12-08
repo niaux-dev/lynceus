@@ -13,7 +13,10 @@ pub use lynceus_layout::{self as layout_ir, Layout};
 pub use lynceus_scene::{self as ir, Primitive, Scene};
 
 mod inventory;
+mod mneme_item;
 pub use inventory::{Inventory, KindStatus, Status, inventory};
+pub use mneme;
+pub use mneme_item::{Confidentiality, ItemOptions, to_item};
 
 /// Version of this library, written into every output.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -39,6 +42,8 @@ pub enum Error {
     Pdf(#[from] lynceus_pdf::PdfError),
     #[error(transparent)]
     Extract(#[from] ExtractError),
+    #[error("mneme: {0}")]
+    Mneme(#[from] mneme::Error),
 }
 
 impl Error {
@@ -50,6 +55,7 @@ impl Error {
             Error::Pdf(lynceus_pdf::PdfError::Load(_)) => "pdf_load",
             Error::Pdf(lynceus_pdf::PdfError::PageOutOfRange { .. }) => "page_out_of_range",
             Error::Extract(e) => e.code(),
+            Error::Mneme(_) => "mneme",
         }
     }
 }
@@ -106,4 +112,14 @@ pub fn extract_file(
     let scene = scene_file(path, opts)?;
     let layout = lynceus_layout::layout(&scene);
     Ok(lynceus_extract::extract(kind, &scene, &layout)?)
+}
+
+/// Extract the data of a plot of `kind` from a file as a Mneme plot item (stage `extracted`).
+pub fn extract_item_file(
+    path: impl AsRef<Path>,
+    kind: &str,
+    opts: &Options,
+    item: &ItemOptions,
+) -> Result<mneme::Item, Error> {
+    Ok(to_item(&extract_file(path, kind, opts)?, item)?)
 }

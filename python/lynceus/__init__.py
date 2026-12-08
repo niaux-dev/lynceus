@@ -17,7 +17,7 @@ import os
 from lynceus import _lynceus
 
 __version__ = _lynceus.__version__
-__all__ = ["__version__", "extract", "extract_text", "inventory", "layout", "layout_summary", "scene", "scene_dump", "scene_text"]
+__all__ = ["__version__", "extract", "extract_item", "extract_text", "inventory", "layout", "layout_summary", "scene", "scene_dump", "scene_text"]
 
 
 def scene(source: str | os.PathLike | bytes, page: int = 0) -> dict:
@@ -55,6 +55,19 @@ def extract(path: str | os.PathLike, kind: str, page: int = 0) -> dict:
 def extract_text(path: str | os.PathLike, kind: str, page: int = 0) -> str:
     """Line-oriented dump of the extraction (same as `lynceus extract --format text`)."""
     return _lynceus.extract_text(os.fspath(path), kind, page)
+
+
+def extract_item(path: str | os.PathLike, kind: str, *, confidentiality: str, page: int = 0,
+                 out: str | os.PathLike | None = None, at: str | None = None) -> dict:
+    """The extraction as a Mneme plot item (stage "extracted", method "direct"), as the parsed
+    Mneme JSON file (keys mneme, record, description, data). `confidentiality` is "open",
+    "internal:<groups>" or "restricted:<groups>" (groups comma-separated); Lynceus cannot know
+    who may see a figure, so it has no default. `out` also writes the item (.mneme.json or
+    .mneme.parquet); read it with `mneme.read`.
+    """
+    text = _lynceus.extract_item_json(os.fspath(path), kind, confidentiality, page,
+                                      None if out is None else os.fspath(out), at)
+    return json.loads(text)
 
 
 def inventory() -> dict:
