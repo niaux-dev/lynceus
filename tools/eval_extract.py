@@ -517,6 +517,8 @@ def compare_cells(series_truth: list[dict], got: dict, ext: dict, spec: dict, re
                 ez = 1.0
             else:
                 ez = max(0.0, t(lo) - t(w), t(w) - t(hi)) / span
+        if max(e, ez) > worst:
+            res["worst"] = {"cell": c, "truth": w}
         worst = max(worst, e, ez)
     res["max_err"] = max(res["max_err"], worst)
     return res
@@ -570,7 +572,7 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
                                                ("seed", "ok", "max_err", "flagged", "extractor")}) + "\n")
 
 
-def keep_failed(bundle: Path, kind: str, out: Path) -> None:
+def keep_failed(bundle: Path, kind: str, out: Path, result: dict | None = None) -> None:
     """Copy a failing test figure's bundle, with Lynceus's extraction of it."""
     import shutil
 
@@ -584,6 +586,11 @@ def keep_failed(bundle: Path, kind: str, out: Path) -> None:
         (d / "extraction.json").write_text(json.dumps(ext, indent=1) + "\n")
     except ValueError as e:
         (d / "extraction.json").write_text(json.dumps({"error": str(e)}) + "\n")
+    # CI logs keep this even where the artifact cannot be fetched
+    summary = lynceus.layout_summary(bundle / truth["figure"]["files"]["vector"])
+    print(f"failed {kind} seed {truth['seed']}: choices {truth['figure'].get('style_choices')}\n  "
+          + "\n  ".join(summary.splitlines()[:8])
+          + (f"\n  worst: {result.get('worst')}" if result and result.get("worst") else ""), file=sys.stderr)
 
 
 def summarise(results: list[dict]) -> dict:
@@ -661,7 +668,7 @@ def main(argv=None) -> int:
                     export_example(bundle, kind, results[-1], args.gallery)
                 failed = sum(1 for r in results if not r["ok"])
                 if not results[-1]["ok"] and failed <= args.keep_failed:
-                    keep_failed(bundle, kind, args.out / "failed")
+                    keep_failed(bundle, kind, args.out / "failed", results[-1])
             report["kinds"][kind] = summarise(results)
             print(f"{kind}: {report['kinds'][kind]['checks']['all']['pass']}/{len(results)}", file=sys.stderr)
     args.out.mkdir(parents=True, exist_ok=True)

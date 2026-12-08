@@ -54,46 +54,49 @@ fn merged(mut stops: Vec<Stop>) -> Vec<Stop> {
 }
 
 /// Colour maps are equal-width levels; an image of one is resampled to whole pixels, which
-/// moves each level boundary by up to a pixel (`step`). If every level spans a whole number
-/// of the typical level width (within a pixel; neighbouring levels of one colour merge), the
-/// boundaries are put back on the equal-width grid.
+/// moves each level boundary by up to a pixel (`step`). The level count is the smallest one
+/// (at least the number of stops; neighbouring levels of one colour merge into one stop) on
+/// whose equal-width grid every stop boundary lies within a pixel; the boundaries are then put
+/// back on that grid. Rounding each stop's width to a typical level width instead fails when
+/// levels are only a little wider than a pixel (runs of one and two pixels).
 fn equal_levels(stops: Vec<Stop>, step: f64) -> Vec<Stop> {
-    if stops.len() < MIN_STOPS {
+    if stops.len() < MIN_STOPS || step <= 0.0 {
         return stops;
     }
     let (lo, hi) = (stops[0].lo, stops[stops.len() - 1].hi);
-    // level width: the strip over the number of levels, each stop one level unless it is
-    // clearly several (twice the width or more), refined once
-    let mut unit = (hi - lo) / stops.len() as f64;
-    let mut k: Vec<f64> = vec![];
-    for _ in 0..2 {
-        k = stops
-            .iter()
-            .map(|s| ((s.hi - s.lo) / unit).round().max(1.0))
-            .collect();
-        unit = (hi - lo) / k.iter().sum::<f64>();
-    }
-    if unit <= 0.0
-        || stops
-            .iter()
-            .zip(&k)
-            .any(|(s, k)| ((s.hi - s.lo) - k * unit).abs() > 1.5 * step)
-    {
+    let len = hi - lo;
+    if len <= 0.0 {
         return stops;
     }
-    let n: f64 = k.iter().sum();
-    let mut at = 0.0;
+    let pixels = (len / step).round() as usize;
+    let fits = |n: usize| -> Option<Vec<usize>> {
+        let mut at = vec![0usize];
+        for s in &stops[..stops.len() - 1] {
+            let x = s.hi - lo;
+            let i = (x * n as f64 / len).round() as usize;
+            if i <= *at.last().unwrap()
+                || i >= n
+                || (x - i as f64 * len / n as f64).abs() > 1.01 * step
+            {
+                return None;
+            }
+            at.push(i);
+        }
+        at.push(n);
+        Some(at)
+    };
+    let Some((n, at)) =
+        (stops.len()..=pixels.max(stops.len())).find_map(|n| fits(n).map(|a| (n, a)))
+    else {
+        return stops;
+    };
     stops
         .into_iter()
-        .zip(k)
-        .map(|(s, k)| {
-            let a = lo + (hi - lo) * at / n;
-            at += k;
-            Stop {
-                lo: a,
-                hi: lo + (hi - lo) * at / n,
-                colour: s.colour,
-            }
+        .enumerate()
+        .map(|(j, s)| Stop {
+            lo: lo + len * at[j] as f64 / n as f64,
+            hi: lo + len * at[j + 1] as f64 / n as f64,
+            colour: s.colour,
         })
         .collect()
 }
@@ -311,4 +314,50 @@ pub fn find(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `n` equal levels resampled (nearest pixel) onto `pixels` pixels of a strip `len` long.
+    fn resampled(n: usize, pixels: usize, len: f64) -> Vec<Stop> {
+        let step = len / pixels as f64;
+        let mut stops: Vec<Stop> = Vec::new();
+        for p in 0..pixels {
+            let level = ((p as f64 + 0.5) * n as f64 / pixels as f64) as usize;
+            let colour = format!("#{level:06x}");
+            match stops.last_mut() {
+                Some(l) if l.colour == colour => l.hi += step,
+                _ => stops.push(Stop {
+                    lo: p as f64 * step,
+                    hi: (p + 1) as f64 * step,
+                    colour,
+                }),
+            }
+        }
+        stops
+    }
+
+    #[test]
+    fn equal_levels_recovers_the_grid() {
+        for (n, pixels) in [
+            (256, 256),
+            (256, 282),
+            (256, 330),
+            (256, 600),
+            (10, 283),
+            (37, 50),
+        ] {
+            let len = 235.0;
+            let stops = equal_levels(resampled(n, pixels, len), len / pixels as f64);
+            assert_eq!(stops.len(), n, "{n} levels on {pixels} pixels");
+            for (i, s) in stops.iter().enumerate() {
+                assert!(
+                    (s.lo - len * i as f64 / n as f64).abs() < 1e-9,
+                    "{n}/{pixels} level {i}"
+                );
+            }
+        }
+    }
 }
