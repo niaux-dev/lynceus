@@ -21,6 +21,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import sys
 import tempfile
 from collections import Counter
@@ -519,6 +520,12 @@ def keep_failed(bundle: Path, kind: str, out: Path, result: dict | None = None) 
     print(f"failed {kind} seed {truth['seed']}: choices {truth['figure'].get('style_choices')}\n  "
           + "\n  ".join(summary.splitlines()[:8])
           + (f"\n  worst: {result.get('worst')}" if result and result.get("worst") else ""), file=sys.stderr)
+    if os.environ.get("LYNCEUS_EVAL_DUMP"):
+        # the failing figure itself, gzip + base64, for runs whose artifacts cannot be fetched
+        import base64
+        import gzip
+        blob = base64.b64encode(gzip.compress((bundle / truth["figure"]["files"]["vector"]).read_bytes())).decode()
+        print(f"pdf {kind} {truth['seed']} {blob}", file=sys.stderr)
 
 
 def summarise(results: list[dict]) -> dict:
