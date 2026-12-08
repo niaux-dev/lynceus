@@ -7,7 +7,7 @@ Made with niaux-dev/perdix at commit `a970f32118e5b65e7afa5f6d3f77ed6a3bd19c8f`:
 for k in line markers hist1d scatter; do perdix plot --kind $k --seed 3 --out tests/fixtures/perdix/; done
 ```
 
-`plot_hist_stacked_000003` and `plot_band_000003` were added later, with Perdix at commit
+`plot_hist_stacked_000003`, `plot_band_000003` and `plot_profile_000003` were added later, with Perdix at commit
 `58200ba24ba71e4a539a89a0b0cc5dbc46fcd6c2` (`perdix plot --kind <kind> --seed 3`).
 
 Each bundle: `truth.json`, `specs/fig01.json`, `mneme/fig01.mneme.*` (the plotted numbers as

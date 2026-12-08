@@ -308,6 +308,11 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      handle's first and last primitive is part of it (the error-bar arms of a ROOT "lep"
      handle). ROOT leaves out a data point at the upper edge of a log x axis (5 of 100 test
      figures); it is not drawn, so it cannot be read.
+   - `profile` (`profile/errorbar`): a marker per bin with the bin as horizontal and the error
+     of the mean as vertical error bar, read by the shared marker reader. A profile always has
+     errors (`markers::ErrorBars::ExpectY`): a point without a vertical bar has an error
+     shorter than its marker, which ROOT leaves out, and is flagged `err_partial`. That is most
+     ROOT profiles (87 of 100 test figures: means and bins right, errors not drawn).
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

@@ -1,0 +1,69 @@
+{
+  "id": "fig01",
+  "kind": "profile",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "linear",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "relative momentum resolution",
+      "symbol": "sigma(pT)/pT",
+      "unit": "%",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "mean sigma(pT)/pT [%]",
+    "scale": "linear",
+    "lim": [
+      0.9331969999999999,
+      8.907713
+    ]
+  },
+  "series": [
+    {
+      "name": "pitch 50 um",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.1541,
+          "b": 0.6962,
+          "c": 0.6997,
+          "w": 0.0754
+        },
+        "spread": 0.49680102780145124
+      }
+    },
+    {
+      "name": "Layout D",
+      "generator": {
+        "shape": "inverse_sqrt",
+        "params": {
+          "a": 0.179,
+          "b": 0.1425
+        },
+        "spread": 1.5382983061744921
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    6.0,
+    3.0
+  ],
+  "title": null,
+  "extra": {}
+}

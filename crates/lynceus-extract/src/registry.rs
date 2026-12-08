@@ -24,6 +24,7 @@ static EXTRACTORS: &[&dyn Extractor] = &[
     &crate::scatter::Markers,
     &crate::hist_stacked::Stairs,
     &crate::band::Fill,
+    &crate::profile::ErrorBar,
 ];
 
 /// All extractors, in the order they are tried.

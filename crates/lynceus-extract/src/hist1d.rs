@@ -133,7 +133,7 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
             .collect();
         let bars = error_bars(scene, &frame.data, &centres, Some(&col));
-        let part = partial(frame, &bars);
+        let part = partial(frame, &bars, false);
         // bin edges from horizontal bars where drawn, else around the centres
         let raw: Vec<f64> = if bars.x.iter().all(Option::is_some) {
             bars.x.iter().flatten().flat_map(|b| [b[0], b[1]]).collect()

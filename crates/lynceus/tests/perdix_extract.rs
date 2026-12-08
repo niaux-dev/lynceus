@@ -21,6 +21,7 @@ const KINDS: &[(&str, &str)] = &[
     ("scatter", "scatter/markers"),
     ("hist_stacked", "hist_stacked/stairs"),
     ("band", "band/fill"),
+    ("profile", "profile/errorbar"),
 ];
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
@@ -31,6 +32,7 @@ const ROOT_KINDS: &[&str] = &[
     "scatter",
     "hist_stacked",
     "band",
+    "profile",
 ];
 
 /// Values count as right within this fraction of the axis span (log10 on log axes).
@@ -134,8 +136,11 @@ fn span(axis: &Value) -> f64 {
     (axis["lim"][1].as_f64().unwrap() - axis["lim"][0].as_f64().unwrap()).abs()
 }
 
-/// Every truth series comes back, row by row, within TOL. Returns the largest error.
-fn compare(truth: &Item, got: &Item, kind: &str, what: &str) -> f64 {
+/// Every truth series comes back, row by row, within TOL. With `partial`, the extraction
+/// flagged error bars as not fully drawn (cut at the frame, or hidden by the marker): an
+/// error may then be missing or shorter than the truth, never longer. Returns the largest
+/// error.
+fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f64 {
     let ts = series_of(truth);
     let gs = series_of(got);
     let stacked = truth.description["extra"]["stacked"] == true;
@@ -179,7 +184,24 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str) -> f64 {
                     "ey_hi" => (ay, w["y"] + wv, get(h, "ey_hi").map(|e| h["y"] + e)),
                     _ => continue,
                 };
-                let gv = gv.unwrap_or_else(|| panic!("{what} {name}: no {col}"));
+                let is_err = col.starts_with('e');
+                let Some(gv) = gv.or_else(|| (partial && is_err).then_some(f64::NAN)) else {
+                    panic!("{what} {name}: no {col}")
+                };
+                if gv.is_nan() {
+                    continue; // not drawn (flagged)
+                }
+                if partial && is_err {
+                    // drawn part: from the value towards the true end, not beyond it
+                    let (c, t) = if col.starts_with("ex") {
+                        (w["x"], v)
+                    } else {
+                        (w["y"], v)
+                    };
+                    let e = (rel(gv, c, axis) - rel(t, c, axis)).max(0.0);
+                    assert!(e < TOL, "{what} {name}: {col} longer than the truth");
+                    continue;
+                }
                 let (v, gv) = if stacked && col == "y" {
                     // stacked components as drawn: cumulative sums
                     let k = (w["x_lo"] * 1e9).round() as i64;
@@ -204,11 +226,17 @@ fn check_truth(kind: &str) {
     for (dir, _) in styles(kind) {
         let x = extract_in(dir, kind);
         assert_eq!(x.extractor, want, "{dir} {kind}: extractor");
+        let partial = x
+            .panels
+            .iter()
+            .flat_map(|p| &p.series)
+            .any(|s| s.points.iter().any(|p| p.err_partial));
         compare(
             &truth_item(dir, kind),
             &item_of(&x),
             kind,
             &format!("{dir} {kind}"),
+            partial,
         );
     }
 }
@@ -301,6 +329,16 @@ fn band_matches_truth() {
 #[test]
 fn band_matches_golden() {
     check_golden("band");
+}
+
+#[test]
+fn profile_matches_truth() {
+    check_truth("profile");
+}
+
+#[test]
+fn profile_matches_golden() {
+    check_golden("profile");
 }
 
 #[test]

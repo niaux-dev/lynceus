@@ -23,6 +23,7 @@ pub mod hist1d;
 pub mod hist_stacked;
 pub mod line;
 pub mod markers;
+pub mod profile;
 pub mod registry;
 pub mod scatter;
 pub mod shapes;

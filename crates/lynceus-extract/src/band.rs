@@ -9,7 +9,7 @@
 
 use crate::bins::{EDGE_TOL, straight_vertices, unique_sorted};
 use crate::line::vertices;
-use crate::markers::read_markers;
+use crate::markers::{ErrorBars, read_markers};
 use crate::shapes::{MARKER_MAX, Shape, hidden, shape};
 use crate::{
     BandPoint, ExtractError, Extraction, Extractor, Found, Mapper, Point, Read, frame_panels,
@@ -254,7 +254,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .copied()
         .filter(|z| !used.contains(z))
         .collect();
-    found.extend(read_markers(scene, frame, map, &rest, true));
+    found.extend(read_markers(scene, frame, map, &rest, ErrorBars::Read));
     if !found.iter().any(|f| !f.band.is_empty()) {
         return (vec![], vec![]);
     }
