@@ -8,7 +8,7 @@ One extractor per plot kind and input type.
 | Kind | Shows | Vector (PDF, SVG) | Raster | Milestone | Extractors |
 |---|---|---|---|---|---|
 | `band` | central curves with shaded uncertainty bands | available | planned |  | `band/fill` |
-| `bar` | bar chart over named categories | planned | planned |  |  |
+| `bar` | bar chart over named categories | available | planned |  | `bar/rect` |
 | `contour` | confidence-region contours of a 2D likelihood | planned | planned |  |  |
 | `hist1d` | one 1D histogram: filled, step or points with sqrt(N) errors | available | planned | M5 | `hist1d/stairs`, `hist1d/points` |
 | `hist2d` | 2D histogram with colour bar | planned | planned |  |  |

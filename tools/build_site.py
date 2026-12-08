@@ -156,7 +156,8 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
     ph = (h - T - B) / np_
     for pi, pan in enumerate(panels):
         ax, ay = pan.get("x", {}), pan.get("y", {})
-        x0, x1 = ax.get("lim") or [0, 1]
+        cats = ax.get("categories") or []
+        x0, x1 = ax.get("lim") or ([-0.5, len(cats) - 0.5] if cats else [0, 1])
         y0, y1 = ay.get("lim") or [0, 1]
         logx, logy = ax.get("scale") == "log", ay.get("scale") == "log"
         top = T + pi * ph
@@ -188,16 +189,24 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                            f'<text x="{L - 5}" y="{yy + 3.5:.1f}" text-anchor="end" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
         if ay.get("label"):
             out.append(f'<text transform="translate(12 {(top + bot) / 2:.1f}) rotate(-90)" text-anchor="middle" fill="#282C30">{_e(ay["label"])}</text>')
-        if pi == np_ - 1:
+        if pi == np_ - 1 and cats:
+            for i, cname in enumerate(cats):
+                out.append(f'<text x="{X(i):.1f}" y="{bot + 13:.1f}" text-anchor="middle" fill="#5F676F">{_e(cname)}</text>')
+        if pi == np_ - 1 and not cats:
             for v in _ticks(x0, x1, logx):
                 xx = X(v)
                 if xx is not None:
                     out.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{bot:.1f}" y2="{bot + 3:.1f}" stroke="#282C30" stroke-width="0.8"/>'
                                f'<text x="{xx:.1f}" y="{bot + 13:.1f}" text-anchor="middle" fill="#5F676F">{_e(_tick_fmt(v))}</text>')
+        if pi == np_ - 1:
             if ax.get("label"):
                 out.append(f'<text x="{(L + w - R) / 2:.1f}" y="{h - 4}" text-anchor="middle" fill="#282C30">{_e(ax["label"])}</text>')
         g = [f'<g clip-path="url(#p{pi})" fill="none">']
-        stacked = bool((desc.get("extra") or {}).get("stacked"))
+        extra = desc.get("extra") or {}
+        stacked = bool(extra.get("stacked"))
+        bar_series = [i for i, se in enumerate(desc.get("series", [])) if se.get("mark") == "bar" and se.get("panel", 0) == pi]
+        labels = data.get("label") or [None] * n
+        on_bar: dict[str, float] = {}  # stacked bars: running sum per category
         below: dict[float, float] = {}  # stacked: running sum per bin (by low edge)
         for si, se in enumerate(desc.get("series", [])):
             if se.get("panel", 0) != pi:
@@ -218,6 +227,26 @@ def item_svg(item: dict, w: float = 400, h: float = 300) -> str:
                         continue
                     d.append(f"M{a:.1f} {base:.1f}V{yy:.1f}H{b:.1f}V{base:.1f}")
                 g.append(f'<path d="{"".join(d)}" stroke="{c}" stroke-width="1.2"/>')
+                continue
+            if mark == "bar":
+                # categories at 0, 1, ...; grouped bars side by side, stacked bars on each other
+                k, nb = bar_series.index(si), len(bar_series)
+                st = extra.get("mode") == "stacked"
+                bw = 0.8 if st else 0.8 / nb
+                for r in rows:
+                    if labels[r] not in cats:
+                        continue
+                    i = cats.index(labels[r])
+                    lo = on_bar.get(labels[r], 0.0) if st else 0.0
+                    hi = lo + ys[r]
+                    if st:
+                        on_bar[labels[r]] = hi
+                    left = i - 0.4 + (0 if st else k * bw)
+                    a, b = X(left), X(left + bw)
+                    yl, yh = Y(lo) if lo > 0 or not logy else bot, Y(hi)
+                    if None in (a, b, yl, yh):
+                        continue
+                    g.append(f'<rect x="{a:.1f}" y="{min(yl, yh):.1f}" width="{b - a:.1f}" height="{abs(yl - yh):.1f}" fill="{c}" fill-opacity="0.8"/>')
                 continue
             if mark == "band":
                 rs = sorted(rows, key=lambda r: xs[r])

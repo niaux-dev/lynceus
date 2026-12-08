@@ -158,6 +158,7 @@ fn read_frame(
             points: pts.into_iter().map(|p| Point::new(map.data(p))).collect(),
             bins: vec![],
             band: vec![],
+            bars: vec![],
         })
         .collect();
     (series, data.len() - used)

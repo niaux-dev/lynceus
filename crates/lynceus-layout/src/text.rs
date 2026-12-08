@@ -8,6 +8,7 @@
 use lynceus_scene::{Primitive, Scene, round};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Position of a part of a run relative to its baseline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -113,6 +114,8 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
     let has_pred: Vec<bool> = (0..n)
         .map(|k| (0..n).any(|p| p != k && leads_into(&glyphs[p], &glyphs[k])))
         .collect();
+    // drawing order: renderers draw a text's glyphs one after the other
+    let by_z: BTreeMap<usize, usize> = glyphs.iter().enumerate().map(|(k, g)| (g.z, k)).collect();
     let mut taken = vec![false; n];
     let mut out: Vec<TextRun> = Vec::new();
     let starts: Vec<usize> = (0..n).filter(|k| !has_pred[*k]).chain(0..n).collect();
@@ -131,14 +134,36 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
             script: Script::Normal,
         }];
         let mut zs = vec![g0.z];
+        let mut last = i;
         loop {
             let mut best: Option<(f64, usize, Script, f64, f64)> = None;
             for (k, g) in glyphs.iter().enumerate() {
                 if taken[k] {
                     continue;
                 }
+                // a glyph its own predecessor (in drawing order) leads into belongs to that
+                // run, not to another text drawn over it (colliding labels)
+                if let Some(&q) = g.z.checked_sub(1).and_then(|z| by_z.get(&z))
+                    && q != last
+                    && leads_into(&glyphs[q], g)
+                {
+                    continue;
+                }
                 if let Some((script, u, v)) = join(base, angle, size, pen, g0.color, g) {
-                    let d = (u - pen).abs();
+                    // a number does not go on after its exponent ("10^{-1}" then "4×10^{-1}"
+                    // of a colliding label)
+                    let after_exponent = parts.last().is_some_and(|p| p.script == Script::Super)
+                        && script == Script::Normal
+                        && g.text.chars().all(|c| c.is_ascii_digit());
+                    if after_exponent {
+                        continue;
+                    }
+                    // the glyph drawn next continues the run before any other that fits
+                    let d = if g.z == glyphs[last].z + 1 {
+                        -1.0
+                    } else {
+                        (u - pen).abs()
+                    };
                     if best.is_none_or(|b| d < b.0) {
                         best = Some((d, k, script, u, v));
                     }
@@ -149,6 +174,7 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
             };
             let g = &glyphs[k];
             taken[k] = true;
+            last = k;
             vmin = vmin.min(v - 0.25 * g.size);
             vmax = vmax.max(v + 0.8 * g.size);
             match parts.last_mut() {

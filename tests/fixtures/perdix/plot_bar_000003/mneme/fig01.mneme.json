@@ -1,0 +1,129 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:72b93949674a40dab0f1326e37f1d24dae451a1a769ff9f747afa44369db95b4",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T14:05:42Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 3,
+     "locator": {
+      "bundle": "plot_bar_000003",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_bar_000003 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_bar_000003/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_bar_000003/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T14:05:42Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_bar_000003/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_bar_000003/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:80c537c582840248c37a176184814d1cd4e156b0df48434c0c156af172ccb68d",
+    "hash": "sha256:5575dbdf5236f9747ba89830a680deb473e2c1f29e32f8dfdabe46f48e8550f3"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "bar",
+  "panels": [
+   {
+    "x": {
+     "label": "Sector",
+     "quantity": "sector",
+     "scale": "category",
+     "categories": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ]
+    },
+    "y": {
+     "label": "rate [MHz/cm2]",
+     "quantity": "hit rate",
+     "unit": "MHz/cm2",
+     "scale": "linear"
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "simulation",
+    "mark": "bar",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "2026",
+    "mark": "bar",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "mode": "stacked",
+   "orientation": "horizontal"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 1, 1, 1, 1],
+  "label": ["A", "B", "C", "D", "A", "B", "C", "D"],
+  "y": [1.14, 28.2, 29.1, 0.678, 1.11, 33.0, 26.6, 0.777]
+ }
+}

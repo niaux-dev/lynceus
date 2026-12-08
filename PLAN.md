@@ -323,6 +323,19 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      bar is data), and bottom/top tick labels must reach into the frame's x span (the y labels
      of the panel below are not the x labels of the panel above). ROOT leaves out short error
      bars as in profiles (86 of 100 test figures, all flagged).
+   - `bar` (`bar/rect`): filled rectangles over a categorical axis, vertical or horizontal;
+     single, grouped or stacked. A categorical axis maps category i to value i (`Mapper`), so
+     bars go through the shared tooling like any other drawing. Bars at the same category and
+     position form a stack; sorted far ends are running sums in both ways of drawing a stack
+     (parts on each other, matplotlib; running sums from zero, largest first, ROOT), and each
+     bar keeps its own value and its base. Mneme items put the categories on x, also for
+     horizontal bars (`extra.orientation`, `extra.mode`). Layout: ROOT labels category bins
+     between ticks at the bin edges (`Axis.categories`); a legend label is drawn after its
+     box (value labels under a legend are data); bars standing on a frame edge are neither
+     legend boxes nor handles; segments on a frame edge (tick marks) are not handles. Text
+     runs: the glyph drawn next continues a run first, and a number does not go on after its
+     exponent (colliding tick labels). One figure in 100 has category labels that run into
+     each other ("timingluminosity"); it is not read.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 

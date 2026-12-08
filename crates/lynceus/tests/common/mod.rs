@@ -80,3 +80,21 @@ pub fn rows_named(item: &Item, name: &str) -> Vec<BTreeMap<String, f64>> {
         .unwrap_or_else(|| panic!("no series {name:?}"));
     rows(item, i)
 }
+
+/// The (label, y) rows of series `i`: the bars of a bar chart, by category.
+pub fn labelled(item: &Item, i: usize) -> BTreeMap<String, f64> {
+    let cols = &item.data.columns;
+    let col = |n: &str| cols.iter().find(|c| c.name == n);
+    let (Some(s), Some(l), Some(y)) = (col("series"), col("label"), col("y")) else {
+        return BTreeMap::new();
+    };
+    let (ColumnData::Int64(s), ColumnData::Utf8(l), ColumnData::Float64(y)) =
+        (&s.data, &l.data, &y.data)
+    else {
+        panic!("series, label, y columns of the wrong type")
+    };
+    (0..s.len())
+        .filter(|r| s[*r] == Some(i as i64))
+        .filter_map(|r| Some((l[r].clone()?, y[r]?)))
+        .collect()
+}
