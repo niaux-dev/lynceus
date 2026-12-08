@@ -11,7 +11,7 @@ fn root() -> PathBuf {
 }
 
 /// Kinds whose extractors are verified on ROOT-drawn figures too (all, eventually).
-const ROOT_KINDS: &[&str] = &[];
+const ROOT_KINDS: &[&str] = &["line"];
 
 /// Renderers of the committed test figures for a kind: fixture folder and golden-file suffix.
 fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
