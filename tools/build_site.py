@@ -144,7 +144,8 @@ def _extract_table(k: dict, ex: dict | None) -> str:
             return '<p class="empty">No data scores in this build.</p>'
         return ('<p class="empty">Data scores against the known numbers of the test figures '
                 'appear here once the extractor exists.</p>')
-    names = ", ".join(f"<code>{_e(n)}</code>" for n in k["extractors"])
+    used = ex.get("extractors", {})
+    names = ", ".join(f"<code>{_e(n)}</code>" + (f" {used[n]}" if n in used else "") for n in k["extractors"])
     head = f'<p class="evalhead">Data recovery on {ex["plots"]} test figures ({names})</p>'
     labels = {"extracted": "read", "series_found": "series found", "point_count": "point count",
               "no_spurious": "no extra series", "values": "values", "all": "all"}

@@ -16,7 +16,12 @@ pub trait Extractor: Sync {
     fn extract(&self, scene: &Scene, layout: &Layout) -> Result<Extraction, ExtractError>;
 }
 
-static EXTRACTORS: &[&dyn Extractor] = &[&crate::line::Polyline, &crate::markers::ErrorBar];
+static EXTRACTORS: &[&dyn Extractor] = &[
+    &crate::line::Polyline,
+    &crate::markers::ErrorBar,
+    &crate::hist1d::Stairs,
+    &crate::hist1d::Points,
+];
 
 /// All extractors, in the order they are tried.
 pub fn extractors() -> &'static [&'static dyn Extractor] {

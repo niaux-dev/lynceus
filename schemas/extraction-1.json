@@ -86,6 +86,42 @@
         "lim"
       ]
     },
+    "Bin": {
+      "description": "One bin of a binned series.",
+      "type": "object",
+      "properties": {
+        "err": {
+          "description": "Error bar below and above the value (as distances), if drawn.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "hi": {
+          "type": "number",
+          "format": "double"
+        },
+        "lo": {
+          "type": "number",
+          "format": "double"
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "value"
+      ]
+    },
     "Panel": {
       "description": "The data of one axes frame.",
       "type": "object",
@@ -171,6 +207,13 @@
       "description": "One data series.",
       "type": "object",
       "properties": {
+        "bins": {
+          "description": "Bins, for binned series (histograms).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Bin"
+          }
+        },
         "label": {
           "description": "Legend label, if the series has a legend entry.",
           "type": [
@@ -179,6 +222,7 @@
           ]
         },
         "points": {
+          "description": "Points as drawn (markers, polyline vertices); empty for series drawn as stairs.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
