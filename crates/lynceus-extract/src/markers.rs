@@ -4,10 +4,9 @@
 use crate::errorbars::{Bars, error_bars, partial};
 use crate::shapes::marker;
 use crate::{
-    ExtractError, Extraction, Extractor, Mapper, Panel, Point, Series, assign_labels, group_by,
-    series_style,
+    ExtractError, Extraction, Extractor, Found, Mapper, Point, frame_panels, group_by, series_style,
 };
-use lynceus_layout::Layout;
+use lynceus_layout::{Frame, Layout};
 use lynceus_scene::Scene;
 
 /// "markers/errorbar": markers grouped by colour and shape, error bars of the same colour.
@@ -37,91 +36,60 @@ pub fn marker_panels(
     layout: &Layout,
     bars: bool,
 ) -> Result<Extraction, ExtractError> {
-    let mut out = Extraction::new(e.kind(), e.name(), scene);
-    for frame in &layout.frames {
-        let Some(map) = Mapper::for_frame(frame) else {
-            continue;
-        };
-        let groups = group_by(&frame.data, |z| {
-            marker(&scene.primitives[z]).map(|m| (m.colour, m.sig))
-        });
-        let mut used = 0;
-        let mut found: Vec<(Vec<usize>, Vec<Point>)> = Vec::new();
-        for ((colour, _), zs) in &groups {
-            let centres: Vec<[f64; 2]> = zs
-                .iter()
-                .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
-                .collect();
-            let found_bars = if bars {
-                error_bars(scene, &frame.data, &centres, Some(colour))
-            } else {
-                Bars {
-                    y: vec![None; centres.len()],
-                    x: vec![None; centres.len()],
-                    used: vec![],
-                }
-            };
-            let part = partial(frame, &found_bars);
-            let points = centres
-                .iter()
-                .enumerate()
-                .map(|(i, c)| {
-                    let mut p = Point::new(map.data(*c));
-                    p.yerr = found_bars.y[i].map(|[a, b]| map.y_err(*c, a, b));
-                    p.xerr = found_bars.x[i].map(|[a, b]| map.x_err(*c, a, b));
-                    p.err_partial = part[i];
-                    p
-                })
-                .collect();
-            let mut all = zs.clone();
-            all.extend(&found_bars.used);
-            all.sort_unstable();
-            used += all.len();
-            found.push((all, points));
-        }
-        if frame.data.len() > used {
-            out.notes.push(format!(
-                "frame {}: ignored {} primitives",
-                frame.id,
-                frame.data.len() - used
-            ));
-        }
-        if found.is_empty() {
-            continue;
-        }
-        // styles from the markers only, as legend handles show them
-        let styles: Vec<_> = groups
+    frame_panels(e, scene, layout, |scene, frame, map| {
+        (read_markers(scene, frame, map, &frame.data, bars), vec![])
+    })
+}
+
+/// The markers among `zs` of one frame as series, grouped by colour and shape; with `bars`,
+/// with the error bars of the series colour through their centres. The series style is that
+/// of the markers alone, as legend handles show them.
+pub fn read_markers(
+    scene: &Scene,
+    frame: &Frame,
+    map: &Mapper,
+    zs: &[usize],
+    bars: bool,
+) -> Vec<Found> {
+    let groups = group_by(zs, |z| {
+        marker(&scene.primitives[z]).map(|m| (m.colour, m.sig))
+    });
+    let mut found = Vec::new();
+    for ((colour, _), mzs) in &groups {
+        let centres: Vec<[f64; 2]> = mzs
             .iter()
-            .map(|(_, zs)| series_style(scene, zs))
+            .map(|z| marker(&scene.primitives[*z]).expect("marker").centre)
             .collect();
-        let labels = assign_labels(layout, frame.id, &styles);
-        let series = found
-            .into_iter()
-            .zip(styles)
-            .zip(labels)
-            .map(|(((z, points), style), label)| Series {
-                label,
-                style,
-                z,
-                points,
-                bins: vec![],
+        let found_bars = if bars {
+            error_bars(scene, zs, &centres, Some(colour))
+        } else {
+            Bars {
+                y: vec![None; centres.len()],
+                x: vec![None; centres.len()],
+                used: vec![],
+            }
+        };
+        let part = partial(frame, &found_bars);
+        let points = centres
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let mut p = Point::new(map.data(*c));
+                p.yerr = found_bars.y[i].map(|[a, b]| map.y_err(*c, a, b));
+                p.xerr = found_bars.x[i].map(|[a, b]| map.x_err(*c, a, b));
+                p.err_partial = part[i];
+                p
             })
             .collect();
-        out.panels.push(Panel {
-            frame: frame.id,
-            x: map.x_axis.clone(),
-            y: map.y_axis.clone(),
-            series,
+        let mut all = mzs.clone();
+        all.extend(&found_bars.used);
+        all.sort_unstable();
+        found.push(Found {
+            z: all,
+            points,
+            style: Some(series_style(scene, mzs)),
+            ..Default::default()
         });
     }
-    if out.panels.is_empty() {
-        return Err(
-            if layout.frames.iter().any(|f| Mapper::for_frame(f).is_some()) {
-                ExtractError::NoData("no markers in any frame".into())
-            } else {
-                ExtractError::NoFrame
-            },
-        );
-    }
-    Ok(out)
+    found
 }

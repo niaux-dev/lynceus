@@ -11,7 +11,8 @@ use crate::bins::{Step, bin_heights, complete_grid, stairs, straight_vertices, u
 use crate::hist1d::{ranges, x_span};
 use crate::shapes::hidden;
 use crate::{
-    Bin, ExtractError, Extraction, Extractor, Mapper, Read, frame_panels, group_by, round_sig,
+    Bin, ExtractError, Extraction, Extractor, Found, Mapper, Read, frame_panels, group_by,
+    round_sig,
 };
 use lynceus_layout::{Frame, Layout, Scale, Style};
 use lynceus_scene::{Primitive, Scene};
@@ -151,7 +152,12 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             fill: Some(colour),
             ..Default::default()
         };
-        found.push((zs, vec![], bins, Some(style)));
+        found.push(Found {
+            z: zs,
+            bins,
+            style: Some(style),
+            ..Default::default()
+        });
     }
     (found, notes)
 }

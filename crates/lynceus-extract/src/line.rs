@@ -65,7 +65,7 @@ fn q(v: f64) -> i64 {
 }
 
 /// Vertices of a line-ish primitive.
-fn vertices(p: &Primitive) -> Option<Vec<[f64; 2]>> {
+pub fn vertices(p: &Primitive) -> Option<Vec<[f64; 2]>> {
     match shape(p) {
         Shape::Polyline(subs) => Some(subs.concat()),
         Shape::Segment(a, b) => Some(vec![a, b]),
@@ -153,6 +153,7 @@ fn read_frame(
             z,
             points: pts.into_iter().map(|p| Point::new(map.data(p))).collect(),
             bins: vec![],
+            band: vec![],
         })
         .collect();
     (series, data.len() - used)

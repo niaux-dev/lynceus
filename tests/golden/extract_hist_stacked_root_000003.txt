@@ -42,4 +42,4 @@ panel frame=0 x="Q [ke]" linear [0.00000000000000246716227694 60] y="Entries / 3
     bin [51 54] 1.997766755
     bin [54 57] 4.0031295814
     bin [57 60] 0.9950853418
-note frame 0: ignored 10 primitives
+note frame 0: ignored 8 primitives
