@@ -10,7 +10,7 @@ for k in line markers hist1d scatter hist_stacked band profile ratio bar twin_y 
 ```
 
 `plot_hist2d_000003`, `plot_matrix_000003`, `plot_pie_000003` and `plot_contour_000003` were added later, with Perdix at commit
-`54828479b2d699f6f4cfdc145f7c698f341aa15a` (the first that draws every hist2d seed with ROOT).
+`54828479b2d699f6f4cfdc145f7c698f341aa15a` (Perdix PR #25; merged as `019d603`, the same files) (the first that draws every hist2d seed with ROOT).
 
 Only `truth.json`, `specs/`, `mneme/` (Perdix's Mneme truth item, JSON when small, Parquet when
 large) and `figures/fig01.{pdf,png}` are kept.
