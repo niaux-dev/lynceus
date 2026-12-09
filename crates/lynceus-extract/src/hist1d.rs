@@ -4,10 +4,15 @@
 //! - [`Points`]: a marker per bin with vertical error bars (√N), optionally horizontal bars
 //!   of the bin width.
 //!
-//! Bins that are not drawn (empty bins on a log axis, empty bins in points mode) are
-//! recovered from the equal bin width, up to the frame edges where they fall on the grid.
+//! Bins may be equal or not ([`crate::bins`]). Bins that are not drawn (empty bins on a log
+//! axis, empty bins in points mode) are recovered from an equal bin width, up to the frame
+//! edges where they fall on the grid; in a variable binning they cannot be, and an undrawn
+//! stretch is one bin flagged approximate.
 
-use crate::bins::{Step, bin_heights, complete_grid, stairs, straight_vertices, unique_sorted};
+use crate::bins::{
+    Grid, Step, bin_heights, centres_grid, complete_grid, stairs, stairs_grid, straight_vertices,
+    unique_sorted,
+};
 use crate::errorbars::{error_bars, partial};
 use crate::shapes::{colour, marker};
 use crate::{
@@ -57,6 +62,11 @@ pub fn x_span(map: &Mapper) -> [f64; 2] {
     [map.bbox[0], map.bbox[2]]
 }
 
+/// Page y of zero on a linear y axis (where empty bins are drawn), None on a log axis.
+pub fn baseline(map: &Mapper) -> Option<f64> {
+    (map.y.scale == Scale::Linear).then(|| map.y.pos(0.0))
+}
+
 /// Stairs outlines and filled stairs areas of a frame, one histogram per colour.
 pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
     // stairs-shaped paths (not markers), grouped by colour
@@ -85,9 +95,10 @@ pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 parts.push((simplified, v.len(), st));
             }
             parts.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-            // undrawn empty bins only exist where zero cannot be drawn (log y)
-            let edges = complete_grid(&unique_sorted(xs), log_y.then(|| x_span(map)));
             let steps: Vec<Vec<Step>> = parts.into_iter().map(|p| p.2).collect();
+            // undrawn empty bins only exist where zero cannot be drawn (log y)
+            let grid = stairs_grid(xs, &steps, baseline(map), log_y.then(|| x_span(map)));
+            let edges = grid.edges;
             let hs = bin_heights(&edges, &steps);
             let merged: Vec<usize> = hs
                 .iter()
@@ -95,6 +106,14 @@ pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 .filter(|(_, h)| h.is_some_and(|h| !h.1))
                 .map(|(i, _)| i)
                 .collect();
+            let guessed: Vec<usize> = (0..grid.guessed.len()).filter(|i| grid.guessed[*i]).collect();
+            if !guessed.is_empty() {
+                notes.push(format!(
+                    "frame {}: bins {} approximate (undrawn stretch of a variable binning)",
+                    frame.id,
+                    ranges(&guessed)
+                ));
+            }
             if !merged.is_empty() {
                 notes.push(format!(
                     "frame {}: bins {} approximate (steps merged over several bins by the renderer)",
@@ -105,12 +124,13 @@ pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             let bins = edges
                 .windows(2)
                 .zip(hs)
-                .map(|(e, h)| Bin {
+                .zip(&grid.guessed)
+                .map(|((e, h), g)| Bin {
                     lo: map.x_value(e[0]),
                     hi: map.x_value(e[1]),
                     value: h.map_or(0.0, |(y, _)| map.y_value(y)),
                     err: None,
-                    approx: h.is_some_and(|(_, exact)| !exact),
+                    approx: *g || h.is_some_and(|(_, exact)| !exact),
                 })
                 .collect();
             Found {
@@ -135,25 +155,28 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
             .collect();
         let bars = error_bars(scene, &frame.data, &centres, Some(&col));
         let part = partial(frame, &bars, false);
-        // bin edges from horizontal bars where drawn, else around the centres
-        let raw: Vec<f64> = if bars.x.iter().all(Option::is_some) {
-            bars.x.iter().flatten().flat_map(|b| [b[0], b[1]]).collect()
+        // bin edges from horizontal bars where drawn, else from the centres
+        let grid = if bars.x.iter().all(Option::is_some) {
+            let raw = bars.x.iter().flatten().flat_map(|b| [b[0], b[1]]).collect();
+            let edges = complete_grid(&unique_sorted(raw), Some(x_span(map)));
+            Grid {
+                guessed: vec![false; edges.len().saturating_sub(1)],
+                edges,
+            }
         } else {
             let cx = unique_sorted(centres.iter().map(|c| c[0]).collect());
-            let Some(w) = cx.windows(2).map(|p| p[1] - p[0]).reduce(f64::min) else {
-                continue;
-            };
-            cx.iter().flat_map(|c| [c - 0.5 * w, c + 0.5 * w]).collect()
+            centres_grid(&cx, x_span(map), &map.x)
         };
-        let edges = complete_grid(&unique_sorted(raw), Some(x_span(map)));
+        let edges = grid.edges;
         let mut bins: Vec<Bin> = edges
             .windows(2)
-            .map(|e| Bin {
+            .zip(&grid.guessed)
+            .map(|(e, g)| Bin {
                 lo: map.x_value(e[0]),
                 hi: map.x_value(e[1]),
                 value: 0.0,
                 err: None,
-                approx: false,
+                approx: *g,
             })
             .collect();
         let mut points = Vec::new();
