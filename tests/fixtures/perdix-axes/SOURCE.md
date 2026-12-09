@@ -2,7 +2,7 @@
 
 Standalone Perdix plot bundles whose figures have log axes, variable or log-spaced bins, drawn by
 matplotlib; `../perdix-axes-root` has the same figures drawn by ROOT. Made with niaux-dev/perdix
-at commit `bada16280d6218ef88303296543b5144c30a99c6`:
+at commit `62f4d21b5520706f3b1afea4db18c7a4b33c574e`:
 
 ```bash
 for c in hist1d:200 hist1d:201 hist1d:257 hist_stacked:202 ratio:200 hist2d:245 profile:204 \
