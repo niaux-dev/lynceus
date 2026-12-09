@@ -201,9 +201,24 @@ fn inline_labels(
         if c[0] <= fb[0] || c[0] >= fb[2] || c[1] <= fb[1] || c[1] >= fb[3] {
             continue;
         }
-        let reach = 0.5 * (run.bbox[2] - run.bbox[0]).hypot(run.bbox[3] - run.bbox[1]) + run.size;
+        // the gap is a little longer than the text, more so where the line curves (the
+        // renderer measures it along the line, e.g. on a log axis)
+        let reach =
+            0.5 * (run.bbox[2] - run.bbox[0]).hypot(run.bbox[3] - run.bbox[1]) + 2.0 * run.size;
         // the level with two open line ends either side of the text: the pair whose middle
-        // is nearest the text's middle
+        // is nearest the text's middle, among pairs whose joining segment passes the text
+        // (a label cut out of a steep stretch of a log axis can leave a gap several times
+        // the text's length)
+        let seg_dist = |a: &[f64; 2], b: &[f64; 2]| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = dx * dx + dy * dy;
+            let t = if l2 > 0.0 {
+                (((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            (a[0] + t * dx - c[0]).hypot(a[1] + t * dy - c[1])
+        };
         let mut best: Option<(f64, usize, [f64; 2], [f64; 2])> = None;
         for (i, l) in levels.iter().enumerate() {
             let ends: Vec<[f64; 2]> = l
@@ -211,10 +226,15 @@ fn inline_labels(
                 .iter()
                 .filter(|p| p.len() >= 2 && p[0] != p[p.len() - 1])
                 .flat_map(|p| [p[0], p[p.len() - 1]])
-                .filter(|e| (e[0] - c[0]).hypot(e[1] - c[1]) < reach)
+                .filter(|e| (e[0] - c[0]).hypot(e[1] - c[1]) < 5.0 * reach)
                 .collect();
             for (j, a) in ends.iter().enumerate() {
                 for b in &ends[j + 1..] {
+                    let near = (a[0] - c[0]).hypot(a[1] - c[1]) < reach
+                        && (b[0] - c[0]).hypot(b[1] - c[1]) < reach;
+                    if !near && seg_dist(a, b) >= 0.5 * reach {
+                        continue;
+                    }
                     let d = (0.5 * (a[0] + b[0]) - c[0]).hypot(0.5 * (a[1] + b[1]) - c[1]);
                     if best.is_none_or(|q| d < q.0) {
                         best = Some((d, i, *a, *b));
