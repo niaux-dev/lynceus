@@ -637,8 +637,8 @@ def evaluate(bundle: Path, kind: str) -> dict:
 
 
 def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
-    """Keep one test figure for the site: its image, the generator's truth item, and Lynceus's
-    extracted item linked to it ("compared_with"), both Mneme items."""
+    """Keep one test figure for the site: its image, the PDF Lynceus read, the generator's truth
+    item, and Lynceus's extracted item linked to it ("compared_with"), both Mneme items."""
     import shutil
 
     import mneme
@@ -648,6 +648,8 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
     d = out / kind / f"{truth['seed']:06d}"
     d.mkdir(parents=True, exist_ok=True)
     shutil.copy(bundle / fig["files"]["raster"], d / "figure.png")
+    # the file Lynceus read: the site lays the extraction over it (Polyidus overlay)
+    shutil.copy(bundle / fig["files"]["vector"], d / "source.pdf")
     t_items = sorted((bundle / "mneme").glob(f"{fig['id']}.mneme.*"))
     t_id = None
     if t_items:

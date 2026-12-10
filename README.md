@@ -112,4 +112,6 @@ python tools/build_site.py --out _site/ --eval eval/
 non-equal bins the first ones do not show (`--gallery-axes`), as Mneme items: the generator's truth item
 (stage `generated`) and Lynceus's extraction (stage `extracted`), linked `compared_with` the truth.
 The site shows each pair as [Polyidus](https://github.com/niaux-dev/polyidus) flip cards whose
-back is the item's record.
+back is the item's record. The extraction's card lays its redraw over the PDF Lynceus read
+(kept as `source.pdf`), placed by the item's locator, with a fader from the source through both
+to the redraw alone (Polyidus overlay).

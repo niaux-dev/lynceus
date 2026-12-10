@@ -25,6 +25,10 @@ try:  # flip cards with the Mneme record (site build only; see the `site` extra)
     import polyidus
 except ImportError:  # pragma: no cover - the site still builds, without cards
     polyidus = None
+try:  # the extraction laid over its source figure, with a fader (polyidus[overlay])
+    from polyidus import overlay
+except ImportError:  # pragma: no cover - extractions are then redrawn on their own
+    overlay = None
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "site" / "assets"
@@ -381,6 +385,23 @@ def gallery(eval_dir: Path | None, sub: str = "") -> dict:
     return found
 
 
+def overlay_files(g: dict, out: Path) -> bool:
+    """Write the source page (source.png) and the redraw of the extraction (redraw.svg) next to
+    a gallery example's source.pdf, for a Polyidus overlay; False if it cannot have one (no
+    source kept, polyidus without the overlay, or a drawing without axes such as a pie)."""
+    d = out / g["dir"]
+    if overlay is None or not (d / "source.pdf").is_file():
+        return False
+    try:
+        red = overlay.redraw(g["extracted"], verify=False)
+    except overlay.OverlayError:
+        return False
+    page = overlay.placement(g["extracted"]["record"]).page
+    (d / "source.png").write_bytes(overlay.render_source(d / "source.pdf", page=page))
+    (d / "redraw.svg").write_bytes(red.data)
+    return True
+
+
 def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
     """Truth and extraction side by side as Polyidus flip cards: the back of each card is the
     item's Mneme record (stage, method, sources, links)."""
@@ -407,16 +428,27 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
                           + "".join(f" · {a}" for a in res.get("axes", [])),
                           downloads=[("truth item", f'{g["dir"]}/truth.mneme.json')],
                           link_href=link_href, attrs={"id": f'truth-{style}-{kind}-{g["seed"]}'})
-        e = polyidus.card(g["extracted"], figure_html=item_svg(g["extracted"]),
+        if g.get("overlay"):
+            # the extraction redrawn over the PDF it was read from; the fader checks the match
+            fig = overlay.view(g["extracted"], source=f'{g["dir"]}/source.png',
+                               redraw_src=f'{g["dir"]}/redraw.svg',
+                               alt=f"{kind} test figure, seed {g['seed']}, as Lynceus read it",
+                               verify=False)
+            how = "Redrawn over the source figure (fader: source, both, redraw)"
+        else:
+            fig, how = item_svg(g["extracted"]), "Redrawn from the extracted item"
+        e = polyidus.card(g["extracted"], figure_html=fig,
                           title=f"Lynceus extraction ({res.get('extractor', '?')})",
-                          note=f"Redrawn from the extracted item: {verdict}{flag}.",
+                          note=f"{how}: {verdict}{flag}.",
                           downloads=[("extracted item", f'{g["dir"]}/extracted.mneme.json')],
                           link_href=link_href, attrs={"id": f'extr-{style}-{kind}-{g["seed"]}'})
         rows.append(f'<div class="pair cards">{t}{e}</div>')
     return ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
             'Turn a card with its icon to see the record: the truth item is stage '
             '<code>generated</code>; the extraction is stage <code>extracted</code> with its '
-            'method and a <code>compared_with</code> link to the truth.</p>' + "".join(rows))
+            'method and a <code>compared_with</code> link to the truth. The extraction is drawn '
+            'over the figure Lynceus read: move its fader from the source (left) through both '
+            '(middle) to the redraw alone (right) to check the numbers against the drawing.</p>' + "".join(rows))
 
 
 def _chip(label: str, status: str) -> str:
@@ -558,6 +590,8 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
                 extracts[key] = json.loads((d / "extract.json").read_text())
             gal[key] = gallery(eval_dir, sub)
         shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
+        for g in (e for by_kind in gal.values() for es in by_kind.values() for e in es):
+            g["overlay"] = overlay_files(g, out)
     (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
