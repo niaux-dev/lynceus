@@ -1,0 +1,255 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:4ff5b8f1c3706c83f8d49266b33244103d6455301eb969c984a62b53587fb963",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:43Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 201,
+     "locator": {
+      "bundle": "plot_multipanel_000201",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_multipanel_000201 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000201/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_multipanel_000201/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:43Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000201/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_multipanel_000201/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:171ac826b466f06090e4060a0889be456bf853bbbd709fa787522f5001ce0ee5",
+    "hash": "sha256:3bbd404571a31b455ff13e6f6b72e09ad31f28bd19c4c19fcb1c2532ec4c4853"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "multipanel",
+  "panels": [
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "x/X0 [%]",
+     "quantity": "material budget",
+     "symbol": "x/X0",
+     "unit": "%",
+     "scale": "log",
+     "lim": [
+      0.7867,
+      10.065432
+     ]
+    },
+    "label": "(a)"
+   },
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(t) [ps]",
+     "quantity": "time resolution",
+     "symbol": "sigma(t)",
+     "unit": "ps",
+     "scale": "log",
+     "lim": [
+      28.257076923076923,
+      170.3507
+     ]
+    },
+    "label": "(b)"
+   },
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(pT)/pT [%]",
+     "quantity": "relative momentum resolution",
+     "symbol": "sigma(pT)/pT",
+     "unit": "%",
+     "scale": "log",
+     "lim": [
+      0.13096461538461537,
+      2.169063
+     ]
+    },
+    "label": "(c)"
+   },
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "sigma(d0) [um]",
+     "quantity": "transverse impact parameter resolution",
+     "symbol": "sigma(d0)",
+     "unit": "um",
+     "scale": "log",
+     "lim": [
+      2.2146153846153847,
+      101.71226
+     ]
+    },
+    "label": "(d)"
+   }
+  ],
+  "series": [
+   {
+    "name": "single electrons",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "baseline",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "single electrons",
+    "mark": "line",
+    "panel": 1,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "baseline",
+    "mark": "line",
+    "panel": 1,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "single electrons",
+    "mark": "line",
+    "panel": 2,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "baseline",
+    "mark": "line",
+    "panel": 2,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "single electrons",
+    "mark": "line",
+    "panel": 3,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "baseline",
+    "mark": "line",
+    "panel": 3,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "layout": [
+    2,
+    2
+   ],
+   "sharex": false
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
+  "x": [0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0, 0.1, 0.16681, 0.278256, 0.464159, 0.774264, 1.29155, 2.15443, 3.59381, 5.99484, 10.0],
+  "y": [1.02271, 1.05528, 1.17801, 1.60809, 2.71395, 4.08921, 4.84285, 5.09585, 5.16661, 5.18537, 1.1655, 2.06066, 3.09447, 4.13589, 5.0869, 5.89635, 6.55145, 7.06287, 7.45199, 7.74264, 43.846, 44.5698, 45.3056, 46.0536, 46.8139, 47.5867, 48.3723, 49.1709, 49.9826, 50.8078, 131.039, 60.9695, 49.5094, 44.643, 41.9125, 40.1524, 38.9187, 38.0037, 37.297, 36.7342, 0.170254, 0.473181, 0.843853, 1.29188, 1.29934, 1.3937, 1.52158, 1.48327, 1.52424, 1.66851, 0.374431, 0.385665, 0.386455, 0.350046, 0.381295, 0.379843, 0.341778, 0.342811, 0.319808, 0.344763, 78.2402, 40.9524, 24.6271, 16.5161, 12.0671, 9.43032, 7.7698, 6.67312, 5.9213, 5.3906, 2.879, 2.87976, 2.88741, 2.96563, 3.79482, 13.0044, 42.1879, 52.7331, 54.0114, 54.1399]
+ }
+}

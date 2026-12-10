@@ -1,0 +1,133 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:7474a391bb897c2f42e521bf6b82d6233ecb7b23d595c29afc16798f77f3d6f4",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:40Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 201,
+     "locator": {
+      "bundle": "plot_markers_000201",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_markers_000201 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_markers_000201/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_markers_000201/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:40Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_markers_000201/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_markers_000201/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:b669176c44b9dfaf33084cab8216300fc568210df523761f5860faacf22d8f09",
+    "hash": "sha256:f511ac1054b1930892fd369ae7a3408932c1f14045113f91ed693eb443f7a272"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "markers",
+  "panels": [
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "log",
+     "lim": [
+      0.08695652173913045,
+      11.5
+     ]
+    },
+    "y": {
+     "label": "sigma(t) [ps]",
+     "quantity": "time resolution",
+     "symbol": "sigma(t)",
+     "unit": "ps",
+     "scale": "log",
+     "lim": [
+      18.6227,
+      117.82069
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "single muons",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "baseline",
+    "mark": "markers",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {}
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+  "x": [0.1, 0.215443, 0.464159, 1.0, 2.15443, 4.64159, 10.0, 0.1, 0.215443, 0.464159, 1.0, 2.15443, 4.64159, 10.0],
+  "y": [56.3498, 41.1192, 34.2876, 33.2313, 27.2962, 31.2673, 35.5601, 79.0701, 54.3309, 49.5207, 35.5604, 31.7628, 31.4055, 28.4768],
+  "ey_lo": [7.48934, 7.63927, 3.37443, 5.95002, 3.08669, 6.39066, 5.75507, 11.5612, 11.4914, 9.73735, 4.99715, 6.414, 2.87574, 3.68322],
+  "ey_hi": [7.48934, 7.63927, 3.37443, 5.95002, 3.08669, 6.39066, 5.75507, 11.5612, 11.4914, 9.73735, 4.99715, 6.414, 2.87574, 3.68322]
+ }
+}

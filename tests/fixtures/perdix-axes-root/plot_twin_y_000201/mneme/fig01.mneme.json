@@ -1,0 +1,158 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:6437931d9e4284f39152d59f93da9a34c632871f5ce43372aaa27669cd881587",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:57Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 201,
+     "locator": {
+      "bundle": "plot_twin_y_000201",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_twin_y_000201 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_twin_y_000201/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_twin_y_000201/figures/fig01.png"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_twin_y_000201/figures/fig01.svg"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_twin_y_000201/figures/fig01.root"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:57Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_twin_y_000201/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_twin_y_000201/figures/fig01.png"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_twin_y_000201/figures/fig01.svg"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_twin_y_000201/figures/fig01.root"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:15fce0561b5bc41ab03f5e3f3a9ff33b7b81b11c7fc425cfa9d02e8f33e4d117",
+    "hash": "sha256:bba34eb2f9cfcd49b89748ea0e320c52f6987f16876513eaee515674b3f28666"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "twin_y",
+  "panels": [
+   {
+    "x": {
+     "label": "Phi [1e15 neq/cm2]",
+     "quantity": "fluence",
+     "symbol": "Phi",
+     "unit": "1e15 neq/cm2",
+     "scale": "linear",
+     "lim": [
+      0.1,
+      10.0
+     ]
+    },
+    "y": {
+     "label": "x/X0 [%]",
+     "quantity": "material budget",
+     "symbol": "x/X0",
+     "unit": "%",
+     "scale": "log",
+     "lim": [
+      0.5676,
+      5.313035
+     ]
+    },
+    "y2": {
+     "label": "sigma(E)/E [%]",
+     "quantity": "relative energy resolution",
+     "symbol": "sigma(E)/E",
+     "unit": "%",
+     "scale": "log",
+     "lim": [
+      1.8730999999999998,
+      28.71531
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "material budget",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   },
+   {
+    "name": "relative energy resolution",
+    "mark": "line",
+    "panel": 0,
+    "y_axis": "y2",
+    "style": {}
+   }
+  ],
+  "extra": {}
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  "x": [0.1, 1.09, 2.08, 3.07, 4.06, 5.05, 6.04, 7.03, 8.02, 9.01, 10.0, 0.1, 1.09, 2.08, 3.07, 4.06, 5.05, 6.04, 7.03, 8.02, 9.01, 10.0],
+  "y": [4.08695, 2.18496, 1.41175, 1.06555, 0.917771, 0.87443, 0.75522, 0.767878, 0.754952, 0.73788, 0.766614, 22.0887, 6.3697, 4.40425, 3.64218, 3.23432, 2.97885, 2.80312, 2.67448, 2.57606, 2.49821, 2.43503]
+ }
+}

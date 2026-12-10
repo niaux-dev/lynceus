@@ -1,0 +1,35 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 245,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "hist2d",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "dark2",
+      "fontsize": 11.0,
+      "grid": false,
+      "cmap": "jet",
+      "empty_bins_white": true,
+      "z_scale": "log"
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:6c2236c4265d49bc70eb1396b6e82d5521eb00b8d09417594f576633eebbb350",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:a27b843cc407822dc9609dd876a88f7c9111f946e3272c2d28d8d19e2d14df97",
+    "specs/fig01.json": "sha256:2d11d1acc02ea81e111eefc7f478eb89fc2a737e79dca2703fe260137e448c1e"
+  }
+}

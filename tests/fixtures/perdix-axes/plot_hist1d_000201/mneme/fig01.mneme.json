@@ -1,0 +1,127 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+  "schema": "mneme/record/1",
+  "id": "mneme:sha256:47ab0973d1d099f8500e59cabe07e61939c07226d01e0b6fd9c7c9da6c0c6eaf",
+  "core": {
+   "type": "plot",
+   "content_schema": "mneme/plot/1",
+   "stage": "generated",
+   "created": "2026-12-08T22:18:36Z",
+   "producer": {
+    "tool": "perdix",
+    "version": "0.1.0"
+   },
+   "sources": [
+    {
+     "kind": "generator",
+     "tool": "perdix",
+     "version": "0.1.0",
+     "seed": 201,
+     "locator": {
+      "bundle": "plot_hist1d_000201",
+      "figure": "fig01",
+      "number": 1
+     }
+    }
+   ],
+   "title": "plot_hist1d_000201 fig01"
+  },
+  "labels": {
+   "confidentiality": {
+    "level": "open",
+    "groups": []
+   },
+   "signoffs": [],
+   "links": [
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000201/figures/fig01.pdf"
+    },
+    {
+     "rel": "rendered_as",
+     "target": "plot_hist1d_000201/figures/fig01.png"
+    }
+   ],
+   "licence": null,
+   "retention": null
+  },
+  "log": [
+   {
+    "seq": 0,
+    "at": "2026-12-08T22:18:36Z",
+    "by": "perdix",
+    "action": "create",
+    "data": {
+     "confidentiality": {
+      "level": "open",
+      "groups": []
+     },
+     "signoffs": [],
+     "links": [
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000201/figures/fig01.pdf"
+      },
+      {
+       "rel": "rendered_as",
+       "target": "plot_hist1d_000201/figures/fig01.png"
+      }
+     ],
+     "licence": null,
+     "retention": null
+    },
+    "prev": "sha256:771adbdf4801bb5228285b833bbc4213b07995291bfb5489d9842ca28a3ac860",
+    "hash": "sha256:d141a0069a8e8ccdd5b96f137716d1dfd1b7b22333385f77f98d3ed8baab9c01"
+   }
+  ]
+ },
+ "description": {
+  "schema": "mneme/plot/1",
+  "kind": "hist1d",
+  "panels": [
+   {
+    "x": {
+     "label": "ToT [ns]",
+     "quantity": "time over threshold",
+     "symbol": "ToT",
+     "unit": "ns",
+     "scale": "log",
+     "lim": [
+      1.0,
+      1000.0
+     ]
+    },
+    "y": {
+     "label": "Entries / bin",
+     "quantity": "entries",
+     "symbol": "N",
+     "unit": "",
+     "scale": "linear",
+     "lim": [
+      0.0,
+      99.89999999999999
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "name": "minimum bias",
+    "mark": "hist",
+    "panel": 0,
+    "y_axis": "y",
+    "style": {}
+   }
+  ],
+  "extra": {
+   "x_binning": "log"
+  }
+ },
+ "data": {
+  "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "x_lo": [1.0, 1.58489, 2.51189, 3.98107, 6.30957, 10.0, 15.8489, 25.1189, 39.8107, 63.0957, 100.0, 158.489, 251.189, 398.107, 630.957],
+  "x_hi": [1.58489, 2.51189, 3.98107, 6.30957, 10.0, 15.8489, 25.1189, 39.8107, 63.0957, 100.0, 158.489, 251.189, 398.107, 630.957, 1000.0],
+  "y": [0.0, 0.0, 0.0, 19.0, 62.0, 56.0, 15.0, 1.0, 13.0, 54.0, 86.0, 35.0, 1.0, 0.0, 0.0]
+ }
+}

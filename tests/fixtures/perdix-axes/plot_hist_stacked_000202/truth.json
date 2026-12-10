@@ -1,0 +1,61 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 202,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "hist_stacked",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "set1",
+      "fontsize": 9.0,
+      "grid": false,
+      "outline": false,
+      "legend_frame": false,
+      "reverse_legend": true,
+      "components": [
+        {
+          "name": "beam halo",
+          "color": "#e41a1c"
+        },
+        {
+          "name": "conversions",
+          "color": "#377eb8"
+        },
+        {
+          "name": "signal",
+          "color": "#4daf4a"
+        },
+        {
+          "name": "cosmics",
+          "color": "#984ea3"
+        },
+        {
+          "name": "QCD multijet",
+          "color": "#ff7f00"
+        },
+        {
+          "name": "single top",
+          "color": "#ffff33"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:161c99f46cb3a15ce4960f657da90728bf9a0fb84fde77f88c44a560cd2e9710",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:1376dea4ef0f2ee436d7fdea3c3cdcfb6dcedd090e5c4f8c4f57191ff34130b5",
+    "specs/fig01.json": "sha256:c8d3212642da78b696f2d071f08ce78a26043ae62e87914ae4f6cc27fb509897"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "id": "fig01",
+  "kind": "markers",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.08695652173913045,
+      11.5
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time resolution",
+      "symbol": "sigma(t)",
+      "unit": "ps",
+      "lo": 20.0,
+      "hi": 200.0,
+      "log": false
+    },
+    "label": "sigma(t) [ps]",
+    "scale": "log",
+    "lim": [
+      18.6227,
+      117.82069
+    ]
+  },
+  "series": [
+    {
+      "name": "single muons",
+      "generator": {
+        "shape": "quadratic",
+        "params": {
+          "a": 0.1705,
+          "b": 0.5985,
+          "c": 0.6443
+        },
+        "noise_frac": 0.02349198317666125,
+        "log": true,
+        "rel_err": 0.0469839663533225
+      }
+    },
+    {
+      "name": "baseline",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1229,
+          "b": 0.4874,
+          "tau": 0.3832
+        },
+        "noise_frac": 0.02349198317666125,
+        "log": true,
+        "rel_err": 0.0469839663533225
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    6.0,
+    3.0
+  ],
+  "title": null,
+  "extra": {}
+}

@@ -1,0 +1,223 @@
+{
+  "id": "fig01",
+  "kind": "multipanel",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": null,
+  "series": [
+    {
+      "name": "single electrons",
+      "generator": {
+        "panels": [
+          {
+            "shape": "sigmoid",
+            "params": {
+              "a": 0.2351,
+              "b": 0.5461,
+              "c": 0.4098,
+              "w": 0.0825
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 0,
+            "series": "single electrons"
+          },
+          {
+            "shape": "linear",
+            "params": {
+              "a": 0.3409,
+              "b": 0.064
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 1,
+            "series": "single electrons"
+          },
+          {
+            "shape": "saturating",
+            "params": {
+              "a": 0.1048,
+              "b": 0.4875,
+              "tau": 0.1655
+            },
+            "noise_frac": 0.01,
+            "log": true,
+            "panel": 2,
+            "series": "single electrons"
+          },
+          {
+            "shape": "exp_decay",
+            "params": {
+              "a": 0.1406,
+              "b": 0.6556,
+              "tau": 0.4604
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 3,
+            "series": "single electrons"
+          }
+        ]
+      }
+    },
+    {
+      "name": "baseline",
+      "generator": {
+        "panels": [
+          {
+            "shape": "saturating",
+            "params": {
+              "a": 0.2825,
+              "b": 0.6639,
+              "tau": 0.3291
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 0,
+            "series": "baseline"
+          },
+          {
+            "shape": "inverse_sqrt",
+            "params": {
+              "a": 0.1997,
+              "b": 0.177
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 1,
+            "series": "baseline"
+          },
+          {
+            "shape": "linear",
+            "params": {
+              "a": 0.3007,
+              "b": -0.0387
+            },
+            "noise_frac": 0.01,
+            "log": true,
+            "panel": 2,
+            "series": "baseline"
+          },
+          {
+            "shape": "sigmoid",
+            "params": {
+              "a": 0.0791,
+              "b": 0.6372,
+              "c": 0.5529,
+              "w": 0.0479
+            },
+            "noise_frac": 0.0,
+            "log": true,
+            "panel": 3,
+            "series": "baseline"
+          }
+        ]
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    6.199999999999999,
+    5.0
+  ],
+  "title": null,
+  "extra": {
+    "layout": [
+      2,
+      2
+    ],
+    "panels": [
+      {
+        "label": "(a)",
+        "y": {
+          "quantity": {
+            "name": "material budget",
+            "symbol": "x/X0",
+            "unit": "%",
+            "lo": 0.5,
+            "hi": 10.0,
+            "log": false
+          },
+          "label": "x/X0 [%]",
+          "scale": "log",
+          "lim": [
+            0.7867,
+            10.065432
+          ]
+        }
+      },
+      {
+        "label": "(b)",
+        "y": {
+          "quantity": {
+            "name": "time resolution",
+            "symbol": "sigma(t)",
+            "unit": "ps",
+            "lo": 20.0,
+            "hi": 200.0,
+            "log": false
+          },
+          "label": "sigma(t) [ps]",
+          "scale": "log",
+          "lim": [
+            28.257076923076923,
+            170.3507
+          ]
+        }
+      },
+      {
+        "label": "(c)",
+        "y": {
+          "quantity": {
+            "name": "relative momentum resolution",
+            "symbol": "sigma(pT)/pT",
+            "unit": "%",
+            "lo": 0.1,
+            "hi": 10.0,
+            "log": false
+          },
+          "label": "sigma(pT)/pT [%]",
+          "scale": "log",
+          "lim": [
+            0.13096461538461537,
+            2.169063
+          ]
+        }
+      },
+      {
+        "label": "(d)",
+        "y": {
+          "quantity": {
+            "name": "transverse impact parameter resolution",
+            "symbol": "sigma(d0)",
+            "unit": "um",
+            "lo": 2.0,
+            "hi": 200.0,
+            "log": true
+          },
+          "label": "sigma(d0) [um]",
+          "scale": "log",
+          "lim": [
+            2.2146153846153847,
+            101.71226
+          ]
+        }
+      }
+    ],
+    "sharex": false
+  }
+}

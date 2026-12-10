@@ -1,0 +1,129 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-08T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor twin_y/lines",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "pdf",
+         "kind": "document",
+         "page": 0,
+         "sha256": "sha256:64811b90233dc75480656eaa4dea39163d6725a01b1bedb6981de665c7f1b920"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:ab9179b412e86290ba468a588b1ddd98faffd6afde1818112acb82b4d15649fa",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-08T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:0873ff56a7cb465e4277a9800a15fae08bcb9bccf2490e203f1de9396a03db2c",
+       "prev": "sha256:c9369dde24def71f907deb361c91db1be3f9a8abd4c221a997681cf7bba07ae2",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "twin_y",
+   "panels": [
+     {
+       "x": {
+         "label": "Phi [1e15 neq/cm2]",
+         "lim": [
+           0.0999938071342,
+           10.0000077143
+         ],
+         "scale": "linear",
+         "symbol": "Phi",
+         "unit": "1e15 neq/cm2"
+       },
+       "y": {
+         "label": "x/X0 [%]",
+         "lim": [
+           0.567598381413,
+           5.3130424902
+         ],
+         "scale": "log",
+         "symbol": "x/X0",
+         "unit": "%"
+       },
+       "y2": {
+         "label": "sigma(E)/E [%]",
+         "lim": [
+           1.87310616827,
+           28.715288941
+         ],
+         "scale": "log",
+         "symbol": "sigma(E)/E",
+         "unit": "%"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "line",
+       "name": "series 0",
+       "panel": 0,
+       "style": {
+         "color": "#1f77b4",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "line",
+       "name": "series 1",
+       "panel": 0,
+       "style": {
+         "color": "#ff7f0e",
+         "dash": [
+           3.0,
+           3.0
+         ],
+         "marker": true
+       },
+       "y_axis": "y2"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1],
+  "x": [0.0999938071342,1.08999519785,2.07999658857,3.06999797928,4.05999937,5.05000076072,6.04000215143,7.03000354215,8.02000493286,9.01000632358,10.0000077143,0.0999938071342,1.08999519785,2.07999658857,3.06999797928,4.05999937,5.05000076072,6.04000215143,7.03000354215,8.02000493286,9.01000632358,10.0000077143],
+  "y": [4.08696971622,2.18496080509,1.41174225004,1.06555092263,0.917769549192,0.874428286082,0.755218417342,0.767876130482,0.754950467704,0.737878277742,0.766612098864,22.0886731259,6.36974214524,4.40423330887,3.64218660573,3.23432802209,2.97885767143,2.80312647433,2.67448709171,2.57606857826,2.49821835769,2.43503627393]
+ }
+}

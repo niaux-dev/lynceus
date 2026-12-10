@@ -1,0 +1,46 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 201,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "scatter",
+    "style": "matplotlib",
+    "style_choices": {
+      "palette": "set1",
+      "fontsize": 10.0,
+      "grid": true,
+      "marker": "s",
+      "size": 2.0,
+      "alpha": 0.4,
+      "legend_frame": true,
+      "series": [
+        {
+          "name": "signal",
+          "color": "#e41a1c"
+        },
+        {
+          "name": "noise",
+          "color": "#377eb8"
+        }
+      ]
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.json",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png"
+    },
+    "mneme": {
+      "id": "mneme:sha256:4ccd0889ded36e66fa37ec6fe3f955a34a963c87e79fa1692998d411bcde9997",
+      "file": "mneme/fig01.mneme.parquet"
+    }
+  },
+  "checksums": {
+    "data/fig01.json": "sha256:b350e71d70028d70446baac4fdaf552e2242d692e2ff27668bbccce5914894cf",
+    "specs/fig01.json": "sha256:cb9c448001cd2eb3bf8564eddcb57a366ee372071dd7298d73b9b6358f443e53"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "fig01",
+  "kind": "contour",
+  "x": {
+    "quantity": {
+      "name": "power density",
+      "symbol": "P",
+      "unit": "mW/cm2",
+      "lo": 10.0,
+      "hi": 500.0,
+      "log": false
+    },
+    "label": "P [mW/cm2]",
+    "scale": "log",
+    "lim": [
+      10.0,
+      500.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time resolution",
+      "symbol": "sigma(t)",
+      "unit": "ps",
+      "lo": 20.0,
+      "hi": 200.0,
+      "log": false
+    },
+    "label": "sigma(t) [ps]",
+    "scale": "log",
+    "lim": [
+      20.0,
+      200.0
+    ]
+  },
+  "series": [
+    {
+      "name": "likelihood",
+      "generator": {
+        "mean": [
+          0.5218212765889461,
+          0.48740676005873473
+        ],
+        "sigma": [
+          0.0845127516444458,
+          0.09597862180443001
+        ],
+        "rho": -0.42421358515162155,
+        "skew": 0.4927023133163595
+      }
+    }
+  ],
+  "legend_loc": "lower right",
+  "figsize": [
+    5.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "filled": true
+  }
+}

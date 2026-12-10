@@ -403,7 +403,8 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
         flag = " · flagged approximate" if res.get("flagged") else ""
         t = polyidus.card(g["truth"], figure=f'{g["dir"]}/figure.png',
                           alt=f"{kind} test figure, seed {g['seed']}",
-                          title=f"Test figure, seed {g['seed']} · truth",
+                          title=f"Test figure, seed {g['seed']} · truth"
+                          + "".join(f" · {a}" for a in res.get("axes", [])),
                           downloads=[("truth item", f'{g["dir"]}/truth.mneme.json')],
                           link_href=link_href, attrs={"id": f'truth-{style}-{kind}-{g["seed"]}'})
         e = polyidus.card(g["extracted"], figure_html=item_svg(g["extracted"]),

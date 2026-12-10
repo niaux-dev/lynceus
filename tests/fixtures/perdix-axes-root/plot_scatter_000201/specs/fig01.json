@@ -1,0 +1,83 @@
+{
+  "id": "fig01",
+  "kind": "scatter",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.21179957061993254,
+      8.45014098287113
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time resolution",
+      "symbol": "sigma(t)",
+      "unit": "ps",
+      "lo": 20.0,
+      "hi": 200.0,
+      "log": false
+    },
+    "label": "sigma(t) [ps]",
+    "scale": "log",
+    "lim": [
+      31.624922839928626,
+      87.91836149587502
+    ]
+  },
+  "series": [
+    {
+      "name": "signal",
+      "generator": {
+        "n": 352,
+        "mean": [
+          -0.050372959765061176,
+          1.6848756329973247
+        ],
+        "sigma": [
+          0.1789412099621825,
+          0.06583531602082601
+        ],
+        "rho": 0.29562138798981563,
+        "log10": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "name": "noise",
+      "generator": {
+        "n": 879,
+        "mean": [
+          0.47519829968675154,
+          1.7665674606926174
+        ],
+        "sigma": [
+          0.13025001340730705,
+          0.046152238248264775
+        ],
+        "rho": 0.010832671023061513,
+        "log10": [
+          true,
+          true
+        ]
+      }
+    }
+  ],
+  "legend_loc": "upper left",
+  "figsize": [
+    5.0,
+    3.5
+  ],
+  "title": null,
+  "extra": {}
+}

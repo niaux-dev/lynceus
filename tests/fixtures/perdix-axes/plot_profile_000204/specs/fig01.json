@@ -1,0 +1,71 @@
+{
+  "id": "fig01",
+  "kind": "profile",
+  "x": {
+    "quantity": {
+      "name": "bias voltage",
+      "symbol": "V_bias",
+      "unit": "V",
+      "lo": 0.0,
+      "hi": 600.0,
+      "log": false
+    },
+    "label": "V_bias [V]",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      600.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "hit efficiency",
+      "symbol": "efficiency",
+      "unit": "%",
+      "lo": 80.0,
+      "hi": 100.0,
+      "log": false
+    },
+    "label": "<efficiency [%]>",
+    "scale": "linear",
+    "lim": [
+      80.98307,
+      95.91587
+    ]
+  },
+  "series": [
+    {
+      "name": "pitch 50 um",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1096,
+          "b": 0.676,
+          "tau": 0.2214
+        },
+        "spread": 2.602258678205706
+      }
+    },
+    {
+      "name": "Layout D",
+      "generator": {
+        "shape": "quadratic",
+        "params": {
+          "a": 0.1933,
+          "b": 0.4126,
+          "c": 0.2378
+        },
+        "spread": 3.9836498517065753
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    4.0,
+    4.0
+  ],
+  "title": null,
+  "extra": {
+    "x_binning": "variable"
+  }
+}

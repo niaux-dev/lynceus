@@ -14,7 +14,12 @@ pub fn root() -> PathBuf {
 
 /// A committed bundle: `dir` is the fixture folder (perdix, perdix-root).
 pub fn bundle_in(dir: &str, kind: &str) -> PathBuf {
-    root().join(format!("tests/fixtures/{dir}/plot_{kind}_000003"))
+    bundle_at(dir, kind, 3)
+}
+
+/// A committed bundle of another seed (the log and variable-bin axes figures).
+pub fn bundle_at(dir: &str, kind: &str, seed: u32) -> PathBuf {
+    root().join(format!("tests/fixtures/{dir}/plot_{kind}_{seed:06}"))
 }
 
 /// The Mneme item file in `folder` (JSON or Parquet).
@@ -27,7 +32,12 @@ pub fn item_file(folder: &Path, stem: &str) -> Option<PathBuf> {
 
 /// The truth of a bundle: Perdix's Mneme item of the figure, verified.
 pub fn truth_item(dir: &str, kind: &str) -> Item {
-    let f = item_file(&bundle_in(dir, kind).join("mneme"), "fig01").expect("truth item");
+    truth_item_at(dir, kind, 3)
+}
+
+/// The truth of a bundle of another seed.
+pub fn truth_item_at(dir: &str, kind: &str, seed: u32) -> Item {
+    let f = item_file(&bundle_at(dir, kind, seed).join("mneme"), "fig01").expect("truth item");
     mneme::read(f).expect("truth item verifies")
 }
 

@@ -8,7 +8,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{bundle_in, item_file, labelled, root, rows, series_of, truth_item};
+use common::{bundle_at, item_file, labelled, root, rows, series_of, truth_item_at};
 use lynceus::mneme::{self, Item};
 use lynceus::{Confidentiality, Extraction, ItemOptions, Options};
 use serde_json::Value;
@@ -63,9 +63,26 @@ fn styles(kind: &str) -> Vec<(&'static str, &'static str)> {
     s
 }
 
-fn extract_in(dir: &str, kind: &str) -> Extraction {
+/// Log and variable-bin axes figures, both renderers: (kind, seed, extractor).
+const AXES_CASES: &[(&str, u32, &str)] = &[
+    ("hist1d", 200, "hist1d/stairs"),
+    ("hist1d", 201, "hist1d/stairs"),
+    ("hist1d", 257, "hist1d/"),
+    ("hist_stacked", 202, "hist_stacked/stairs"),
+    ("ratio", 200, "ratio/panels"),
+    ("hist2d", 245, "hist2d/cells"),
+    ("profile", 204, "profile/errorbar"),
+    ("markers", 201, "markers/errorbar"),
+    ("scatter", 201, "scatter/markers"),
+    ("band", 201, "band/fill"),
+    ("twin_y", 201, "twin_y/lines"),
+    ("multipanel", 201, "multipanel/lines"),
+    ("contour", 201, "contour/lines"),
+];
+
+fn extract_in(dir: &str, kind: &str, seed: u32) -> Extraction {
     lynceus::extract_file(
-        bundle_in(dir, kind).join("figures/fig01.pdf"),
+        bundle_at(dir, kind, seed).join("figures/fig01.pdf"),
         kind,
         &Options::default(),
     )
@@ -292,7 +309,9 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
                     "ey_hi" => (ay, w["y"] + wv, get(h, "ey_hi").map(|e| h["y"] + e)),
                     _ => continue,
                 };
-                let is_err = col.starts_with('e');
+                // a bin edge read from an x error bar is an error bar end too
+                let is_err = col.starts_with('e')
+                    || (matches!(col.as_str(), "x_lo" | "x_hi") && !h.contains_key(col));
                 let Some(gv) = gv.or_else(|| (partial && is_err).then_some(f64::NAN)) else {
                     panic!("{what} {name}: no {col}")
                 };
@@ -301,7 +320,7 @@ fn compare(truth: &Item, got: &Item, kind: &str, what: &str, partial: bool) -> f
                 }
                 if partial && is_err {
                     // drawn part: from the value towards the true end, not beyond it
-                    let (c, t) = if col.starts_with("ex") {
+                    let (c, t) = if col.starts_with("ex") || col.starts_with("x_") {
                         (w["x"], v)
                     } else {
                         (w["y"], v)
@@ -431,23 +450,29 @@ fn check_contour(
 fn check_truth(kind: &str) {
     let want = KINDS.iter().find(|k| k.0 == kind).unwrap().1;
     for (dir, _) in styles(kind) {
-        let x = extract_in(dir, kind);
-        assert_eq!(x.extractor, want, "{dir} {kind}: extractor");
-        let partial = x
-            .panels
-            .iter()
-            .flat_map(|p| &p.series)
-            .any(|s| s.points.iter().any(|p| p.err_partial));
-        compare(
-            &truth_item(dir, kind),
-            &item_of(&x),
-            kind,
-            &format!("{dir} {kind}"),
-            partial,
-        );
-        if kind == "hist2d" {
-            check_cells(&truth_item(dir, kind), &x, &format!("{dir} {kind}"));
-        }
+        check_truth_of(dir, kind, 3, want);
+    }
+}
+
+/// The extraction of one committed figure gives back its truth; `want` is the extractor, or
+/// the start of its name where renderers draw the figure differently (points or stairs).
+fn check_truth_of(dir: &str, kind: &str, seed: u32, want: &str) {
+    let x = extract_in(dir, kind, seed);
+    let what = format!("{dir} {kind} {seed}");
+    assert!(
+        x.extractor.starts_with(want),
+        "{what}: extractor {}",
+        x.extractor
+    );
+    let partial = x
+        .panels
+        .iter()
+        .flat_map(|p| &p.series)
+        .any(|s| s.points.iter().any(|p| p.err_partial));
+    let truth = truth_item_at(dir, kind, seed);
+    compare(&truth, &item_of(&x), kind, &what, partial);
+    if kind == "hist2d" {
+        check_cells(&truth, &x, &what);
     }
 }
 
@@ -498,29 +523,48 @@ fn check_cells(truth: &Item, x: &Extraction, what: &str) {
 /// (tests/golden/extract_<kind>[_root]_000003.mneme.json, or .parquet when large).
 fn check_golden(kind: &str) {
     for (dir, suffix) in styles(kind) {
-        let got = item_of(&extract_in(dir, kind));
-        let stem = format!("extract_{kind}{suffix}_000003");
-        let folder = root().join("tests/golden");
-        if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
-            if let Some(old) = item_file(&folder, &stem) {
-                std::fs::remove_file(old).unwrap();
-            }
-            let path = folder.join(format!("{stem}{}", lynceus::file_suffix(&got)));
-            mneme::write(&got, path).unwrap();
+        check_golden_of(dir, kind, 3, &format!("extract_{kind}{suffix}_000003"));
+    }
+}
+
+fn check_golden_of(dir: &str, kind: &str, seed: u32, stem: &str) {
+    let got = item_of(&extract_in(dir, kind, seed));
+    let folder = root().join("tests/golden");
+    if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
+        if let Some(old) = item_file(&folder, stem) {
+            std::fs::remove_file(old).unwrap();
         }
-        let path =
-            item_file(&folder, &stem).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
-        assert!(
-            path.to_string_lossy().ends_with(lynceus::file_suffix(&got)),
-            "{stem}: JSON up to {} cells, Parquet above",
-            lynceus::JSON_MAX_CELLS
-        );
-        let golden = mneme::read(&path).expect("golden verifies");
-        assert_eq!(
-            got.id(),
-            golden.id(),
-            "{dir} {kind}: extraction changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
-        );
+        let path = folder.join(format!("{stem}{}", lynceus::file_suffix(&got)));
+        mneme::write(&got, path).unwrap();
+    }
+    let path = item_file(&folder, stem).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
+    assert!(
+        path.to_string_lossy().ends_with(lynceus::file_suffix(&got)),
+        "{stem}: JSON up to {} cells, Parquet above",
+        lynceus::JSON_MAX_CELLS
+    );
+    let golden = mneme::read(&path).expect("golden verifies");
+    assert_eq!(
+        got.id(),
+        golden.id(),
+        "{dir} {kind} {seed}: extraction changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
+    );
+}
+
+/// Log and variable-bin axes (tests/fixtures/perdix-axes[-root]): every figure gives back its
+/// truth and its golden (tests/golden/axes/extract_<kind>[_root]_<seed>.mneme.*).
+#[test]
+fn log_and_variable_axes_match_truth_and_golden() {
+    for (dir, suffix) in [("perdix-axes", ""), ("perdix-axes-root", "_root")] {
+        for (kind, seed, want) in AXES_CASES {
+            check_truth_of(dir, kind, *seed, want);
+            check_golden_of(
+                dir,
+                kind,
+                *seed,
+                &format!("axes/extract_{kind}{suffix}_{seed:06}"),
+            );
+        }
     }
 }
 
@@ -688,7 +732,7 @@ fn every_extractor_kind_is_checked() {
 #[test]
 fn unknown_kind_is_an_error() {
     let e = lynceus::extract_file(
-        bundle_in("perdix", "line").join("figures/fig01.pdf"),
+        bundle_at("perdix", "line", 3).join("figures/fig01.pdf"),
         "nope",
         &Options::default(),
     )

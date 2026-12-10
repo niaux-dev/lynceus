@@ -1,0 +1,58 @@
+{
+  "id": "fig01",
+  "kind": "hist1d",
+  "x": {
+    "quantity": {
+      "name": "track transverse momentum",
+      "symbol": "pT",
+      "unit": "GeV",
+      "lo": 0.5,
+      "hi": 100.0,
+      "log": true
+    },
+    "label": "pT [GeV]",
+    "scale": "log",
+    "lim": [
+      0.5,
+      100.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "entries",
+      "symbol": "N",
+      "unit": "",
+      "lo": 0.0,
+      "hi": 6945.0,
+      "log": false
+    },
+    "label": "Entries / bin",
+    "scale": "linear",
+    "lim": [
+      0.0,
+      7987.749999999999
+    ]
+  },
+  "series": [
+    {
+      "name": "minimum bias",
+      "generator": {
+        "shape": "double_gauss",
+        "mu1": 0.2542607406311058,
+        "mu2": 0.7190038481602699,
+        "sigma": 0.04738772631200444,
+        "frac": 0.540079073696533,
+        "n_generated": 27049
+      }
+    }
+  ],
+  "legend_loc": "upper left",
+  "figsize": [
+    4.5,
+    3.0
+  ],
+  "title": null,
+  "extra": {
+    "x_binning": "variable"
+  }
+}

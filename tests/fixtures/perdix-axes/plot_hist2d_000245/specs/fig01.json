@@ -1,0 +1,66 @@
+{
+  "id": "fig01",
+  "kind": "hist2d",
+  "x": {
+    "quantity": {
+      "name": "deposited charge",
+      "symbol": "Q",
+      "unit": "ke",
+      "lo": 1.0,
+      "hi": 300.0,
+      "log": true
+    },
+    "label": "Q [ke]",
+    "scale": "log",
+    "lim": [
+      1.0,
+      300.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time over threshold",
+      "symbol": "ToT",
+      "unit": "ns",
+      "lo": 1.0,
+      "hi": 1000.0,
+      "log": true
+    },
+    "label": "ToT [ns]",
+    "scale": "log",
+    "lim": [
+      1.0,
+      1000.0
+    ]
+  },
+  "series": [
+    {
+      "name": "entries",
+      "generator": {
+        "n_generated": 43740,
+        "mean": [
+          0.34911592565449845,
+          0.5308657669385428
+        ],
+        "sigma": [
+          0.15178541426303863,
+          0.19148499436699123
+        ],
+        "rho": 0.7909499081918097,
+        "background_frac": 0.1
+      }
+    }
+  ],
+  "legend_loc": null,
+  "figsize": [
+    4.5,
+    3.5
+  ],
+  "title": null,
+  "extra": {
+    "z_label": "Entries",
+    "z_scale": "log",
+    "x_binning": "variable",
+    "y_binning": "variable"
+  }
+}

@@ -659,8 +659,23 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
     if t_id:
         x = mneme.read(d / "extracted.mneme.json").link("compared_with", t_id, by="lynceus-eval")
         mneme.write(x, d / "extracted.mneme.json")
-    (d / "result.json").write_text(json.dumps({k: result[k] for k in
-                                               ("seed", "ok", "max_err", "flagged", "extractor")}) + "\n")
+    (d / "result.json").write_text(json.dumps({**{k: result[k] for k in
+                                                  ("seed", "ok", "max_err", "flagged", "extractor")},
+                                               "axes": list(axis_options(bundle))}) + "\n")
+
+
+def axis_options(bundle: Path) -> tuple:
+    """The figure's log axes and non-equal binnings, e.g. ("x log", "x bins variable")."""
+    truth = json.loads((bundle / "truth.json").read_text())
+    spec = json.loads((bundle / truth["figure"]["spec"]).read_text())
+    extra = spec.get("extra") or {}
+    opts = [f"{k} log" for k in ("x", "y") if (spec.get(k) or {}).get("scale") == "log"]
+    opts += [f"{k[0]} bins {extra[k]}" for k in ("x_binning", "y_binning") if extra.get(k)]
+    if (extra.get("y2") or {}).get("scale") == "log":
+        opts.append("y2 log")
+    if any(p["y"]["scale"] == "log" for p in extra.get("panels") or []):
+        opts.append("panel y log")
+    return tuple(opts)
 
 
 def keep_failed(bundle: Path, kind: str, out: Path, result: dict | None = None) -> None:
@@ -744,6 +759,9 @@ def main(argv=None) -> int:
     ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
                     "with truth and extracted Mneme items, for the site")
     ap.add_argument("--gallery-n", type=int, default=3, help="figures per kind for --gallery")
+    ap.add_argument("--gallery-axes", type=int, default=2,
+                    help="further gallery figures per kind with log axes or non-equal bins the "
+                    "first ones do not show")
     ap.add_argument("--keep-failed", type=int, default=0,
                     help="keep the first N failing test figures of each kind (bundle and extraction) "
                     "in <out>/failed/, to look at what CI saw")
@@ -758,11 +776,19 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         for kind in kinds:
             results = []
+            shown, extra = set(), 0      # axis options in the gallery; further figures kept
             for seed in range(a, b + 1):
                 bundle = generate_plot(seed, kind, Path(tmp), style=args.style)
                 results.append(evaluate(bundle, kind))
-                if args.gallery and seed < a + args.gallery_n:
-                    export_example(bundle, kind, results[-1], args.gallery)
+                if args.gallery:
+                    opts = axis_options(bundle)
+                    if seed < a + args.gallery_n:
+                        export_example(bundle, kind, results[-1], args.gallery)
+                        shown.add(opts)
+                    elif opts and opts not in shown and extra < args.gallery_axes:
+                        export_example(bundle, kind, results[-1], args.gallery)
+                        shown.add(opts)
+                        extra += 1
                 failed = sum(1 for r in results if not r["ok"])
                 if not results[-1]["ok"] and failed <= args.keep_failed:
                     keep_failed(bundle, kind, args.out / "failed", results[-1])
