@@ -19,6 +19,20 @@
         "type": "string"
       }
     },
+    "page_size": {
+      "description": "Page (or SVG canvas) size in points, [width, height]: with each panel's `bbox` it\nplaces the data back on the source drawing.",
+      "type": "array",
+      "default": [
+        0.0,
+        0.0
+      ],
+      "items": {
+        "type": "number",
+        "format": "double"
+      },
+      "maxItems": 2,
+      "minItems": 2
+    },
     "panels": {
       "description": "One panel per axes frame with data.",
       "type": "array",
@@ -235,6 +249,19 @@
       "description": "The data of one axes frame.",
       "type": "object",
       "properties": {
+        "bbox": {
+          "description": "The frame [x0, y0, x1, y1] in page points, origin at the page's bottom-left corner.\nEach axis's `lim` holds its values at the frame's edges, so frame and limits together\nare the page ↔ data mapping. None for a drawing without axes (a pie).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 4,
+          "minItems": 4
+        },
         "frame": {
           "description": "Layout frame id.",
           "type": "integer",

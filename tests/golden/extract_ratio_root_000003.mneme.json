@@ -16,6 +16,65 @@
        {
          "format": "pdf",
          "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 64.8,
+                 76.32,
+                 410.4,
+                 270.72
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   2.46716227694e-15,
+                   60.0
+                 ],
+                 "scale": "linear"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.499996282731,
+                   9989.69025208
+                 ],
+                 "scale": "log"
+               }
+             },
+             {
+               "bbox": [
+                 64.8,
+                 43.2,
+                 410.4,
+                 69.84
+               ],
+               "panel": 1,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   2.46716227694e-15,
+                   60.0
+                 ],
+                 "scale": "linear"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.5,
+                   1.5
+                 ],
+                 "scale": "linear"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             432.0,
+             288.0
+           ]
+         },
          "page": 0,
          "sha256": "sha256:7237ad858961643545e627b12b96901d9beaf7c705fc38dd208926a6700ede27"
        }
@@ -49,8 +108,8 @@
          "retention": null,
          "signoffs": []
        },
-       "hash": "sha256:50ec8010d50110deb6662a05eae23a20ed225e37696eee91dca81b05d76d1b8d",
-       "prev": "sha256:bc721b9d4d5b7843f0823c87cdeabe43e4496fb1b74a47297dc1e8235fc31771",
+       "hash": "sha256:bdda9d9b09e23d51417c1915336a9ff7fcdf9b32f71d0c9f34ddad9b830ef86e",
+       "prev": "sha256:6f1f2a190363b88ed409a7d7980ed44e9832f7fc003a287932bae92798b3f368",
        "seq": 0
      }
    ],

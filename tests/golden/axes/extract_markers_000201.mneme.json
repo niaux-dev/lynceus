@@ -16,6 +16,40 @@
        {
          "format": "pdf",
          "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 66.561719,
+                 43.564063,
+                 421.2,
+                 205.2
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   0.0869565224502,
+                   11.5000000644
+                 ],
+                 "scale": "log"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   18.622700175,
+                   117.820689296
+                 ],
+                 "scale": "log"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             432.0,
+             216.0
+           ]
+         },
          "page": 0,
          "sha256": "sha256:4fc636b1510585c8c2cacfc6c5ed1b28acb54fc7951998019c7fb8b155653840"
        }
@@ -49,8 +83,8 @@
          "retention": null,
          "signoffs": []
        },
-       "hash": "sha256:103fe22070f37fe73bbaebd4b081cce2ef2f82f15fe20b96713c2f21a98099a7",
-       "prev": "sha256:f504c74896ff33b162bcd5e7029ada0bc68151b190a3479cccc3f44b345c09da",
+       "hash": "sha256:1d4f15824dafdf4b56ad3251d62cbc1663541fe7d2e236572e3b6479cf0d752f",
+       "prev": "sha256:631cb3e7c9eb3cdb368bce3b65f1ac6ff732c351a15416f9952b24a35a4c3f16",
        "seq": 0
      }
    ],

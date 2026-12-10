@@ -61,6 +61,7 @@ impl Extractor for Lines {
                 .collect();
             out.panels.push(Panel {
                 frame: frame.id,
+                bbox: Some(frame.bbox),
                 x: map.x_axis.clone(),
                 y: map.y_axis.clone(),
                 y2: None,

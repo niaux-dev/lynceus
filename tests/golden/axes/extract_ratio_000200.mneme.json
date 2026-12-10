@@ -16,6 +16,65 @@
        {
          "format": "pdf",
          "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 48.6,
+                 99.465366,
+                 311.04,
+                 276.48
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   0.499999999754,
+                   100.0
+                 ],
+                 "scale": "log"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.0000243035028154,
+                   17599.4000013
+                 ],
+                 "scale": "linear"
+               }
+             },
+             {
+               "bbox": [
+                 48.6,
+                 34.56,
+                 311.04,
+                 93.564878
+               ],
+               "panel": 1,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   0.499999999754,
+                   100.0
+                 ],
+                 "scale": "log"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.19999998373,
+                   1.80000001627
+                 ],
+                 "scale": "linear"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             324.0,
+             288.0
+           ]
+         },
          "page": 0,
          "sha256": "sha256:99489c894539da2f87e499c86b36a6f2df43a28d504e08695bf07ed4512b1e5a"
        }
@@ -49,8 +108,8 @@
          "retention": null,
          "signoffs": []
        },
-       "hash": "sha256:e1e9c1e87ca78cca2a4e94fae9c670082b60f97ae1919b8fa8e93dffa02d2fd6",
-       "prev": "sha256:bfb73f2b4a0d75cb9f00b0ba796b7802304cb600eb14ad3ac77df09b5f265f86",
+       "hash": "sha256:6a890fccbaaaf955fba482656c002cd6c17e188b3a53825de7920012eeb5d234",
+       "prev": "sha256:f61ae5a64827c4eabad21d769a8e70e20d47e6175b1037802c1278a9d241676f",
        "seq": 0
      }
    ],

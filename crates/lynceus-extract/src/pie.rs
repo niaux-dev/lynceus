@@ -324,6 +324,7 @@ fn read(e: &Wedges, scene: &Scene, layout: &Layout) -> Result<Extraction, Extrac
     }
     out.panels.push(Panel {
         frame: usize::MAX,
+        bbox: None,
         x: none.clone(),
         y: AxisInfo {
             side: Side::Left,

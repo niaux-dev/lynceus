@@ -57,6 +57,10 @@ pub struct Extraction {
     /// Extractor that produced this, e.g. "line/polyline".
     pub extractor: String,
     pub source: Source,
+    /// Page (or SVG canvas) size in points, [width, height]: with each panel's `bbox` it
+    /// places the data back on the source drawing.
+    #[serde(default)]
+    pub page_size: [f64; 2],
     /// One panel per axes frame with data.
     pub panels: Vec<Panel>,
     /// Things the extractor skipped or was unsure about.
@@ -68,6 +72,11 @@ pub struct Extraction {
 pub struct Panel {
     /// Layout frame id.
     pub frame: usize,
+    /// The frame [x0, y0, x1, y1] in page points, origin at the page's bottom-left corner.
+    /// Each axis's `lim` holds its values at the frame's edges, so frame and limits together
+    /// are the page ↔ data mapping. None for a drawing without axes (a pie).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bbox: Option<[f64; 4]>,
     pub x: AxisInfo,
     pub y: AxisInfo,
     /// Second y axis (on the right), for series drawn against it.
@@ -603,6 +612,7 @@ pub fn frame_panels(
             .collect();
         out.panels.push(Panel {
             frame: frame.id,
+            bbox: Some(frame.bbox),
             x: map.x_axis.clone(),
             y: map.y_axis.clone(),
             y2: None,
@@ -635,6 +645,7 @@ impl Extraction {
             kind: kind.into(),
             extractor: extractor.into(),
             source: scene.source.clone(),
+            page_size: scene.size,
             panels: vec![],
             notes: vec![],
         }

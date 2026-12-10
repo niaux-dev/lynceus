@@ -7,7 +7,7 @@
 //! item of the same plot, whoever made it.
 
 use lynceus_extract::{AxisInfo, Extraction, Series};
-use lynceus_layout::Scale;
+use lynceus_layout::{Scale, Side};
 use mneme::{Column, ColumnData, Origin, PlotDescription, Table};
 use serde_json::{Value, json};
 
@@ -91,6 +91,7 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
     let mut cut: Vec<String> = Vec::new();
     let mut levels: Vec<String> = Vec::new();
     let mut hidden: Vec<String> = Vec::new();
+    let mut frames: Vec<Value> = Vec::new();
     for (pi, p) in x.panels.iter().enumerate() {
         // Mneme puts a bar chart's categories on x, also for horizontal bars (a grid with
         // categories on both axes, a matrix, keeps them)
@@ -106,6 +107,19 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             c.reverse();
         }
         let ny = p.y.categories.len() as f64;
+        if let Some(bbox) = p.bbox {
+            // where this panel sits on the page, in the item's own axes (after the swap and
+            // flip above), so a viewer can lay a redraw of the item over the source drawing
+            let mut f = serde_json::Map::new();
+            f.insert("panel".into(), json!(pi));
+            f.insert("bbox".into(), json!(bbox));
+            f.insert("x".into(), placement(px, None));
+            f.insert("y".into(), placement(py, top.then_some(ny)));
+            if let Some(y2) = &p.y2 {
+                f.insert("y2".into(), placement(y2, None));
+            }
+            frames.push(Value::Object(f));
+        }
         if x.kind == "pie" {
             // a pie has no axes
             panels.push(mneme::Panel::default());
@@ -332,6 +346,11 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             "format": x.source.format,
             "page": x.source.page,
             "sha256": x.source.sha256,
+            "locator": {
+                "page": x.source.page,
+                "page_size": x.page_size,
+                "frames": frames,
+            },
         })],
         labels: json!({"confidentiality": {
             "level": opts.confidentiality.level,
@@ -342,6 +361,30 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
         at: opts.at.clone().unwrap_or_else(now),
     };
     mneme::plot_item(&desc, t.table(), &origin)
+}
+
+/// How one of the item's axes lies on the page: `along` the page's "x" (left to right) or
+/// "y" (bottom to top), with `edges` the values at the frame's lower and upper edge in that
+/// direction and the axis `scale` ("linear" or "log"; a categorical axis is linear in the
+/// category index). `flip_n`: the item counts categories from the other end (a matrix read
+/// top down), so index i is the drawing's n - 1 - i.
+fn placement(a: &AxisInfo, flip_n: Option<f64>) -> Value {
+    let along = match a.side {
+        Side::Bottom | Side::Top => "x",
+        Side::Left | Side::Right => "y",
+    };
+    let edges = match flip_n {
+        Some(n) => [n - 1.0 - a.lim[0], n - 1.0 - a.lim[1]],
+        None => a.lim,
+    };
+    json!({
+        "along": along,
+        "scale": match a.scale {
+            Scale::Linear => "linear",
+            Scale::Log => "log",
+        },
+        "edges": edges,
+    })
 }
 
 fn axis(a: &AxisInfo) -> mneme::Axis {
