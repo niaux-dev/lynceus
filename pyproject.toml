@@ -14,11 +14,13 @@ dependencies = []
 [project.optional-dependencies]
 # mneme: tests read the items Lynceus writes back with Mneme's own reader (same commit as Cargo.toml).
 dev = ["pytest>=7", "mneme @ git+https://github.com/niaux-dev/mneme@39e3e405740fb761ed763cca6dc4cf3b6629e0bd"]
-# Site build only (tools/build_site.py): Polyidus flip cards with the Mneme record. Same
+# Site build only (tools/build_site.py): Polyidus flip cards with the Mneme record, and the
+# extraction laid over its source figure. Same
 # Mneme commit as the Rust crate (Cargo.toml) and as Polyidus itself.
 site = [
     "mneme @ git+https://github.com/niaux-dev/mneme@39e3e405740fb761ed763cca6dc4cf3b6629e0bd",
-    "polyidus @ git+https://github.com/niaux-dev/polyidus@ea0dcad98433c4ad75728aac4a6bf0fec1d2a119",
+    # overlay: the extraction over its source figure (matplotlib, pypdfium2)
+    "polyidus[overlay] @ git+https://github.com/niaux-dev/polyidus@3e5bc0e82fac80ce2c3a1346c6c8afadf3e23503",
 ]
 
 [tool.maturin]
