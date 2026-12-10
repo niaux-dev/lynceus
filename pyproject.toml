@@ -20,7 +20,7 @@ dev = ["pytest>=7", "mneme @ git+https://github.com/niaux-dev/mneme@39e3e405740f
 site = [
     "mneme @ git+https://github.com/niaux-dev/mneme@39e3e405740fb761ed763cca6dc4cf3b6629e0bd",
     # overlay: the extraction over its source figure (matplotlib, pypdfium2)
-    "polyidus[overlay] @ git+https://github.com/niaux-dev/polyidus@1d7819d7101ec512dea78a454120047dcb9b10dd",
+    "polyidus[overlay] @ git+https://github.com/niaux-dev/polyidus@b478751a2653a1acf3bc6a0173c7c1dfd6eb2f60",
 ]
 
 [tool.maturin]

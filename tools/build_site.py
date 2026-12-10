@@ -399,6 +399,10 @@ def overlay_files(g: dict, out: Path) -> bool:
     page = overlay.placement(g["extracted"]["record"]).page
     (d / "source.png").write_bytes(overlay.render_source(d / "source.pdf", page=page))
     (d / "redraw.svg").write_bytes(red.data)
+    # the redraw's own axes (shown as the source fades out) and the redraw in the original's
+    # style (a click on the fader's handle at the redraw end)
+    for layer in ("axes", "styled"):
+        (d / f"redraw-{layer}.svg").write_bytes(overlay.redraw(g["extracted"], layer=layer, verify=False).data)
     return True
 
 
@@ -432,6 +436,8 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
             # the extraction redrawn over the PDF it was read from; the fader checks the match
             fig = overlay.view(g["extracted"], source=f'{g["dir"]}/source.png',
                                redraw_src=f'{g["dir"]}/redraw.svg',
+                               axes_src=f'{g["dir"]}/redraw-axes.svg',
+                               styled_src=f'{g["dir"]}/redraw-styled.svg',
                                alt=f"{kind} test figure, seed {g['seed']}, as Lynceus read it",
                                verify=False)
             how = "Redrawn over the source figure (fader: source, both, redraw)"
@@ -448,7 +454,8 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
             '<code>generated</code>; the extraction is stage <code>extracted</code> with its '
             'method and a <code>compared_with</code> link to the truth. The extraction is drawn '
             'over the figure Lynceus read: move its fader from the source (left) through both '
-            '(middle) to the redraw alone (right) to check the numbers against the drawing.</p>' + "".join(rows))
+            '(middle) to the redraw alone (right) to check the numbers against the drawing; at the '
+            'right end, click the handle to see the redraw in the original style.</p>' + "".join(rows))
 
 
 def _chip(label: str, status: str) -> str:
