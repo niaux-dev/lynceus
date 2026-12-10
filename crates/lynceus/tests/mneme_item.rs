@@ -68,3 +68,99 @@ fn restricted_needs_groups() {
         "atlas-tracking"
     );
 }
+
+/// Page position of value `v` on an axis placed by the locator (`along`, `scale`, `edges`)
+/// in a frame `bbox`.
+fn page_pos(axis: &serde_json::Value, bbox: &[f64], v: f64) -> f64 {
+    let (lo, hi) = if axis["along"] == "x" {
+        (bbox[0], bbox[2])
+    } else {
+        (bbox[1], bbox[3])
+    };
+    let e: Vec<f64> = axis["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect();
+    let t = |x: f64| if axis["scale"] == "log" { x.log10() } else { x };
+    lo + (hi - lo) * (t(v) - t(e[0])) / (t(e[1]) - t(e[0]))
+}
+
+#[test]
+fn locator_places_each_panel_on_the_page() {
+    for kind in [
+        "line",
+        "markers",
+        "hist1d",
+        "bar",
+        "twin_y",
+        "multipanel",
+        "matrix",
+        "ratio",
+    ] {
+        let it = item(kind);
+        let loc = &it.record["core"]["sources"][0]["locator"];
+        assert_eq!(loc["page"], 0, "{kind}");
+        let size: Vec<f64> = serde_json::from_value(loc["page_size"].clone()).unwrap();
+        let frames = loc["frames"].as_array().unwrap();
+        let panels = it.description["panels"].as_array().unwrap();
+        assert_eq!(frames.len(), panels.len(), "{kind}: one frame per panel");
+        for (i, f) in frames.iter().enumerate() {
+            assert_eq!(f["panel"], i, "{kind}");
+            let b: Vec<f64> = serde_json::from_value(f["bbox"].clone()).unwrap();
+            assert!(
+                b[0] >= 0.0 && b[1] >= 0.0 && b[2] <= size[0] && b[3] <= size[1],
+                "{kind}"
+            );
+            assert!(b[0] < b[2] && b[1] < b[3], "{kind}");
+            assert_ne!(f["x"]["along"], f["y"]["along"], "{kind}: x and y cross");
+            if panels[i].get("y2").is_some() {
+                assert_eq!(
+                    f["y2"]["along"], f["y"]["along"],
+                    "{kind}: y2 parallel to y"
+                );
+            }
+        }
+    }
+    // a pie has no axes, hence no frame
+    let pie = item("pie");
+    let loc = &pie.record["core"]["sources"][0]["locator"];
+    assert_eq!(loc["frames"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn line_points_land_inside_their_frame() {
+    // the extracted points, placed back on the page through the locator, lie in the frame
+    // (the test line stays inside its axes)
+    let it = item("line");
+    let f = &it.record["core"]["sources"][0]["locator"]["frames"][0];
+    let b: Vec<f64> = serde_json::from_value(f["bbox"].clone()).unwrap();
+    let col = |n: &str| {
+        it.data
+            .columns
+            .iter()
+            .find(|c| c.name == n)
+            .map(|c| match &c.data {
+                lynceus::mneme::ColumnData::Float64(v) => v.clone(),
+                _ => panic!("{n} is not float"),
+            })
+            .unwrap()
+    };
+    let (xs, ys) = (col("x"), col("y"));
+    assert!(!xs.is_empty());
+    for (x, y) in xs.iter().zip(&ys) {
+        let (px, py) = (
+            page_pos(&f["x"], &b, x.unwrap()),
+            page_pos(&f["y"], &b, y.unwrap()),
+        );
+        assert!(
+            px >= b[0] - 0.01 && px <= b[2] + 0.01,
+            "x {px} outside {b:?}"
+        );
+        assert!(
+            py >= b[1] - 0.01 && py <= b[3] + 0.01,
+            "y {py} outside {b:?}"
+        );
+    }
+}

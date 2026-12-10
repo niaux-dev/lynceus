@@ -33,6 +33,18 @@ See [PLAN.md](PLAN.md) for the plan.
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
   extractor and any approximate bins), the source document's hash and who may see it; the
   caller must give the confidentiality, since Lynceus cannot know it for a figure.
+  The source's `locator` also says where each panel sits on the page, so a viewer can lay a
+  redraw of the item exactly over the source drawing:
+  ```json
+  "locator": {"page": 0, "page_size": [460.8, 345.6],
+              "frames": [{"panel": 0, "bbox": [57.6, 38.0, 414.7, 304.1],
+                          "x": {"along": "x", "scale": "linear", "edges": [0, 10]},
+                          "y": {"along": "y", "scale": "log", "edges": [0.1, 1000]}}]}
+  ```
+  Page points, origin at the bottom-left corner; `edges` are the axis values at the frame's
+  lower and upper edge along the page direction `along` (a horizontal bar chart's item x axis
+  runs along the page's y). A categorical axis is linear in the category index, as in the
+  item. A drawing without axes (a pie) has no frame.
 
 ## Layout
 
