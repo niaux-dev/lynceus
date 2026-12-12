@@ -280,6 +280,53 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
     marked `err_partial` (the true error may be larger);
   - empty bins on a log axis drawn on the frame floor read as 0 (`Mapper::y_value`).
 
+## 7c. Data from raster input: hist1d first (Andi, 2026-12-12)
+
+The first plot kind read from PNG is `hist1d`, then `line`. A histogram has one series (no
+legend label to read, which the raster front-end cannot do yet), only flat plateaus and
+vertical risers, and a strong prior: bin edges lie on one grid and every plateau spans many
+pixel columns, so a fraction of a pixel is reachable. Its axes were already read right 19 of
+20 times at 150 and 300 dpi.
+
+- **Colour classes** (`lynceus-raster::data`): the coloured inks inside a frame are found from
+  a chroma-weighted hue histogram; each pixel is a blend `a·ink + (1−a)·background`, which gives
+  its coverage. A translucent fill has the hue of its outline and shows as one coverage level
+  below one. Black and grey (frame, ticks, text, grid, legend boxes) are no class, and frame
+  and tick detection now ignore coloured pixels (a histogram along the frame, a riser on the
+  floor). Data drawn in black or grey is not read yet.
+- **Stairs tracing**: plateaus are chains of short vertical ink runs across columns, risers
+  chains of short horizontal runs across rows (gaps of a tick mark bridged), centred by
+  coverage across the line and averaged along it. Edges come from risers, from plateaus that
+  meet without a riser, and from plateau ends. Where the sure edges fit one equal-width grid
+  and most plateaus (off the floor) are one cell wide, with no tall plateau over three cells
+  or more, every grid point is an edge (equal neighbours, empty bins on the floor) up to the
+  frame sides that lie on it; otherwise the binning is variable. Small legend handles that
+  touch neither the floor nor a side are left out. Output: one stroked stairs path per ink,
+  not clipped, so `hist1d/stairs` reads it unchanged.
+- **Uncertainty**: Scene paths carry `sigma` [x, y] (1σ of the vertices, page points; empty
+  for vector input): the spread of the line centre along each plateau and riser, a pixel's
+  uniform 0.29 px where the renderer snapped the line to the pixel grid, and the grid fit's
+  residual for edges. `Mapper::x_sigma/y_sigma` turn it into data units and `Bin.read_err`
+  {lo, hi, value} carries it (kept apart from `err`, a drawn error bar). Mneme rows have no
+  column for it yet; the item's method detail states the largest values.
+- **Bins not seen**: for raster input the extractor completes the bin grid to the frame edges
+  on linear axes too (empty bins hidden behind the frame line); a stretch of a variable
+  binning that is not drawn stays one bin, flagged approximate, as for vector input.
+- **Evaluation** (`tools/eval_raster_extract.py`, tests and eval only): generated test figures
+  (seeds 1-100, step and filled modes) of both renderers, as the native PNG and re-rasterised
+  with pdftoppm at 72, 100, 150 and 300 dpi, scored in pixels: right number of bins, edges
+  within 1 px, values within 1.5 px; plus the share of truth values within 2σ of `read_err`.
+  First numbers (right / read_err coverage): matplotlib native 69 % / 56 %, 150 dpi 80 % /
+  97 %, 300 dpi 72 % / 95 %; ROOT native 34 % / 64 %, 150 dpi 53 % / 93 %, 300 dpi 49 % / 91 %.
+  CI checks `tests/eval/raster-extract-thresholds.json`; goldens of the committed fixtures'
+  native PNGs are Mneme items in `tests/golden/raster/`.
+- **Known gaps**: bins within a pixel or two of the floor, narrow bins where the step is
+  smaller than the line width, tick marks inside the frame (ROOT) that interrupt plateaus near
+  the floor, and the axis calibration error, which `read_err` does not include yet (hence the
+  low coverage on native PNGs, whose renderers snap every line to the pixel grid). Next:
+  scoreboard card with overlay, then `hist1d/points` (markers and error bars from PNG), then
+  `line`.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,
@@ -386,6 +433,10 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
      `wedge` (label, y = share), `extra.normalised: true`.
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
+8. **Raster data** (section 7c), one PR each: R1+R2 colour classes, interior clean-up and
+   `hist1d` stairs from PNG with `read_err`, eval and thresholds; R3 scoreboard card with the
+   overlay; R4 `hist1d/points` from PNG (markers and error bars, shared with `markers`,
+   `profile`, `scatter`); R5 `line` from PNG (needs a decision on reading legend letters).
 
 ## 9. Changes needed in Perdix
 

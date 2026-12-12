@@ -203,6 +203,7 @@ impl<'a> Device<'a> for SceneDevice {
             segs,
             fill,
             stroke,
+            sigma: None,
         });
     }
 

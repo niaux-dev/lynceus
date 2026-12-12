@@ -83,13 +83,19 @@ jobs:
         run: >
           python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery --keep-failed 3
           --check tests/eval/extract-thresholds-root.json
-      # Raster input (axes only so far): the committed test figures as PNG, both as the
+      # Raster input, axes: the committed test figures as PNG, both as the
       # plotting library saved them and re-rasterised from the PDF at 72-300 dpi.
       - name: Axis recovery from PNG
         run: |
           sudo apt-get install -y -q poppler-utils
           cargo build --release -p lynceus-cli
           python tools/eval_raster_axes.py --out eval/raster-axes.json --check tests/eval/raster-axes-thresholds.json
+      # Data from PNG (hist1d drawn as stairs so far): test figures of both renderers, as the
+      # plotting library saved them and re-rasterised at 72-300 dpi, scored in pixels.
+      - name: hist1d data from PNG
+        run: |
+          python tools/eval_raster_extract.py --style matplotlib --seeds 1-100 --out eval/raster-extract/ --check tests/eval/raster-extract-thresholds.json
+          python tools/eval_raster_extract.py --style root --seeds 1-100 --out eval/raster-extract/ --check tests/eval/raster-extract-thresholds.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

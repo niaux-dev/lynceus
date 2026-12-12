@@ -182,6 +182,40 @@
           "type": "number",
           "format": "double"
         },
+        "read_err": {
+          "description": "Reading uncertainty (1σ, data units) where the drawing was measured, not given (raster\ninput): how precisely the picture pins the value and the edges down. Apart from `err`,\nwhich is an error bar drawn in the figure.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BinReadErr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "number",
+          "format": "double"
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "value"
+      ]
+    },
+    "BinReadErr": {
+      "description": "Reading uncertainty of a bin (1σ, data units).",
+      "type": "object",
+      "properties": {
+        "hi": {
+          "type": "number",
+          "format": "double"
+        },
+        "lo": {
+          "type": "number",
+          "format": "double"
+        },
         "value": {
           "type": "number",
           "format": "double"

@@ -108,6 +108,10 @@ pub enum Primitive {
         bbox: [f64; 4],
         fill: Option<Paint>,
         stroke: Option<Stroke>,
+        /// 1σ uncertainty of the vertex positions [x, y] in page points, where the geometry was
+        /// measured rather than given (raster input); None for vector input.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sigma: Option<[f64; 2]>,
     },
     /// One glyph with the text it stands for.
     Glyph {

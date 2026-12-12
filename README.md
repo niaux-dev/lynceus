@@ -30,8 +30,12 @@ See [PLAN.md](PLAN.md) for the plan.
   [docs/extractors.md](docs/extractors.md).
 - **Raster input** (first step): a PNG is resolved into Scene primitives (frame, tick marks,
   tick-label digits), so the same layout reads and calibrates its axes (`lynceus layout fig.png`).
-  Tick labels are read by matching digits against templates of free fonts (no ML); axis titles,
-  legends and the data inside the frame are not read from PNG yet.
+  Tick labels are read by matching digits against templates of free fonts (no ML). Inside the
+  frame, coloured inks are separated (each pixel a blend of one ink with the background) and
+  histograms drawn as stairs (step or filled) become stairs paths, so `lynceus extract --kind
+  hist1d fig.png` reads them with the same extractor as a PDF; every bin then carries its
+  reading uncertainty (`read_err`, 1σ in data units). Axis titles, legend labels and the other
+  plot kinds are not read from PNG yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
@@ -56,7 +60,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
-| `crates/lynceus-raster` | PNG -> Scene (axes so far): frame, ticks and tick labels read from the pixels |
+| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -119,6 +123,17 @@ and the PDF re-rasterised with pdftoppm at 72, 100, 150 and 300 dpi):
 ```bash
 cargo build --release -p lynceus-cli
 python tools/eval_raster_axes.py --out eval/raster-axes.json --check tests/eval/raster-axes-thresholds.json
+```
+
+hist1d data from PNG is scored on generated test figures (stairs modes) of both renderers, in
+pixels of the input: right number of bins, edges within 1 px, values within 1.5 px, and how
+often the truth lies within 2σ of the reported `read_err`:
+
+```bash
+python tools/eval_raster_extract.py --style matplotlib --seeds 1-100 --out eval/raster-extract/ \
+    --check tests/eval/raster-extract-thresholds.json
+python tools/eval_raster_extract.py --style root --seeds 1-100 --out eval/raster-extract/ \
+    --check tests/eval/raster-extract-thresholds.json
 ```
 
 `--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
