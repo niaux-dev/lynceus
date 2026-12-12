@@ -656,13 +656,17 @@ def export_example(bundle: Path, kind: str, result: dict, out: Path) -> None:
         t = mneme.read(t_items[0])
         mneme.write(t, d / "truth.mneme.json")
         t_id = t.id
-    lynceus.extract_item(bundle / fig["files"]["vector"], kind, confidentiality="open",
-                         out=d / "extracted.mneme.json")
-    if t_id:
+    try:
+        lynceus.extract_item(bundle / fig["files"]["vector"], kind, confidentiality="open",
+                             out=d / "extracted.mneme.json")
+    except ValueError:
+        t_id = None  # nothing read (a failed example): the site shows the error instead
+    if t_id and (d / "extracted.mneme.json").is_file():
         x = mneme.read(d / "extracted.mneme.json").link("compared_with", t_id, by="lynceus-eval")
         mneme.write(x, d / "extracted.mneme.json")
-    (d / "result.json").write_text(json.dumps({**{k: result[k] for k in
-                                                  ("seed", "ok", "max_err", "flagged", "extractor")},
+    (d / "result.json").write_text(json.dumps({**{k: result.get(k) for k in
+                                                  ("seed", "ok", "max_err", "flagged", "extractor", "error",
+                                                   "series", "found", "count_ok", "spurious")},
                                                "axes": list(axis_options(bundle))}) + "\n")
 
 
@@ -760,10 +764,14 @@ def main(argv=None) -> int:
     ap.add_argument("--check", type=Path, help="thresholds JSON; exit 1 if a kind falls below")
     ap.add_argument("--gallery", type=Path, help="keep the first test figures of each kind here, "
                     "with truth and extracted Mneme items, for the site")
-    ap.add_argument("--gallery-n", type=int, default=3, help="figures per kind for --gallery")
+    ap.add_argument("--gallery-n", type=int, default=3,
+                    help="figures per kind for --gallery (read right, not flagged)")
     ap.add_argument("--gallery-axes", type=int, default=2,
                     help="further gallery figures per kind with log axes or non-equal bins the "
                     "first ones do not show")
+    ap.add_argument("--gallery-failed", type=int, default=2,
+                    help="further gallery figures per kind that failed or that the extractor "
+                    "flagged approximate (the site's Failed section)")
     ap.add_argument("--keep-failed", type=int, default=0,
                     help="keep the first N failing test figures of each kind (bundle and extraction) "
                     "in <out>/failed/, to look at what CI saw")
@@ -778,17 +786,25 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         for kind in kinds:
             results = []
-            shown, extra = set(), 0      # axis options in the gallery; further figures kept
+            # gallery: the first clean figures (read right, not flagged), further clean ones
+            # with axis options not shown yet, and the first failed or flagged ones
+            shown, clean, extra, bad = set(), 0, 0, 0
             for seed in range(a, b + 1):
                 bundle = generate_plot(seed, kind, Path(tmp), style=args.style)
                 results.append(evaluate(bundle, kind))
                 if args.gallery:
+                    r = results[-1]
                     opts = axis_options(bundle)
-                    if seed < a + args.gallery_n:
-                        export_example(bundle, kind, results[-1], args.gallery)
+                    if not r["ok"] or r["flagged"]:
+                        if bad < args.gallery_failed:
+                            export_example(bundle, kind, r, args.gallery)
+                            bad += 1
+                    elif clean < args.gallery_n:
+                        export_example(bundle, kind, r, args.gallery)
                         shown.add(opts)
+                        clean += 1
                     elif opts and opts not in shown and extra < args.gallery_axes:
-                        export_example(bundle, kind, results[-1], args.gallery)
+                        export_example(bundle, kind, r, args.gallery)
                         shown.add(opts)
                         extra += 1
                 failed = sum(1 for r in results if not r["ok"])

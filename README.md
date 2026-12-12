@@ -63,7 +63,7 @@ See [PLAN.md](PLAN.md) for the plan.
 | `crates/lynceus-cli` | the `lynceus` command |
 | `crates/lynceus-py`, `python/lynceus` | Python bindings (PyO3 + maturin) |
 | `tests/fixtures` | test figures with their known numbers (see [Testing](#testing)) |
-| `tools/build_site.py` | the GitHub Pages site |
+| `tools/build_site.py`, `tools/site_axes.py` | the GitHub Pages site (scoreboard: axes, plots, failed figures) |
 
 ## Quick start
 
@@ -121,10 +121,19 @@ cargo build --release -p lynceus-cli
 python tools/eval_raster_axes.py --out eval/raster-axes.json --check tests/eval/raster-axes-thresholds.json
 ```
 
-`--gallery` keeps the first test figures of each kind, and up to two more with log axes or
-non-equal bins the first ones do not show (`--gallery-axes`), as Mneme items: the generator's truth item
+`--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
+two more with log axes or non-equal bins the first ones do not show (`--gallery-axes`), and the
+first two that failed or that the extractor flagged approximate (`--gallery-failed`; the site's
+Failed section of the plots), as Mneme items: the generator's truth item
 (stage `generated`) and Lynceus's extraction (stage `extracted`), linked `compared_with` the truth.
 The site shows each pair as [Polyidus](https://github.com/niaux-dev/polyidus) flip cards whose
 back is the item's record. The extraction's card lays its redraw over the PDF Lynceus read
 (kept as `source.pdf`), placed by the item's locator, with a fader from the source through both
 to the redraw alone (Polyidus overlay).
+
+The site's Axes category reads the committed fixtures at build time, from the vector PDF and from
+the PNG, and lays what the layout step found over each figure with the same overlay: the frame,
+every tick, and at each labelled major tick the value the calibration gives there, written over
+the label it was read from. Each input's axes are a Mneme item without series (its locator places
+the frames). Figures whose axes are not read right from either input go to the Axes' Failed
+section; `eval/raster-axes.json` adds the CI raster scores (pdftoppm at 72-300 dpi).

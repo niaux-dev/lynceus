@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import lynceus
+import site_axes  # tools/site_axes.py: the Axes category
 
 try:  # flip cards with the Mneme record (site build only; see the `site` extra)
     import polyidus
@@ -376,11 +377,12 @@ def gallery(eval_dir: Path | None, sub: str = "") -> dict:
         return found
     rel = f"eval/{sub}/gallery" if sub else "eval/gallery"
     for kd in sorted(p for p in root.iterdir() if p.is_dir()):
-        for ex in sorted(p for p in kd.iterdir() if (p / "extracted.mneme.json").is_file()):
+        for ex in sorted(p for p in kd.iterdir() if (p / "result.json").is_file()):
+            xf = ex / "extracted.mneme.json"
             found.setdefault(kd.name, []).append({
                 "seed": int(ex.name), "dir": f"{rel}/{kd.name}/{ex.name}",
                 "truth": json.loads((ex / "truth.mneme.json").read_text()),
-                "extracted": json.loads((ex / "extracted.mneme.json").read_text()),
+                "extracted": json.loads(xf.read_text()) if xf.is_file() else None,
                 "result": json.loads((ex / "result.json").read_text())})
     return found
 
@@ -390,7 +392,7 @@ def overlay_files(g: dict, out: Path) -> bool:
     a gallery example's source.pdf, for a Polyidus overlay; False if it cannot have one (no
     source kept, polyidus without the overlay, or a drawing without axes such as a pie)."""
     d = out / g["dir"]
-    if overlay is None or not (d / "source.pdf").is_file():
+    if overlay is None or g["extracted"] is None or not (d / "source.pdf").is_file():
         return False
     try:
         red = overlay.redraw(g["extracted"], verify=False)
@@ -406,7 +408,40 @@ def overlay_files(g: dict, out: Path) -> bool:
     return True
 
 
-def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
+def clean(g: dict) -> bool:
+    """A gallery example read right and not flagged approximate by the extractor."""
+    return bool(g["result"].get("ok")) and not g["result"].get("flagged")
+
+
+def failure(res: dict) -> str:
+    """Why a gallery example is in the Failed section, in a few words."""
+    out = []
+    if res.get("error"):
+        return "nothing read (the extractor gave up on the figure)"
+    n = res.get("series")
+    if n is not None and res.get("found") is not None and res["found"] < n:
+        out.append(f"found {res['found']} of {n} series")
+    elif n is not None and res.get("count_ok") is not None and res["count_ok"] < n:
+        out.append(f"point count wrong in {n - res['count_ok']} of {n} series")
+    if res.get("spurious"):
+        out.append(f"{res['spurious']} extra series")
+    if not res.get("ok") and not out:
+        out.append(f"values off by up to {res.get('max_err', 0):.2g} of the axis span")
+    if res.get("flagged"):
+        out.append("flagged approximate by the extractor itself")
+    return "; ".join(out)
+
+
+GALLERY_INTRO = ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
+                 'Turn a card with its icon to see the record: the truth item is stage '
+                 '<code>generated</code>; the extraction is stage <code>extracted</code> with its '
+                 'method and a <code>compared_with</code> link to the truth. The extraction is drawn '
+                 'over the figure Lynceus read: move its fader from the source (left) through both '
+                 '(middle) to the redraw alone (right) to check the numbers against the drawing; at the '
+                 'right end, click the handle to see the redraw in the original style.</p>')
+
+
+def _gallery_block(kind: str, items: list, style: str = "matplotlib", intro: bool = True) -> str:
     """Truth and extraction side by side as Polyidus flip cards: the back of each card is the
     item's Mneme record (stage, method, sources, links)."""
     if not items:
@@ -416,7 +451,8 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
     anchors = {}
     for g in items:
         anchors[g["truth"]["record"]["id"]] = f'#truth-{style}-{kind}-{g["seed"]}'
-        anchors[g["extracted"]["record"]["id"]] = f'#extr-{style}-{kind}-{g["seed"]}'
+        if g["extracted"] is not None:
+            anchors[g["extracted"]["record"]["id"]] = f'#extr-{style}-{kind}-{g["seed"]}'
 
     def link_href(rel, target):
         return anchors.get(target)
@@ -424,14 +460,22 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
     rows = []
     for g in items:
         res = g["result"]
-        verdict = "matches the truth" if res.get("ok") else "differs from the truth"
-        flag = " · flagged approximate" if res.get("flagged") else ""
+        if clean(g):
+            verdict = "matches the truth"
+        elif res.get("ok"):
+            verdict = f"matches the truth, but {failure(res)}"
+        else:
+            verdict = f"differs from the truth: {failure(res)}"
         t = polyidus.card(g["truth"], figure=f'{g["dir"]}/figure.png',
                           alt=f"{kind} test figure, seed {g['seed']}",
                           title=f"Test figure, seed {g['seed']} · truth"
                           + "".join(f" · {a}" for a in res.get("axes", [])),
                           downloads=[("truth item", f'{g["dir"]}/truth.mneme.json')],
                           link_href=link_href, attrs={"id": f'truth-{style}-{kind}-{g["seed"]}'})
+        if g["extracted"] is None:
+            e = (f'<div class="noread"><p><b>Lynceus extraction</b></p><p>{_e(verdict)}.</p></div>')
+            rows.append(f'<div class="pair cards">{t}{e}</div>')
+            continue
         if g.get("overlay"):
             # the extraction redrawn over the PDF it was read from; the fader checks the match
             fig = overlay.view(g["extracted"], source=f'{g["dir"]}/source.png',
@@ -445,17 +489,32 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib") -> str:
             fig, how = item_svg(g["extracted"]), "Redrawn from the extracted item"
         e = polyidus.card(g["extracted"], figure_html=fig,
                           title=f"Lynceus extraction ({res.get('extractor', '?')})",
-                          note=f"{how}: {verdict}{flag}.",
+                          note=f"{how}: {verdict}.",
                           downloads=[("extracted item", f'{g["dir"]}/extracted.mneme.json')],
                           link_href=link_href, attrs={"id": f'extr-{style}-{kind}-{g["seed"]}'})
         rows.append(f'<div class="pair cards">{t}{e}</div>')
-    return ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
-            'Turn a card with its icon to see the record: the truth item is stage '
-            '<code>generated</code>; the extraction is stage <code>extracted</code> with its '
-            'method and a <code>compared_with</code> link to the truth. The extraction is drawn '
-            'over the figure Lynceus read: move its fader from the source (left) through both '
-            '(middle) to the redraw alone (right) to check the numbers against the drawing; at the '
-            'right end, click the handle to see the redraw in the original style.</p>' + "".join(rows))
+    return (GALLERY_INTRO if intro else "") + "".join(rows)
+
+
+def _failed_plots(kinds: list, present: list, gal: dict) -> str:
+    """The Failed section of the plots: gallery examples that differ from the truth or that the
+    extractor flagged approximate, per kind and renderer."""
+    parts, n = [], 0
+    for k in kinds:
+        for key, _, label in present:
+            bad = [g for g in (gal.get(key) or {}).get(k["kind"], []) if not clean(g)]
+            if not bad:
+                continue
+            n += len(bad)
+            parts.append(f'<h4 class="renderer" id="failed-{_e(key)}-{_e(k["kind"])}"><code>{_e(k["kind"])}</code> · '
+                         f'figures drawn by {_e(label)}</h4>' + _gallery_block(k["kind"], bad, f"failed-{key}", intro=False))
+    if not parts:
+        return '<p class="empty">No failed or flagged test figures in this build.</p>'
+    return (f'<p class="blurb">{n} test figures from the evaluation that Lynceus did not read right, '
+            'or read with values it flags approximate itself (e.g. merged steps, error bars cut at '
+            'the frame or hidden by the marker), with the same overlay: the fader shows where the '
+            'redraw leaves the drawing. The first few per kind and renderer are kept; the scores '
+            'above count all of them.</p>' + "".join(parts))
 
 
 def _chip(label: str, status: str) -> str:
@@ -541,7 +600,7 @@ def _kind_card(k: dict, fx: list, runs: list) -> str:
     for key, label, ev, ex, gal in runs:
         if not (ev or ex or gal):
             continue
-        part = _axes_table(ev) + _extract_table(k, ex) + _gallery_block(k["kind"], gal or [], key)
+        part = _axes_table(ev) + _extract_table(k, ex) + _gallery_block(k["kind"], [g for g in gal or [] if clean(g)], key)
         score += f'<h4 class="renderer">Figures drawn by {_e(label)}</h4>{part}' if len(runs) > 1 else part
     return (f'<article class="kind" id="plots-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
             f'{ms}<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}.</p>'
@@ -557,7 +616,7 @@ def _logo() -> str:
 
 
 def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
-           extracts: dict | None = None, gal: dict | None = None) -> str:
+           extracts: dict | None = None, gal: dict | None = None, axes: tuple[str, str] = ("", "")) -> str:
     """evals, extracts, gal: per renderer key (STYLES), the reports and gallery examples."""
     inv = lynceus.inventory()
     kinds = inv["plots"]
@@ -571,7 +630,8 @@ def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
                 for key, _, label in present]
 
     cards = "".join(_kind_card(k, found.get(k["kind"], []), runs(k["kind"])) for k in kinds)
-    any_cards = any(v for g in gal.values() for v in g.values())
+    failed = _failed_plots(kinds, present, gal)
+    any_cards = any(v for g in gal.values() for v in g.values()) or "pcard" in axes[0]
     head = polyidus.assets() if polyidus is not None and any_cards else ""
     n_avail = sum(k["vector"] == "available" for k in kinds)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -579,6 +639,8 @@ def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
     commit_link = f'<a href="{REPO}/commit/{_e(commit)}">{_e(short)}</a>' if commit else short
     run_link = f' · <a href="{_e(run_url)}">CI run</a>' if run_url else ""
     return TEMPLATE.format(head=head, logo=_logo(), nav=nav, cards=cards, kinds=len(kinds), avail=n_avail,
+                           axes=axes[0], axes_failed=axes[1] or '<p class="empty">No axes in this build.</p>',
+                           failed=failed,
                            fixtures=sum(len(v) for v in found.values()), version=_e(inv["lynceus_version"]),
                            built=built, commit=commit_link, run=run_link, repo=REPO, testgen=TESTGEN)
 
@@ -599,7 +661,9 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
         shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
         for g in (e for by_kind in gal.values() for es in by_kind.values() for e in es):
             g["overlay"] = overlay_files(g, out)
-    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal))
+    raster = eval_dir / "raster-axes.json" if eval_dir else None
+    axes = site_axes.section(out, json.loads(raster.read_text()) if raster and raster.is_file() else None)
+    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal, axes))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
 
@@ -669,6 +733,9 @@ table.eval td.bad {{ color:var(--accent); font-weight:600; }}
 footer {{ border-top:1px solid var(--line); color:var(--muted); font-size:12px; font-family:var(--mono); }}
 footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
 .pair.cards {{ align-items:start; margin-top:10px; }}
+h3.subhead {{ margin:28px 0 4px; font-size:18px; border-bottom:1px solid var(--line); padding-bottom:4px; }}
+section#plots {{ margin-top:40px; }}
+.noread {{ border:1px dashed var(--line); border-radius:6px; padding:10px 14px; font-size:13px; color:var(--muted); }}
 h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-weight:500; border-top:1px solid var(--line); padding-top:10px; }}
 </style>
 </head>
@@ -678,20 +745,30 @@ h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-we
   {logo}
   <div>
     <h1>Extractor scoreboard</h1>
-    <p>Which plot kinds Lynceus can read back into numbers, and how well, scored on test figures
-       whose numbers are known, drawn both by matplotlib and by ROOT. Each kind also shows what
-       the scene layer reads from a test figure's vector PDF, redrawn next to the figure's PNG.</p>
+    <p>How well Lynceus reads axes (from vector and raster input) and which plot kinds it can
+       read back into numbers, scored on test figures whose numbers are known, drawn both by
+       matplotlib and by ROOT. Each kind also shows what the scene layer reads from a test
+       figure's vector PDF, redrawn next to the figure's PNG; each category ends with the
+       figures it failed on.</p>
     <div class="stats"><div><b>{kinds}</b>plot kinds</div><div><b>{avail}</b>vector extractors</div>
       <div><b>{fixtures}</b>fixtures</div><span class="rule"></span>
       <div><a href="{repo}">niaux-dev/lynceus</a> {version}<br><a href="{repo}/blob/main/docs/extractors.md">inventory</a> · <a href="{repo}/blob/main/PLAN.md">plan</a></div></div>
   </div>
 </div></div>
 <div class="layout">
-<nav><a class="navtitle" href="#plots">Plots</a><div class="navkinds">{nav}</div></nav>
-<main><section id="plots"><div class="cathead"><h2>Plots</h2><span class="catcount">{kinds} kinds</span></div>
+<nav><a class="navtitle" href="#axes">Axes</a><div class="navkinds"><a href="#axes">vector &amp; raster</a><a href="#axes-failed">failed</a></div>
+<a class="navtitle" href="#plots">Plots</a><div class="navkinds">{nav}<a href="#plots-failed">failed</a></div></nav>
+<main><section id="axes"><div class="cathead"><h2>Axes</h2><span class="catcount">vector · raster</span></div>
+<p class="blurb">Before any data, Lynceus finds each frame and reads its axes: ticks, tick
+labels, scale and limits, and axis titles. Every extractor builds on this layout step, from a
+vector PDF or SVG and, so far for axes only, from a PNG. The figures are the committed test
+figures, generated with <a href="{testgen}">Perdix</a> (testing only).</p>{axes}
+<h3 class="subhead" id="axes-failed">Failed</h3>{axes_failed}</section>
+<section id="plots"><div class="cathead"><h2>Plots</h2><span class="catcount">{kinds} kinds</span></div>
 <p class="blurb">One extractor per plot kind and input type. Hover a figure pair for the
 style choices behind the test figure. Test figures are generated with
-<a href="{testgen}">Perdix</a>, which is used for testing only.</p>{cards}</section></main>
+<a href="{testgen}">Perdix</a>, which is used for testing only.</p>{cards}
+<h3 class="subhead" id="plots-failed">Failed</h3>{failed}</section></main>
 </div>
 <footer><div class="inner">DAEDALUS · LYNCEUS — built {built} from {commit}{run}</div></footer>
 </body>
