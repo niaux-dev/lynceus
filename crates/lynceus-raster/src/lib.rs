@@ -143,9 +143,10 @@ impl Band {
 
 /// Long lines: runs of ink at least `min_len` long in rows (`vertical` false) or columns,
 /// grouped over neighbouring rows into bands.
-fn bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
+fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band> {
     let (n_across, n_along) = if vertical { (g.w, g.h) } else { (g.h, g.w) };
-    let px = |a: usize, s: usize| if vertical { g.ink(a, s) } else { g.ink(s, a) };
+    let dark = |x: usize, y: usize| if grey_only { g.ink(x, y) } else { g.at(x, y) };
+    let px = |a: usize, s: usize| if vertical { dark(a, s) } else { dark(s, a) };
     // long runs per row/column
     let mut runs: Vec<Vec<(usize, usize)>> = vec![vec![]; n_across];
     for (a, row_runs) in runs.iter_mut().enumerate() {
@@ -276,11 +277,29 @@ impl PxFrame {
     }
 }
 
+/// Bands of grey ink (a frame line stays apart from a coloured fill drawn against it), plus
+/// bands of any ink that no grey band already covers (90 % along it) (an axis drawn in its series' colour), by centre.
+fn all_bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
+    let mut out = bands(g, vertical, min_len, true);
+    let extra: Vec<Band> = bands(g, vertical, min_len, false)
+        .into_iter()
+        .filter(|b| {
+            !out.iter().any(|o| {
+                let along = o.s1.min(b.s1).saturating_sub(o.s0.max(b.s0));
+                o.a0 <= b.a1 && b.a0 <= o.a1 && along * 10 >= (b.s1 - b.s0) * 9
+            })
+        })
+        .collect();
+    out.extend(extra);
+    out.sort_by(|a, b| a.c.total_cmp(&b.c));
+    out
+}
+
 /// Rectangles closed by two horizontal and two vertical bands: each band covers at least 90 %
 /// of its side and ends near the corners. Rectangles inside another are dropped.
 fn frames(g: &Gray) -> Vec<PxFrame> {
-    let hb = bands(g, false, (g.w / 8).max(20));
-    let vb = bands(g, true, (g.h / 8).max(20));
+    let hb = all_bands(g, false, (g.w / 8).max(20));
+    let vb = all_bands(g, true, (g.h / 8).max(20));
     let near = |a: usize, b: f64| (a as f64 - b).abs() <= 4.0;
     let covers = |b: &Band, lo: f64, hi: f64| {
         near(b.s0, lo) || (b.s0 as f64) < lo
@@ -329,6 +348,16 @@ fn frames(g: &Gray) -> Vec<PxFrame> {
             res.push(f);
         }
     }
+    // reading order: rows of panels top to bottom, then left to right
+    res.sort_by(|a, b| {
+        let (pa, pb) = (a.bbox(), b.bbox());
+        let same_row = pa[1] < pb[3] && pb[1] < pa[3];
+        if same_row {
+            pa[0].total_cmp(&pb[0])
+        } else {
+            pa[1].total_cmp(&pb[1])
+        }
+    });
     res
 }
 
@@ -385,9 +414,17 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
                     }
                     // darker than the ink three pixels to both sides along the side, so a
                     // tick drawn over a filled area (a histogram bar) still stands out
-                    // ticks are drawn in black or grey: coloured ink touching the frame is
-                    // data (a histogram edge running down to the floor)
-                    let v = g.ink(x as usize, y as usize);
+                    // on the floor, inside the frame, coloured ink is data (a histogram edge
+                    // running down to it), not a tick; elsewhere an axis may be drawn in its
+                    // series' colour (twin y axes)
+                    let dark = |px: usize, py: usize| {
+                        if outward || side != 0 {
+                            g.at(px, py)
+                        } else {
+                            g.ink(px, py)
+                        }
+                    };
+                    let v = dark(x as usize, y as usize);
                     let (sa, sb) = if vertical_tick {
                         ((x - 3, y), (x + 3, y))
                     } else {
@@ -397,7 +434,7 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
                         if px < 0 || py < 0 || px >= g.w as i64 || py >= g.h as i64 {
                             0.0
                         } else {
-                            g.ink(px as usize, py as usize)
+                            dark(px as usize, py as usize)
                         }
                     };
                     let bg = at(sa).min(at(sb));
