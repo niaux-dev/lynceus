@@ -130,6 +130,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     value,
                     err: None,
                     approx: !exact,
+                    read_err: None,
                 }
             })
             .collect();

@@ -1,6 +1,6 @@
 [package]
 name = "lynceus-raster"
-description = "Lynceus raster input: resolve a PNG figure into Scene primitives (frame, ticks, tick labels)"
+description = "Lynceus raster input: resolve a PNG figure into Scene primitives (frame, ticks, tick labels, stairs)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -250,6 +250,7 @@ mod tests {
             bbox: [0.0, 0.0, 2.0, 2.0],
             fill: None,
             stroke: None,
+            sigma: None,
         }
     }
 

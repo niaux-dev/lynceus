@@ -109,6 +109,15 @@ pub fn unique_within(mut xs: Vec<f64>, tol: f64) -> Vec<f64> {
 /// (bins that were not drawn, e.g. empty bins on a log axis). Grids that are not equal-width
 /// come back unchanged.
 pub fn complete_grid(edges: &[f64], span: Option<[f64; 2]>) -> Vec<f64> {
+    complete_grid_tol(edges, span, GRID_TOL)
+}
+
+/// Distance (points) within which a position lies on a bin grid, for drawn (vector) input.
+pub const GRID_TOL: f64 = 0.05;
+
+/// As [`complete_grid`], with positions within `tol` points of the grid counting as on it
+/// (measured positions, raster input, are known less precisely).
+pub fn complete_grid_tol(edges: &[f64], span: Option<[f64; 2]>, tol: f64) -> Vec<f64> {
     if edges.len() < 2 {
         return edges.to_vec();
     }
@@ -117,7 +126,7 @@ pub fn complete_grid(edges: &[f64], span: Option<[f64; 2]>) -> Vec<f64> {
         .map(|p| p[1] - p[0])
         .fold(f64::INFINITY, f64::min);
     let k = |d: f64| (d / w).round();
-    let on_grid = |d: f64| (d / w - k(d)).abs() < 0.01 || (d - k(d) * w).abs() < 0.05;
+    let on_grid = |d: f64| (d / w - k(d)).abs() < 0.01 || (d - k(d) * w).abs() < tol;
     if !edges.windows(2).all(|p| on_grid(p[1] - p[0])) {
         return edges.to_vec();
     }
@@ -181,6 +190,17 @@ pub fn stairs_grid(
     baseline: Option<f64>,
     span: Option<[f64; 2]>,
 ) -> Grid {
+    stairs_grid_tol(xs, parts, baseline, span, GRID_TOL)
+}
+
+/// As [`stairs_grid`], with grid positions known to `tol` points (see [`complete_grid_tol`]).
+pub fn stairs_grid_tol(
+    xs: Vec<f64>,
+    parts: &[Vec<Step>],
+    baseline: Option<f64>,
+    span: Option<[f64; 2]>,
+    tol: f64,
+) -> Grid {
     let e = unique_sorted(xs);
     let mid = |p: &[f64]| 0.5 * (p[0] + p[1]);
     let steps_over = |m: f64| {
@@ -203,7 +223,7 @@ pub fn stairs_grid(
             if any { 1.0 } else { 0.0 }
         })
         .collect();
-    interval_grid(e, &drawn, &informative, span, EQUAL_SHARE)
+    interval_grid_tol(e, &drawn, &informative, span, EQUAL_SHARE, tol)
 }
 
 /// The grid decision of [`stairs_grid`] for any drawing of bins along one axis: sorted
@@ -216,6 +236,18 @@ pub fn interval_grid(
     span: Option<[f64; 2]>,
     share: f64,
 ) -> Grid {
+    interval_grid_tol(e, drawn, informative, span, share, GRID_TOL)
+}
+
+/// As [`interval_grid`], with grid positions known to `tol` points.
+pub fn interval_grid_tol(
+    e: Vec<f64>,
+    drawn: &[bool],
+    informative: &[f64],
+    span: Option<[f64; 2]>,
+    share: f64,
+    tol: f64,
+) -> Grid {
     if e.len() < 2 {
         return Grid {
             guessed: vec![false; e.len().saturating_sub(1)],
@@ -226,7 +258,7 @@ pub fn interval_grid(
     let w = widths.iter().copied().fold(f64::INFINITY, f64::min);
     let on_grid = |d: f64| {
         let k = (d / w).round();
-        k >= 1.0 && ((d / w - k).abs() < 0.01 || (d - k * w).abs() < 0.05)
+        k >= 1.0 && ((d / w - k).abs() < 0.01 || (d - k * w).abs() < tol)
     };
     let total: f64 = informative.iter().sum();
     let one: f64 = widths
@@ -237,7 +269,7 @@ pub fn interval_grid(
         .sum();
     let equal = widths.iter().all(|d| on_grid(*d)) && (total == 0.0 || one >= share * total - 1e-9);
     if equal {
-        let edges = complete_grid(&e, span);
+        let edges = complete_grid_tol(&e, span, tol);
         return Grid {
             guessed: vec![false; edges.len() - 1],
             edges,

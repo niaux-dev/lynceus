@@ -1,0 +1,235 @@
+"""Raster data evaluation (testing only): read hist1d data from PNG renderings of the test
+figures and score them against the truth saved with them, in pixels.
+
+Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt), as
+for tools/eval_extract.py. Inputs per figure: the PNG the plotting library wrote itself
+("native") and the vector PDF re-rasterised with pdftoppm (poppler-utils) at several
+resolutions; the PDF itself is run for reference.
+
+    cargo build --release -p lynceus-cli
+    python tools/eval_raster_extract.py --style matplotlib --seeds 1-100 --out eval/raster-extract/ \
+        --check tests/eval/raster-extract-thresholds.json
+
+Errors are measured in pixels of the input (log10 for log axes), because a raster pins a value
+down to a fraction of a pixel, not to the 1e-4 of the span the vector eval asks for:
+
+- a figure is right when it has the truth's number of bins, every bin edge within EDGE_PX
+  and every value within VALUE_PX of the truth;
+- coverage: the share of bins whose value lies within 2 x the extracted `read_err` of the
+  truth (about 95 % if the reading uncertainty is honest);
+- "axes right": both axis limits within 0.5 % of the span (as tools/eval_raster_axes.py);
+  data scores are also given for those figures alone, so data errors are not hidden behind
+  axis errors.
+
+Only the stairs modes (step, filled) are scored; points mode is counted, not scored (reading
+markers from PNG comes later).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import struct
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> list[float]:
+    """95 % Wilson interval of a rate (as tools/eval_axes.py, which needs the Python package)."""
+    if n == 0:
+        return [0.0, 1.0]
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(0.0, c - h), 4), round(min(1.0, c + h), 4)]
+
+
+CLI = ROOT / "target/release/lynceus"
+SCHEMA = "lynceus/eval-raster-extract/1"
+EDGE_PX = 1.0
+VALUE_PX = 1.5
+LIM_OK = 5e-3
+MODES = ("step", "filled")
+
+
+def png_width(path: Path) -> int:
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return struct.unpack(">I", head[16:20])[0]
+
+
+def extract(fig: Path) -> dict | None:
+    out = subprocess.run([str(CLI), "extract", "--kind", "hist1d", str(fig)], capture_output=True, text=True)
+    if out.returncode != 0 or not out.stdout:
+        return None
+    return json.loads(out.stdout)
+
+
+def t_of(scale: str):
+    return (lambda v: math.log10(v) if v > 0 else math.nan) if scale == "log" else (lambda v: v)
+
+
+def lim_err(got, want, scale) -> float:
+    t = t_of(scale)
+    span = abs(t(want[1]) - t(want[0])) or 1.0
+    e = max(abs(t(got[0]) - t(want[0])), abs(t(got[1]) - t(want[1]))) / span
+    return e if math.isfinite(e) else 1.0
+
+
+def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float) -> dict:
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": 0, "flagged": False, "ok": False}
+    if not ext:
+        return r
+    panels = [p for p in ext["panels"] if p["series"] and p["series"][0].get("bins")]
+    if not panels:
+        return r
+    p = panels[0]
+    s = p["series"][0]
+    bins = s["bins"]
+    r["found"] = True
+    r["flagged"] = any(b.get("approx") for b in bins)
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], spec["x"]["lim"], xs) < LIM_OK
+                    and lim_err(p["y"]["lim"], spec["y"]["lim"], ys) < LIM_OK)
+    edges, counts = truth["edges"], truth["counts"]
+    r["bins"] = len(counts)
+    if len(bins) != len(counts):
+        r["n_got"] = len(bins)
+        return r
+    r["count_ok"] = True
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    w_px = (bb[2] - bb[0]) * px_per_pt
+    h_px = (bb[3] - bb[1]) * px_per_pt
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+    x_px = w_px / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = h_px / abs(ty(yl[1]) - ty(yl[0]))
+    got_edges = [bins[0]["lo"]] + [b["hi"] for b in bins]
+    e_err = max(abs(tx(a) - tx(b)) for a, b in zip(got_edges, edges)) * x_px
+    v_err, covered = 0.0, 0
+    for b, c in zip(bins, counts):
+        v = b["value"]
+        if c <= 0 or v <= 0:
+            if ys == "log":
+                d = 0.0 if (c <= 0 and v <= 0) else math.inf
+            else:
+                d = abs(v - c) * y_px
+        else:
+            d = abs(ty(v) - ty(c)) * y_px
+        v_err = max(v_err, d)
+        re = (b.get("read_err") or {}).get("value")
+        if re is not None and abs(v - c) <= 2 * re + 1e-12:
+            covered += 1
+    r["edge_px"] = round(e_err, 3) if math.isfinite(e_err) else None
+    r["value_px"] = round(v_err, 3) if math.isfinite(v_err) else None
+    r["covered"] = covered
+    r["ok"] = math.isfinite(e_err) and math.isfinite(v_err) and e_err <= EDGE_PX and v_err <= VALUE_PX
+    return r
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--style", default="matplotlib", help="matplotlib or root (root needs PyROOT)")
+    ap.add_argument("--seeds", default="1-100", help="range a-b")
+    ap.add_argument("--dpi", default="72,100,150,300")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--check", type=Path, help="thresholds JSON: exit 1 below them")
+    ap.add_argument("--bundles", type=Path, help="read generated bundles from here instead of generating")
+    args = ap.parse_args(argv)
+    dpis = [int(d) for d in args.dpi.split(",") if d]
+    a, b = (int(x) for x in args.seeds.split("-"))
+    rows = []
+    skipped = defaultdict(int)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for seed in range(a, b + 1):
+            if args.bundles:
+                bundle = args.bundles / f"plot_hist1d_{seed:06d}"
+            else:
+                from perdix.items import generate_plot
+                bundle = generate_plot(seed, "hist1d", tmp, style=args.style)
+            truth_doc = json.loads((bundle / "truth.json").read_text())
+            fig = truth_doc["figure"]
+            mode = fig["style_choices"].get("mode")
+            if mode not in MODES:
+                skipped[mode] += 1
+                continue
+            spec = json.loads((bundle / fig["spec"]).read_text())
+            truth = json.loads((bundle / fig["data"]).read_text())
+            pdf = bundle / fig["files"]["vector"]
+            inputs = [("vector", pdf), ("native", bundle / fig["files"]["raster"])]
+            for d in dpis:
+                stem = tmp / f"{seed}-{d}"
+                subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
+                inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
+            for src, path in inputs:
+                ext = extract(path)
+                if src == "vector":
+                    ppt = 1.0
+                else:
+                    ppt = png_width(path) / ext["page_size"][0] if ext else 1.0
+                r = score(ext, truth, spec, ppt)
+                rows.append({"seed": seed, "mode": mode, "yscale": spec["y"]["scale"],
+                             "xscale": spec["x"]["scale"], "src": src, **r})
+    agg = defaultdict(list)
+    for r in rows:
+        agg[r["src"]].append(r)
+    order = ["vector", "native"] + [f"pdftoppm@{d}" for d in dpis]
+    summary = {}
+    lines = [f"hist1d from PNG, {args.style}, seeds {a}-{b} (stairs modes; points mode not scored: "
+             f"{sum(skipped.values())} figures)", "",
+             "| input | figures | right | right, axes right | bins found | median / p95 value err (px) | read_err coverage (2σ) | flagged |",
+             "|---|---|---|---|---|---|---|---|"]
+    for src in order:
+        rs = agg.get(src, [])
+        if not rs:
+            continue
+        n = len(rs)
+        ok = sum(r["ok"] for r in rs)
+        ax = [r for r in rs if r["axes_ok"]]
+        ok_ax = sum(r["ok"] for r in ax)
+        cnt = sum(r["count_ok"] for r in rs)
+        errs = sorted(r["value_px"] for r in rs if r["value_px"] is not None)
+        med = errs[len(errs) // 2] if errs else math.nan
+        p95 = errs[min(len(errs) - 1, int(0.95 * len(errs)))] if errs else math.nan
+        nb = sum(r["bins"] for r in rs if r["count_ok"])
+        cov = sum(r["covered"] for r in rs if r["count_ok"]) / nb if nb else math.nan
+        flagged = sum(r["flagged"] for r in rs)
+        lo, hi = wilson(ok, n)
+        summary[src] = {"n": n, "right": ok, "rate": round(ok / n, 4), "wilson": [lo, hi],
+                        "axes_right": len(ax), "right_given_axes": ok_ax, "bins_found": cnt,
+                        "value_px_median": med, "value_px_p95": p95,
+                        "coverage_2sigma": None if math.isnan(cov) else round(cov, 4), "flagged": flagged}
+        cov_s = "-" if src == "vector" or math.isnan(cov) else f"{cov:.0%}"
+        lines.append(f"| {src} | {n} | {ok} ({ok / n:.0%}) | {ok_ax}/{len(ax)} | {cnt} | "
+                     f"{med:.2f} / {p95:.2f} | {cov_s} | {flagged} |")
+    md = "\n".join(lines) + "\n"
+    print(md)
+    if args.out:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / f"raster-extract-{args.style}.json").write_text(json.dumps(
+            {"schema": SCHEMA, "style": args.style, "seeds": [a, b], "edge_px": EDGE_PX, "value_px": VALUE_PX,
+             "skipped_modes": dict(skipped), "summary": summary, "rows": rows}, indent=1) + "\n")
+        (args.out / f"raster-extract-{args.style}.md").write_text(md)
+    if args.check:
+        want = json.loads(args.check.read_text())["min_right"].get(args.style, {})
+        bad = [f"{src}: {s['rate']:.2f} < {want[src]}" for src, s in summary.items()
+               if src in want and s["rate"] < want[src]]
+        for x in bad:
+            print("BELOW THRESHOLD:", x, file=sys.stderr)
+        if bad:
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
