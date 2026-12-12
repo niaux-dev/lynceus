@@ -1,0 +1,675 @@
+//! Lynceus raster input: resolve a PNG figure into Scene primitives, so the layout step and the
+//! extractors run on it unchanged (PLAN 7b: the Scene is the boundary between input type and
+//! extraction).
+//!
+//! Prototype scope: the axes only.
+//!
+//! - **Frame**: long dark horizontal and vertical lines that close a rectangle, emitted as one
+//!   stroked rectangle at the lines' sub-pixel centres (darkness-weighted).
+//! - **Ticks**: short runs of ink perpendicular to a frame side, outside or inside, emitted as
+//!   two-point line segments starting on the side.
+//! - **Tick labels**: ink components outside the frames, grouped into lines and read digit by
+//!   digit against templates (`templates.txt`, see `tools/gen_glyph_templates.py`); `.`, `−` and
+//!   raised exponents are read from their shape and position. A line with anything that is not
+//!   one of those (an axis title) is left out. Recognised characters become glyphs.
+//! - **Inside the frame**: everything else is one `Image` primitive (not resolved yet), so the
+//!   layout sees a frame that holds data.
+//!
+//! Deterministic: no ML, no randomness; the same bytes give the same scene.
+
+use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
+
+pub mod glyphs;
+
+/// Options for reading a raster figure.
+#[derive(Debug, Clone, Default)]
+pub struct RasterOptions {
+    /// Pixels per inch. `None`: the PNG's pHYs chunk, else estimated from the tick labels.
+    pub dpi: Option<f64>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RasterError {
+    #[error("not a readable PNG: {0}")]
+    Png(String),
+}
+
+/// A greyscale image as darkness 0 (white) .. 1 (black), alpha composited on white.
+pub struct Gray {
+    pub w: usize,
+    pub h: usize,
+    pub d: Vec<f32>,
+    /// Pixels per metre from pHYs, if given in metres.
+    pub ppm: Option<f64>,
+}
+
+impl Gray {
+    #[inline]
+    pub fn at(&self, x: usize, y: usize) -> f32 {
+        self.d[y * self.w + x]
+    }
+}
+
+/// Decode a PNG into darkness values.
+pub fn decode_png(bytes: &[u8]) -> Result<Gray, RasterError> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut r = dec
+        .read_info()
+        .map_err(|e| RasterError::Png(e.to_string()))?;
+    let ppm = r.info().pixel_dims.and_then(|p| match p.unit {
+        png::Unit::Meter => Some(p.xppu as f64),
+        _ => None,
+    });
+    let mut buf = vec![0; r.output_buffer_size().unwrap_or(0)];
+    let fi = r
+        .next_frame(&mut buf)
+        .map_err(|e| RasterError::Png(e.to_string()))?;
+    let (w, h) = (fi.width as usize, fi.height as usize);
+    let ch = fi.color_type.samples();
+    let mut d = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let row = &buf[y * fi.line_size..y * fi.line_size + w * ch];
+        for x in 0..w {
+            let p = &row[x * ch..x * ch + ch];
+            let (lum, a) = match ch {
+                1 => (p[0] as f32, 255.0),
+                2 => (p[0] as f32, p[1] as f32),
+                3 => (lum(p), 255.0),
+                _ => (lum(p), p[3] as f32),
+            };
+            let a = a / 255.0;
+            let l = lum * a + 255.0 * (1.0 - a);
+            d.push(1.0 - l / 255.0);
+        }
+    }
+    Ok(Gray { w, h, d, ppm })
+}
+
+fn lum(p: &[u8]) -> f32 {
+    0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32
+}
+
+/// Ink threshold for lines and text.
+const INK: f32 = 0.3;
+
+/// A straight horizontal or vertical line found in the image (pixel units, y down).
+#[derive(Debug, Clone, Copy)]
+pub struct Band {
+    /// Sub-pixel centre across the line (y for horizontal, x for vertical), pixel centres at +0.5.
+    pub c: f64,
+    /// First and last pixel row/column across the line.
+    pub a0: usize,
+    pub a1: usize,
+    /// Extent along the line, [start, end) pixels.
+    pub s0: usize,
+    pub s1: usize,
+}
+
+impl Band {
+    pub fn thick(&self) -> usize {
+        self.a1 - self.a0 + 1
+    }
+}
+
+/// Long lines: runs of ink at least `min_len` long in rows (`vertical` false) or columns,
+/// grouped over neighbouring rows into bands.
+fn bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
+    let (n_across, n_along) = if vertical { (g.w, g.h) } else { (g.h, g.w) };
+    let px = |a: usize, s: usize| if vertical { g.at(a, s) } else { g.at(s, a) };
+    // long runs per row/column
+    let mut runs: Vec<Vec<(usize, usize)>> = vec![vec![]; n_across];
+    for (a, row_runs) in runs.iter_mut().enumerate() {
+        let mut s = 0;
+        while s < n_along {
+            if px(a, s) > INK {
+                let s0 = s;
+                while s < n_along && px(a, s) > INK {
+                    s += 1;
+                }
+                if s - s0 >= min_len {
+                    row_runs.push((s0, s));
+                }
+            } else {
+                s += 1;
+            }
+        }
+    }
+    // group overlapping runs in consecutive rows
+    let mut out: Vec<Band> = Vec::new();
+    let mut open: Vec<(Band, usize)> = Vec::new(); // band, last row
+    for (a, row_runs) in runs.iter().enumerate() {
+        let mut next_open = Vec::new();
+        let mut used = vec![false; row_runs.len()];
+        for (b, last) in open.drain(..) {
+            let hit = row_runs
+                .iter()
+                .enumerate()
+                .find(|(i, r)| !used[*i] && last + 1 == a && r.0 < b.s1 && r.1 > b.s0);
+            if let Some((i, r)) = hit {
+                used[i] = true;
+                let nb = Band {
+                    c: 0.0,
+                    a0: b.a0,
+                    a1: a,
+                    s0: b.s0.min(r.0),
+                    s1: b.s1.max(r.1),
+                };
+                next_open.push((nb, a));
+            } else {
+                out.push(b);
+            }
+        }
+        for (i, r) in row_runs.iter().enumerate() {
+            if !used[i] {
+                next_open.push((
+                    Band {
+                        c: 0.0,
+                        a0: a,
+                        a1: a,
+                        s0: r.0,
+                        s1: r.1,
+                    },
+                    a,
+                ));
+            }
+        }
+        open = next_open;
+    }
+    out.extend(open.into_iter().map(|(b, _)| b));
+    // a line drawn next to a filled area (a histogram bar on the frame) merges with it:
+    // keep the rows around the darkest one that are at least half as dark
+    for b in out.iter_mut() {
+        if b.thick() <= 2 {
+            continue;
+        }
+        let mean =
+            |a: usize| (b.s0..b.s1).map(|s| px(a, s) as f64).sum::<f64>() / (b.s1 - b.s0) as f64;
+        let rows: Vec<f64> = (b.a0..=b.a1).map(mean).collect();
+        let (pk, peak) = rows
+            .iter()
+            .enumerate()
+            .fold((0, 0.0), |m, (i, v)| if *v > m.1 { (i, *v) } else { m });
+        let (mut lo, mut hi) = (pk, pk);
+        while lo > 0 && rows[lo - 1] >= 0.5 * peak {
+            lo -= 1;
+        }
+        while hi + 1 < rows.len() && rows[hi + 1] >= 0.5 * peak {
+            hi += 1;
+        }
+        let (a0, a1) = (b.a0 + lo, b.a0 + hi);
+        if (a0, a1) != (b.a0, b.a1) {
+            b.a0 = a0;
+            b.a1 = a1;
+            // centre again over the kept rows (the darkness-weighted centre below)
+        }
+    }
+    // sub-pixel centre: darkness-weighted over the band's rows (one pixel of margin on both
+    // sides for the anti-aliased edges), sampled along the middle of the band
+    for b in out.iter_mut() {
+        let lo = b.a0.saturating_sub(1);
+        let hi = (b.a1 + 1).min(n_across - 1);
+        let len = b.s1 - b.s0;
+        let (m0, m1) = (b.s0 + len / 10, b.s1 - len / 10);
+        let (mut sw, mut swa) = (0.0f64, 0.0f64);
+        for a in lo..=hi {
+            for s in m0..m1 {
+                let v = px(a, s) as f64;
+                sw += v;
+                swa += v * (a as f64 + 0.5);
+            }
+        }
+        b.c = if sw > 0.0 {
+            swa / sw
+        } else {
+            (b.a0 + b.a1) as f64 / 2.0 + 0.5
+        };
+    }
+    // lines, not filled areas
+    out.retain(|b| b.thick() <= 6);
+    out.sort_by(|p, q| p.a0.cmp(&q.a0).then(p.s0.cmp(&q.s0)));
+    out
+}
+
+/// A frame found in the image (pixel units, y down).
+#[derive(Debug, Clone, Copy)]
+pub struct PxFrame {
+    pub left: Band,
+    pub right: Band,
+    pub top: Band,
+    pub bottom: Band,
+}
+
+impl PxFrame {
+    /// [x0, y0, x1, y1] of the line centres, pixels, y down.
+    pub fn bbox(&self) -> [f64; 4] {
+        [self.left.c, self.top.c, self.right.c, self.bottom.c]
+    }
+}
+
+/// Rectangles closed by two horizontal and two vertical bands: each band covers at least 90 %
+/// of its side and ends near the corners. Rectangles inside another are dropped.
+fn frames(g: &Gray) -> Vec<PxFrame> {
+    let hb = bands(g, false, (g.w / 8).max(20));
+    let vb = bands(g, true, (g.h / 8).max(20));
+    let near = |a: usize, b: f64| (a as f64 - b).abs() <= 4.0;
+    let covers = |b: &Band, lo: f64, hi: f64| {
+        near(b.s0, lo) || (b.s0 as f64) < lo
+    } && (near(b.s1, hi) || (b.s1 as f64) > hi)
+        && (b.s1 - b.s0) as f64 >= 0.9 * (hi - lo);
+    let mut out: Vec<PxFrame> = Vec::new();
+    for (i, l) in vb.iter().enumerate() {
+        for r in vb.iter().skip(i + 1) {
+            if r.c - l.c < 20.0 {
+                continue;
+            }
+            for (j, t) in hb.iter().enumerate() {
+                for b in hb.iter().skip(j + 1) {
+                    if b.c - t.c < 20.0 {
+                        continue;
+                    }
+                    if covers(t, l.c, r.c)
+                        && covers(b, l.c, r.c)
+                        && covers(l, t.c, b.c)
+                        && covers(r, t.c, b.c)
+                    {
+                        out.push(PxFrame {
+                            left: *l,
+                            right: *r,
+                            top: *t,
+                            bottom: *b,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    // keep the outermost; then drop any whose sides cross another frame's inside
+    let inside = |a: [f64; 4], b: [f64; 4]| {
+        a[0] >= b[0] - 1.0 && a[1] >= b[1] - 1.0 && a[2] <= b[2] + 1.0 && a[3] <= b[3] + 1.0
+    };
+    let boxes: Vec<[f64; 4]> = out.iter().map(|f| f.bbox()).collect();
+    let keep: Vec<bool> = (0..out.len())
+        .map(|i| {
+            !(0..out.len()).any(|j| j != i && inside(boxes[i], boxes[j]) && boxes[i] != boxes[j])
+        })
+        .collect();
+    let mut res: Vec<PxFrame> = Vec::new();
+    for (i, f) in out.into_iter().enumerate() {
+        if keep[i] && !res.iter().any(|q| q.bbox() == f.bbox()) {
+            res.push(f);
+        }
+    }
+    res
+}
+
+/// A tick found on a frame side (pixel units, y down).
+#[derive(Debug, Clone, Copy)]
+pub struct PxTick {
+    /// 0 bottom, 1 left, 2 top, 3 right.
+    pub side: u8,
+    /// Sub-pixel position along the side.
+    pub pos: f64,
+    /// Length from the side's line centre, pixels.
+    pub len: f64,
+    /// Points away from the frame's inside.
+    pub outward: bool,
+    /// Pixels the tick covers, [x0, y0, x1, y1] inclusive, for masking.
+    pub px: [usize; 4],
+}
+
+/// Ticks along every side of a frame: groups of neighbouring columns (rows) where ink runs
+/// perpendicular from the side's line, outward or inward, for 2 px or more but less than
+/// `max_len` (a longer run is a line of the data or a bar, not a tick).
+fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
+    let mut out = Vec::new();
+    // (side, band, perpendicular is vertical?, outward sign)
+    let sides: [(u8, Band, bool, i64, f64, f64); 4] = [
+        (0, f.bottom, true, 1, f.left.c, f.right.c),
+        (1, f.left, false, -1, f.top.c, f.bottom.c),
+        (2, f.top, true, -1, f.left.c, f.right.c),
+        (3, f.right, false, 1, f.top.c, f.bottom.c),
+    ];
+    for (side, b, vertical_tick, sign, lo, hi) in sides {
+        // positions along the side, away from the corners (the other sides' lines)
+        let (s_lo, s_hi) = ((lo + 3.0).ceil() as usize, (hi - 3.0).floor() as usize);
+        for outward in [true, false] {
+            let dir = if outward { sign } else { -sign };
+            let start = if dir > 0 {
+                b.a1 as i64 + 1
+            } else {
+                b.a0 as i64 - 1
+            };
+            let mut runs: Vec<(usize, usize, f64)> = Vec::new(); // (s, run len, weight)
+            for s in s_lo..=s_hi {
+                let mut k = 0usize;
+                let mut wsum = 0.0f64;
+                loop {
+                    let a = start + dir * k as i64;
+                    let (x, y) = if vertical_tick {
+                        (s as i64, a)
+                    } else {
+                        (a, s as i64)
+                    };
+                    if x < 0 || y < 0 || x >= g.w as i64 || y >= g.h as i64 {
+                        break;
+                    }
+                    // darker than the ink three pixels to both sides along the side, so a
+                    // tick drawn over a filled area (a histogram bar) still stands out
+                    let v = g.at(x as usize, y as usize);
+                    let (sa, sb) = if vertical_tick {
+                        ((x - 3, y), (x + 3, y))
+                    } else {
+                        ((x, y - 3), (x, y + 3))
+                    };
+                    let at = |(px, py): (i64, i64)| {
+                        if px < 0 || py < 0 || px >= g.w as i64 || py >= g.h as i64 {
+                            0.0
+                        } else {
+                            g.at(px as usize, py as usize)
+                        }
+                    };
+                    let bg = at(sa).min(at(sb));
+                    if v - bg <= INK || k > max_len {
+                        break;
+                    }
+                    wsum += v as f64;
+                    k += 1;
+                }
+                runs.push((s, k, wsum));
+            }
+            // group neighbouring positions with a run of 2 px or more
+            let mut i = 0;
+            while i < runs.len() {
+                if runs[i].1 < 2 {
+                    i += 1;
+                    continue;
+                }
+                let j0 = i;
+                while i < runs.len() && runs[i].1 >= 1 && (runs[i].1 >= 2 || i == j0) {
+                    i += 1;
+                }
+                let grp = &runs[j0..i];
+                let longest = grp.iter().map(|r| r.1).max().unwrap_or(0);
+                if grp.len() > 4 || longest > max_len {
+                    continue;
+                }
+                // the tick's own columns: those within one pixel of the longest run
+                let core: Vec<&(usize, usize, f64)> =
+                    grp.iter().filter(|r| r.1 + 1 >= longest).collect();
+                let w: f64 = grp.iter().map(|r| r.2).sum();
+                let pos = grp.iter().map(|r| (r.0 as f64 + 0.5) * r.2).sum::<f64>() / w;
+                // length: from the line centre to the far end of the run, where the ink of
+                // the last pixel tells how much of it is covered
+                let edge = if dir > 0 {
+                    b.a1 as f64 + 1.0
+                } else {
+                    b.a0 as f64
+                };
+                let half = (edge - b.c).abs();
+                let len = half + core.iter().map(|r| r.2).sum::<f64>() / core.len() as f64;
+                let (s0, s1) = (grp[0].0, grp[grp.len() - 1].0);
+                let a_end = start + dir * longest as i64;
+                let (a0, a1) = (
+                    start.min(a_end).max(0) as usize,
+                    start.max(a_end).max(0) as usize,
+                );
+                let px = if vertical_tick {
+                    [s0, a0, s1, a1]
+                } else {
+                    [a0, s0, a1, s1]
+                };
+                out.push(PxTick {
+                    side,
+                    pos,
+                    len,
+                    outward,
+                    px,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// A tick at a frame corner lies on the other side's line, so it cannot be seen. Where a tick
+/// label is centred on a corner (log axes are labelled at their limits), the tick is put back
+/// with the side's longest tick length and direction.
+fn corner_ticks(f: &PxFrame, ts: &mut Vec<PxTick>, labels: &[glyphs::Line]) {
+    for side in 0u8..4 {
+        let on: Vec<PxTick> = ts.iter().filter(|t| t.side == side).cloned().collect();
+        if on.len() < 2 {
+            continue;
+        }
+        let outward = on.iter().filter(|t| t.outward).count() * 2 >= on.len();
+        let len = on
+            .iter()
+            .filter(|t| t.outward == outward)
+            .map(|t| t.len)
+            .fold(0.0, f64::max);
+        let horizontal = side == 0 || side == 2;
+        let corners = if horizontal {
+            [f.left.c, f.right.c]
+        } else {
+            [f.top.c, f.bottom.c]
+        };
+        for c in corners {
+            if on.iter().any(|t| (t.pos - c).abs() < 3.0) {
+                continue;
+            }
+            let labelled = labels.iter().any(|l| {
+                let (x0, x1) = (l.chars[0].x0, l.right());
+                let (y1, y0) = (l.chars[0].baseline, l.chars[0].baseline - l.digit_h);
+                let tol = 0.5 * l.digit_h;
+                match side {
+                    0 => ((x0 + x1) / 2.0 - c).abs() < tol && y0 > f.bottom.c,
+                    2 => ((x0 + x1) / 2.0 - c).abs() < tol && y1 < f.top.c,
+                    1 => ((y0 + y1) / 2.0 - c).abs() < tol && x1 < f.left.c,
+                    _ => ((y0 + y1) / 2.0 - c).abs() < tol && x0 > f.right.c,
+                }
+            });
+            if labelled {
+                ts.push(PxTick {
+                    side,
+                    pos: c,
+                    len,
+                    outward,
+                    px: [0, 0, 0, 0],
+                });
+            }
+        }
+    }
+}
+
+/// What the raster front-end found, in pixels, for debugging and evaluation.
+pub struct Found {
+    pub frames: Vec<PxFrame>,
+    pub ticks: Vec<Vec<PxTick>>,
+    pub labels: Vec<glyphs::Line>,
+    pub dpi: f64,
+}
+
+/// Analyse a decoded image.
+pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
+    let frames = frames(g);
+    // tick lengths: the dpi is not known yet, so bound by the image size (ROOT draws major
+    // ticks 3 % of the pad long)
+    let max_len = (g.w.min(g.h) / 10).max(6);
+    let ticks: Vec<Vec<PxTick>> = frames.iter().map(|f| ticks(g, f, max_len)).collect();
+    // mask: frame lines, ticks and every frame's inside are not text
+    let mut mask = vec![false; g.w * g.h];
+    for (f, ts) in frames.iter().zip(&ticks) {
+        let x0 = f.left.a0.saturating_sub(1);
+        let x1 = (f.right.a1 + 1).min(g.w - 1);
+        let y0 = f.top.a0.saturating_sub(1);
+        let y1 = (f.bottom.a1 + 1).min(g.h - 1);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                mask[y * g.w + x] = true;
+            }
+        }
+        // the frame lines over their whole length: they overshoot the corners where a tick
+        // sits at the limit of the other axis
+        for b in [f.left, f.right] {
+            for y in b.s0..b.s1 {
+                for x in b.a0.saturating_sub(1)..=(b.a1 + 1).min(g.w - 1) {
+                    mask[y * g.w + x] = true;
+                }
+            }
+        }
+        for b in [f.top, f.bottom] {
+            for y in b.a0.saturating_sub(1)..=(b.a1 + 1).min(g.h - 1) {
+                for x in b.s0..b.s1 {
+                    mask[y * g.w + x] = true;
+                }
+            }
+        }
+        for t in ts {
+            for y in t.px[1].saturating_sub(1)..=(t.px[3] + 1).min(g.h - 1) {
+                for x in t.px[0].saturating_sub(1)..=(t.px[2] + 1).min(g.w - 1) {
+                    mask[y * g.w + x] = true;
+                }
+            }
+        }
+    }
+    let labels = glyphs::read_lines(g, &mask);
+    let mut ticks = ticks;
+    for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
+        corner_ticks(f, ts, &labels);
+    }
+    let dpi = opts
+        .dpi
+        .or(g.ppm.map(|p| p * 0.0254))
+        .or_else(|| glyphs::estimate_dpi(&labels))
+        .unwrap_or(150.0);
+    Found {
+        frames,
+        ticks,
+        labels,
+        dpi,
+    }
+}
+
+/// Read a PNG figure into a Scene.
+pub fn read_png(bytes: &[u8], opts: &RasterOptions, sha256: String) -> Result<Scene, RasterError> {
+    let g = decode_png(bytes)?;
+    let found = analyse(&g, opts);
+    Ok(to_scene(&g, &found, sha256))
+}
+
+/// Turn what was found into Scene primitives (points, y up).
+pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
+    let s = 72.0 / found.dpi;
+    let hpt = g.h as f64 * s;
+    let x = |px: f64| round(px * s);
+    let y = |py: f64| round(hpt - py * s);
+    let black = Paint {
+        color: "#000000".into(),
+        alpha: 1.0,
+    };
+    let mut prims: Vec<Primitive> = Vec::new();
+    let mut push = |p: Primitive| prims.push(p);
+    let stroke = |w: f64| Stroke {
+        paint: black.clone(),
+        width: round(w),
+        dash: vec![],
+        dash_offset: 0.0,
+    };
+    let mut z = 0usize;
+    for (f, ts) in found.frames.iter().zip(&found.ticks) {
+        let [x0, y0, x1, y1] = f.bbox();
+        let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
+        let lw = ((f.left.thick() + f.top.thick()) as f64 / 2.0 * s).max(0.1);
+        // the unresolved inside: one image, inset from the frame line
+        let ins = lw * 1.5;
+        push(Primitive::Image {
+            z,
+            clip: None,
+            bbox: [
+                round(px0 + ins),
+                round(py0 + ins),
+                round(px1 - ins),
+                round(py1 - ins),
+            ],
+            pixels: None,
+        });
+        z += 1;
+        push(Primitive::Path {
+            z,
+            clip: None,
+            segs: vec![
+                Seg::M([px0, py0]),
+                Seg::L([px1, py0]),
+                Seg::L([px1, py1]),
+                Seg::L([px0, py1]),
+                Seg::Z,
+            ],
+            bbox: [px0, py0, px1, py1],
+            fill: None,
+            stroke: Some(stroke(lw)),
+        });
+        z += 1;
+        for t in ts {
+            let l = t.len * s;
+            let (a, b) = match t.side {
+                0 => {
+                    let d = if t.outward { -l } else { l };
+                    ([x(t.pos), py0], [x(t.pos), round(py0 + d)])
+                }
+                2 => {
+                    let d = if t.outward { l } else { -l };
+                    ([x(t.pos), py1], [x(t.pos), round(py1 + d)])
+                }
+                1 => {
+                    let d = if t.outward { -l } else { l };
+                    ([px0, y(t.pos)], [round(px0 + d), y(t.pos)])
+                }
+                _ => {
+                    let d = if t.outward { l } else { -l };
+                    ([px1, y(t.pos)], [round(px1 + d), y(t.pos)])
+                }
+            };
+            let bbox = [
+                a[0].min(b[0]),
+                a[1].min(b[1]),
+                a[0].max(b[0]),
+                a[1].max(b[1]),
+            ];
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs: vec![Seg::M(a), Seg::L(b)],
+                bbox,
+                fill: None,
+                stroke: Some(stroke(0.6)),
+            });
+            z += 1;
+        }
+    }
+    for line in &found.labels {
+        for c in &line.chars {
+            push(Primitive::Glyph {
+                z,
+                clip: None,
+                text: c.text.to_string(),
+                origin: [x(c.x0), y(c.baseline)],
+                size: round(c.size_px * s),
+                advance: Some(round(c.advance_px * s)),
+                angle: 0.0,
+                paint: black.clone(),
+            });
+            z += 1;
+        }
+    }
+    Scene {
+        schema: lynceus_scene::SCENE_SCHEMA.into(),
+        source: Source {
+            format: "png".into(),
+            page: 0,
+            sha256,
+        },
+        size: [round(g.w as f64 * s), round(hpt)],
+        clips: vec![],
+        primitives: prims,
+    }
+}

@@ -21,7 +21,7 @@ struct Cli {
 enum Cmd {
     /// Dump the vector primitives of a figure (schema lynceus/scene/1).
     Scene {
-        /// Input figure (PDF).
+        /// Input figure (PDF, or PNG: axes only so far).
         file: PathBuf,
         /// Page index (0-based).
         #[arg(long, default_value_t = 0)]
@@ -32,7 +32,7 @@ enum Cmd {
     },
     /// Axes frames, ticks, axis calibration and legends of a figure (schema lynceus/layout/1).
     Layout {
-        /// Input figure (PDF).
+        /// Input figure (PDF, or PNG: axes only so far).
         file: PathBuf,
         /// Page index (0-based).
         #[arg(long, default_value_t = 0)]

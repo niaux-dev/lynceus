@@ -36,10 +36,12 @@ pub enum Error {
         path: String,
         source: std::io::Error,
     },
-    #[error("unsupported input format (expected a PDF; SVG support is planned)")]
+    #[error("unsupported input format (expected a PDF or a PNG; SVG support is planned)")]
     UnsupportedFormat,
     #[error(transparent)]
     Pdf(#[from] lynceus_pdf::PdfError),
+    #[error(transparent)]
+    Raster(#[from] lynceus_raster::RasterError),
     #[error(transparent)]
     Extract(#[from] ExtractError),
     #[error("mneme: {0}")]
@@ -54,6 +56,7 @@ impl Error {
             Error::UnsupportedFormat => "unsupported_format",
             Error::Pdf(lynceus_pdf::PdfError::Load(_)) => "pdf_load",
             Error::Pdf(lynceus_pdf::PdfError::PageOutOfRange { .. }) => "page_out_of_range",
+            Error::Raster(_) => "png_load",
             Error::Extract(e) => e.code(),
             Error::Mneme(_) => "mneme",
         }
@@ -67,10 +70,14 @@ pub fn sha256(bytes: &[u8]) -> String {
     format!("sha256:{hex}")
 }
 
-/// Read a figure (PDF for now) into a [`Scene`].
+/// Read a figure into a [`Scene`]: a PDF page, or a PNG (raster input resolves the axes only
+/// so far: frame, ticks and tick labels; see `lynceus-raster`).
 pub fn scene(bytes: &[u8], opts: &Options) -> Result<Scene, Error> {
     if bytes.starts_with(b"%PDF") {
         Ok(lynceus_pdf::read_pdf(bytes, opts.page, sha256(bytes))?)
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let o = lynceus_raster::RasterOptions::default();
+        Ok(lynceus_raster::read_png(bytes, &o, sha256(bytes))?)
     } else {
         Err(Error::UnsupportedFormat)
     }

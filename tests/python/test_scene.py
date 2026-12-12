@@ -85,6 +85,25 @@ def test_layout_axes_match_truth(kind):
         assert ax["lim"] == pytest.approx(spec[key]["lim"], rel=1e-6, abs=1e-6 * abs(spec[key]["lim"][1]))
 
 
+@pytest.mark.parametrize("renderer", ["matplotlib", "root"])
+@pytest.mark.parametrize("kind", ["line", "hist1d"])
+def test_layout_axes_from_png(kind, renderer):
+    # raster input: axes only (no titles yet), limits within 0.5 % of the span
+    b = bundle(kind, renderer)
+    lay = lynceus.layout(b / "figures" / "fig01.png")
+    spec = json.loads((b / "specs" / "fig01.json").read_text())
+    (frame,) = lay["frames"]
+    axes = {a["side"]: a for a in frame["axes"]}
+    for side, key in (("bottom", "x"), ("left", "y")):
+        want = spec[key]
+        cal = axes[side]["calibration"]
+        assert cal["scale"] == want["scale"]
+        t = (lambda v: math.log10(v)) if want["scale"] == "log" else (lambda v: v)
+        span = abs(t(want["lim"][1]) - t(want["lim"][0]))
+        got = axes[side]["lim"]
+        assert max(abs(t(g) - t(w)) for g, w in zip(got, want["lim"])) < 5e-3 * span
+
+
 def test_layout_summary_matches_rust_golden():
     golden = (GOLDEN.parent / "layout_000003.txt").read_text()
     got = "".join(f"# {k}\n" + lynceus.layout_summary(bundle(k) / "figures" / "fig01.pdf") for k in KINDS)

@@ -41,9 +41,9 @@ pub struct Scene {
 /// Input file the scene came from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Source {
-    /// "pdf" or "svg".
+    /// "pdf", "svg" or "png".
     pub format: String,
-    /// Page index (0-based); 0 for SVG.
+    /// Page index (0-based); 0 for SVG and PNG.
     pub page: usize,
     /// sha256 of the input bytes, as "sha256:<hex>".
     pub sha256: String,

@@ -1,0 +1,33 @@
+{
+  "_doc": "Least fraction of axes read right (scale right, limits within 0.5 % of the span) per figure set and input; tools/eval_raster_axes.py --check. Set ~2 axes below the measured count (pdftoppm versions differ). 72 dpi is reported, not checked.",
+  "min_right": {
+    "axes": {
+      "native": 0.56,
+      "pdftoppm@100": 0.44,
+      "pdftoppm@150": 0.56,
+      "pdftoppm@300": 0.56,
+      "vector": 1.0
+    },
+    "axes-root": {
+      "native": 0.48,
+      "pdftoppm@100": 0.36,
+      "pdftoppm@150": 0.6,
+      "pdftoppm@300": 0.68,
+      "vector": 1.0
+    },
+    "mpl": {
+      "native": 0.82,
+      "pdftoppm@100": 0.65,
+      "pdftoppm@150": 0.86,
+      "pdftoppm@300": 0.78,
+      "vector": 1.0
+    },
+    "root": {
+      "native": 0.86,
+      "pdftoppm@100": 0.86,
+      "pdftoppm@150": 0.86,
+      "pdftoppm@300": 0.86,
+      "vector": 1.0
+    }
+  }
+}

@@ -254,6 +254,16 @@ normalised error ≤ 1e-4; a regression against `main` fails the PR.
 - Raster input will first be resolved into Scene primitives (lines, marks, text boxes), so
   the layout step and the extractors run on it unchanged. The Scene is the boundary between
   input type and extraction.
+  - First step (2026-12-12, `lynceus-raster`): axes from PNG. Frame lines at their sub-pixel
+    centres, tick marks (also over filled bars; a tick hidden at a frame corner is put back
+    where a label is centred on it), tick-label digits by template matching (DejaVu Sans,
+    Liberation Sans/Serif; touching digits split at equal pitch), exponents, minus and dots.
+    The layout accepts a calibration only if the labelled ticks form an even linear or log
+    sequence (fit within a tenth of the label spacing; with four labels or more one misread
+    label may be dropped). Tracing to vector first (vtracer) was tried and found no frame:
+    the frame, its ticks and touching data merge into one filled outline, and text becomes
+    outlines that still need reading. Open: reading axis titles (more templates, Tesseract,
+    or an ML OCR, which section 1 rules out so far).
 - Every extractor reads figures drawn by matplotlib **and by ROOT** (Andi, 2026-12-08), and is
   scored on both. What ROOT does differently, and where the shared tooling handles it:
   - no clip path around the data (ROOT cuts the data itself): frames are also found as stroked
