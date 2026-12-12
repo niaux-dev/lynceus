@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 lynceus-scene.workspace = true
 lynceus-pdf.workspace = true
+lynceus-raster.workspace = true
 lynceus-layout.workspace = true
 lynceus-extract.workspace = true
 mneme.workspace = true

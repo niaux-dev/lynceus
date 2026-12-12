@@ -399,11 +399,11 @@
       "type": "object",
       "properties": {
         "format": {
-          "description": "\"pdf\" or \"svg\".",
+          "description": "\"pdf\", \"svg\" or \"png\".",
           "type": "string"
         },
         "page": {
-          "description": "Page index (0-based); 0 for SVG.",
+          "description": "Page index (0-based); 0 for SVG and PNG.",
           "type": "integer",
           "format": "uint",
           "minimum": 0

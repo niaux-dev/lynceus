@@ -1203,11 +1203,47 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
         Some((_, _, gr)) => gr < lr,
         None => false,
     };
-    let (scale, (offset, slope, res)) = if choose_log {
+    let (scale, (mut offset, mut slope, mut res)) = if choose_log {
         (Scale::Log, log.unwrap())
     } else {
         (Scale::Linear, (lo, ls, lr))
     };
+    let mut n = pts.len();
+    // The labelled ticks must form an even sequence (equal steps in value, or in log10 of the
+    // value): a fit off by more than a tenth of the label spacing means a label was misread
+    // (raster input). With four labels or more, the one label whose removal leaves an even
+    // sequence is dropped; otherwise there is no calibration.
+    let t = |v: f64| if scale == Scale::Log { v.log10() } else { v };
+    let mut pos: Vec<f64> = pts.iter().map(|p| p.1).collect();
+    pos.sort_by(f64::total_cmp);
+    let mut gaps: Vec<f64> = pos
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .filter(|g| *g > TOL)
+        .collect();
+    gaps.sort_by(f64::total_cmp);
+    let tol = gaps.get(gaps.len() / 2).map_or(f64::INFINITY, |g| 0.1 * g);
+    if res > tol {
+        if pts.len() < 4 {
+            return None;
+        }
+        let best = (0..pts.len())
+            .map(|skip| {
+                let rest: Vec<(f64, f64)> = pts
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != skip)
+                    .map(|(_, p)| (t(p.0), p.1))
+                    .collect();
+                fit(&rest)
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2))?;
+        if best.2 > tol {
+            return None;
+        }
+        (offset, slope, res) = best;
+        n -= 1;
+    }
     if !slope.is_finite() || slope == 0.0 {
         return None;
     }
@@ -1216,7 +1252,7 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
         offset,
         slope,
         residual_pt: round(res),
-        n: pts.len(),
+        n,
     })
 }
 

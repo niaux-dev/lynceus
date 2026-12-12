@@ -28,6 +28,10 @@ See [PLAN.md](PLAN.md) for the plan.
   mapping, primitive shapes, error bars, bin grids, series grouping, legend matching).
   Available: `line`, `markers`, `hist1d`, `scatter`, `hist_stacked`, `band`, `profile`, `ratio`, `bar`, `twin_y`, `multipanel`, `hist2d`, `matrix` and `pie` (`lynceus extract --kind hist1d`); see
   [docs/extractors.md](docs/extractors.md).
+- **Raster input** (first step): a PNG is resolved into Scene primitives (frame, tick marks,
+  tick-label digits), so the same layout reads and calibrates its axes (`lynceus layout fig.png`).
+  Tick labels are read by matching digits against templates of free fonts (no ML); axis titles,
+  legends and the data inside the frame are not read from PNG yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
@@ -52,6 +56,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
+| `crates/lynceus-raster` | PNG -> Scene (axes so far): frame, ticks and tick labels read from the pixels |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -106,6 +111,14 @@ python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery  #
 python tools/eval_axes.py --style root --seeds 1-50 --out eval/root/ --kinds line,markers,hist1d  # ROOT-drawn
 python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery
 python tools/build_site.py --out _site/ --eval eval/
+```
+
+Raster axes are scored on the committed fixtures, as PNG (the one the plotting library saved,
+and the PDF re-rasterised with pdftoppm at 72, 100, 150 and 300 dpi):
+
+```bash
+cargo build --release -p lynceus-cli
+python tools/eval_raster_axes.py --out eval/raster-axes.json --check tests/eval/raster-axes-thresholds.json
 ```
 
 `--gallery` keeps the first test figures of each kind, and up to two more with log axes or
