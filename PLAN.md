@@ -324,8 +324,11 @@ pixel columns, so a fraction of a pixel is reachable. Its axes were already read
   smaller than the line width, tick marks inside the frame (ROOT) that interrupt plateaus near
   the floor, and the axis calibration error, which `read_err` does not include yet (hence the
   low coverage on native PNGs, whose renderers snap every line to the pixel grid). Next:
-  scoreboard card with overlay, then `hist1d/points` (markers and error bars from PNG), then
-  `line`.
+  `hist1d/points` (markers and error bars from PNG), then `line`.
+- **Scoreboard** (Andi, 2026-12-15): plots read from PNG get their own category, "Plots from
+  PNG", with its own Failed section, apart from the vector scores: the scoreboard is there to
+  develop each input path systematically, and in the end the path with the fewest errors is the
+  one to take. Every further raster extractor adds its kind there.
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
@@ -434,8 +437,8 @@ pixel columns, so a fraction of a pixel is reachable. Its axes were already read
 7. SVG input (needs Perdix to also save `figures/fig01.svg`, a small Perdix PR) and running the
    same eval on SVG.
 8. **Raster data** (section 7c), one PR each: R1+R2 colour classes, interior clean-up and
-   `hist1d` stairs from PNG with `read_err`, eval and thresholds; R3 scoreboard card with the
-   overlay; R4 `hist1d/points` from PNG (markers and error bars, shared with `markers`,
+   `hist1d` stairs from PNG with `read_err`, eval and thresholds; R3 "Plots from PNG" scoreboard
+   category with the overlay (both in PR #37); R4 `hist1d/points` from PNG (markers and error bars, shared with `markers`,
    `profile`, `scatter`); R5 `line` from PNG (needs a decision on reading legend letters).
 
 ## 9. Changes needed in Perdix

@@ -418,6 +418,8 @@ def failure(res: dict) -> str:
     out = []
     if res.get("error"):
         return "nothing read (the extractor gave up on the figure)"
+    if "value_tol_px" in res:  # read from PNG: scored in pixels (tools/eval_raster_extract.py)
+        return _raster_failure(res)
     n = res.get("series")
     if n is not None and res.get("found") is not None and res["found"] < n:
         out.append(f"found {res['found']} of {n} series")
@@ -430,6 +432,132 @@ def failure(res: dict) -> str:
     if res.get("flagged"):
         out.append("flagged approximate by the extractor itself")
     return "; ".join(out)
+
+
+def _raster_failure(res: dict) -> str:
+    out = []
+    if not res.get("found"):
+        return "nothing read (no histogram found in the frame)"
+    if not res.get("count_ok"):
+        out.append(f"{res.get('n_got')} bins read, {res.get('bins')} drawn")
+    if not res.get("axes_ok"):
+        out.append("axis limits off by more than 0.5 % of the span")
+    if res.get("count_ok"):
+        if res.get("edge_px") is None or res.get("value_px") is None:
+            out.append("a value read at the floor of a log axis")
+        else:
+            if res["edge_px"] > res["edge_tol_px"]:
+                out.append(f"bin edges off by up to {res['edge_px']:.1f} px")
+            if res["value_px"] > res["value_tol_px"]:
+                out.append(f"values off by up to {res['value_px']:.1f} px")
+    if res.get("flagged"):
+        out.append("flagged approximate by the extractor itself")
+    return "; ".join(out) or "differs from the truth"
+
+
+def raster_gallery(eval_dir: Path | None) -> dict:
+    """Per renderer key, per kind: [{seed, dir, truth, extracted, result}] from
+    tools/eval_raster_extract.py --gallery (in `eval_dir/raster-extract/gallery/<style>`)."""
+    found: dict = {}
+    for key, _, _ in STYLES:
+        root = eval_dir / "raster-extract" / "gallery" / key if eval_dir else None
+        if not root or not root.is_dir():
+            continue
+        for kd in sorted(p for p in root.iterdir() if p.is_dir()):
+            for ex in sorted(p for p in kd.iterdir() if (p / "result.json").is_file()):
+                xf = ex / "extracted.mneme.json"
+                found.setdefault(key, {}).setdefault(kd.name, []).append({
+                    "seed": int(ex.name), "dir": f"eval/raster-extract/gallery/{key}/{kd.name}/{ex.name}",
+                    "figure": "source.png",
+                    "truth": json.loads((ex / "truth.mneme.json").read_text()),
+                    "extracted": json.loads(xf.read_text()) if xf.is_file() else None,
+                    "result": json.loads((ex / "result.json").read_text())})
+    return found
+
+
+def raster_overlay_files(g: dict, out: Path) -> bool:
+    """The redraw of an extraction read from PNG, next to that PNG (source.png), for the overlay."""
+    d = out / g["dir"]
+    if overlay is None or g["extracted"] is None or not (d / "source.png").is_file():
+        return False
+    try:
+        (d / "redraw.svg").write_bytes(overlay.redraw(g["extracted"], verify=False).data)
+        for layer in ("axes", "styled"):
+            (d / f"redraw-{layer}.svg").write_bytes(overlay.redraw(g["extracted"], layer=layer, verify=False).data)
+    except overlay.OverlayError:
+        return False
+    return True
+
+
+def _raster_table(rep: dict) -> str:
+    """Data recovery from PNG of one renderer, per input (eval/raster-extract/raster-extract-<style>.json)."""
+    sm = rep.get("summary") or {}
+    if not sm:
+        return '<p class="empty">No scores in this build.</p>'
+    skipped = sum((rep.get("skipped_modes") or {}).values())
+    a, b = rep.get("seeds", ["?", "?"])
+    head = (f'<p class="evalhead">Data recovery from PNG on test figures {a}-{b} drawn as steps or filled '
+            f'({skipped} drawn as points are not read from PNG yet). Right: the bin count, every edge within '
+            f'{rep.get("edge_px", 1)} px and every value within {rep.get("value_px", 1.5)} px of the truth. '
+            'Coverage: share of bins whose truth lies within twice the reading uncertainty Lynceus gives '
+            '(<code>read_err</code>, about 95 % if honest).</p>')
+    hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>bin count</th>"
+          "<th>value error median / p95 (px)</th><th>coverage (2σ)</th><th>flagged</th></tr>")
+    rows = ""
+    for src, v in sm.items():
+        if src == "vector":
+            continue
+        cls = "ok" if v["right"] == v["n"] else "bad"
+        cov = v.get("coverage_2sigma")
+        rows += (f'<tr><th>{_e(src)}</th><td>{v["n"]}</td><td class="{cls}">{v["right"]} ({v["rate"]:.0%})</td>'
+                 f'<td>{v["right_given_axes"]}/{v["axes_right"]}</td><td>{v["bins_found"]}</td>'
+                 f'<td class="num">{v["value_px_median"]:.2f} / {v["value_px_p95"]:.2f}</td>'
+                 f'<td>{"-" if cov is None else f"{cov:.0%}"}</td><td>{v["flagged"]}</td></tr>')
+    ref = sm.get("vector")
+    tail = (f'<p class="evalhead">Same figures from the vector PDF: {ref["right"]} of {ref["n"]} right.</p>'
+            if ref else "")
+    return head + f'<table class="eval">{hs}{rows}</table>' + tail
+
+
+def raster_section(kinds: list, reports: dict, gal: dict) -> tuple[str, str]:
+    """The "Plots from PNG" category and its Failed section: per kind with a raster extractor,
+    the scores per renderer and input resolution, and the gallery read from PNG."""
+    cards, failed, n_bad = "", [], 0
+    for k in kinds:
+        if k["raster"] == "planned":
+            continue
+        score = ""
+        for key, _, label in STYLES:
+            rep = (reports.get(key) or {}).get(k["kind"])
+            ex = (gal.get(key) or {}).get(k["kind"], [])
+            if not (rep or ex):
+                continue
+            src = ex[0]["result"].get("src", "") if ex else ""
+            shown = f' · gallery read from <code>{_e(src)}</code>' if src else ""
+            score += (f'<h4 class="renderer">Figures drawn by {_e(label)}{shown}</h4>'
+                      + (_raster_table(rep) if rep else "")
+                      + _gallery_block(k["kind"], [g for g in ex if clean(g)], f"png-{key}"))
+            bad = [g for g in ex if not clean(g)]
+            if bad:
+                n_bad += len(bad)
+                failed.append(f'<h4 class="renderer" id="png-failed-{_e(key)}-{_e(k["kind"])}"><code>{_e(k["kind"])}</code>'
+                              f' · figures drawn by {_e(label)}</h4>'
+                              + _gallery_block(k["kind"], bad, f"png-failed-{key}", intro=False))
+        chips = _chip("raster", k["raster"])
+        cards += (f'<article class="kind" id="png-{_e(k["kind"])}"><header><h3><code>{_e(k["kind"])}</code></h3>'
+                  f'<div class="chips">{chips}</div></header><p class="desc">{_e(k["description"]).capitalize()}, '
+                  f'read from a PNG.</p>{score or "<p class=empty>No scores in this build.</p>"}</article>')
+    planned = [k["kind"] for k in kinds if k["raster"] == "planned"]
+    if planned:
+        cards += ('<p class="empty">Not read from PNG yet: '
+                  + ", ".join(f"<code>{_e(x)}</code>" for x in planned) + ".</p>")
+    if not failed:
+        fail = '<p class="empty">No failed or flagged figures read from PNG in this build.</p>'
+    else:
+        fail = (f'<p class="blurb">{n_bad} figures read from PNG that Lynceus did not read right, or read '
+                'with values it flags approximate itself, with the same overlay over the PNG. The first few '
+                'per kind and renderer are kept; the scores above count all of them.</p>' + "".join(failed))
+    return cards, fail
 
 
 GALLERY_INTRO = ('<p class="evalhead">Test figures and what Lynceus read from them, as Mneme items. '
@@ -466,7 +594,7 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib", intro: boo
             verdict = f"matches the truth, but {failure(res)}"
         else:
             verdict = f"differs from the truth: {failure(res)}"
-        t = polyidus.card(g["truth"], figure=f'{g["dir"]}/figure.png',
+        t = polyidus.card(g["truth"], figure=f'{g["dir"]}/{g.get("figure", "figure.png")}',
                           alt=f"{kind} test figure, seed {g['seed']}",
                           title=f"Test figure, seed {g['seed']} · truth"
                           + "".join(f" · {a}" for a in res.get("axes", [])),
@@ -484,7 +612,8 @@ def _gallery_block(kind: str, items: list, style: str = "matplotlib", intro: boo
                                styled_src=f'{g["dir"]}/redraw-styled.svg',
                                alt=f"{kind} test figure, seed {g['seed']}, as Lynceus read it",
                                verify=False)
-            how = "Redrawn over the source figure (fader: source, both, redraw)"
+            how = ("Redrawn over the PNG it was read from (fader: source, both, redraw)" if g.get("figure")
+                   else "Redrawn over the source figure (fader: source, both, redraw)")
         else:
             fig, how = item_svg(g["extracted"]), "Redrawn from the extracted item"
         e = polyidus.card(g["extracted"], figure_html=fig,
@@ -616,7 +745,9 @@ def _logo() -> str:
 
 
 def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
-           extracts: dict | None = None, gal: dict | None = None, axes: tuple[str, str] = ("", "")) -> str:
+           extracts: dict | None = None, gal: dict | None = None, axes: tuple[str, str] = ("", ""),
+           raster: tuple[dict, dict] | None = None) -> str:
+    """raster: (reports per renderer key and kind, gallery per renderer key and kind) read from PNG."""
     """evals, extracts, gal: per renderer key (STYLES), the reports and gallery examples."""
     inv = lynceus.inventory()
     kinds = inv["plots"]
@@ -631,7 +762,10 @@ def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
 
     cards = "".join(_kind_card(k, found.get(k["kind"], []), runs(k["kind"])) for k in kinds)
     failed = _failed_plots(kinds, present, gal)
-    any_cards = any(v for g in gal.values() for v in g.values()) or "pcard" in axes[0]
+    png_cards, png_failed = raster_section(kinds, *(raster or ({}, {})))
+    png_nav = "".join(f'<a href="#png-{_e(k["kind"])}">{_e(k["kind"])}</a>' for k in kinds if k["raster"] != "planned")
+    any_cards = (any(v for g in gal.values() for v in g.values()) or "pcard" in axes[0]
+                 or "pcard" in png_cards + png_failed)
     head = polyidus.assets() if polyidus is not None and any_cards else ""
     n_avail = sum(k["vector"] == "available" for k in kinds)
     built = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -640,7 +774,7 @@ def render(found: dict, commit: str, run_url: str, evals: dict | None = None,
     run_link = f' · <a href="{_e(run_url)}">CI run</a>' if run_url else ""
     return TEMPLATE.format(head=head, logo=_logo(), nav=nav, cards=cards, kinds=len(kinds), avail=n_avail,
                            axes=axes[0], axes_failed=axes[1] or '<p class="empty">No axes in this build.</p>',
-                           failed=failed,
+                           failed=failed, png_cards=png_cards, png_failed=png_failed, png_nav=png_nav,
                            fixtures=sum(len(v) for v in found.values()), version=_e(inv["lynceus_version"]),
                            built=built, commit=commit_link, run=run_link, repo=REPO, testgen=TESTGEN)
 
@@ -661,9 +795,17 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
         shutil.copytree(eval_dir, out / "eval", dirs_exist_ok=True)
         for g in (e for by_kind in gal.values() for es in by_kind.values() for e in es):
             g["overlay"] = overlay_files(g, out)
+    reports: dict = {}
+    for key, _, _ in STYLES:
+        f = eval_dir / "raster-extract" / f"raster-extract-{key}.json" if eval_dir else None
+        if f and f.is_file():
+            reports[key] = {"hist1d": json.loads(f.read_text())}  # hist1d only so far
+    rgal = raster_gallery(eval_dir)
+    for g in (e for by_kind in rgal.values() for es in by_kind.values() for e in es):
+        g["overlay"] = raster_overlay_files(g, out)
     raster = eval_dir / "raster-axes.json" if eval_dir else None
     axes = site_axes.section(out, json.loads(raster.read_text()) if raster and raster.is_file() else None)
-    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal, axes))
+    (out / "index.html").write_text(render(found, commit, run_url, evals, extracts, gal, axes, (reports, rgal)))
     (out / ".nojekyll").write_text("")
     return out / "index.html"
 
@@ -734,7 +876,7 @@ footer {{ border-top:1px solid var(--line); color:var(--muted); font-size:12px; 
 footer .inner {{ max-width:1240px; margin:0 auto; padding:16px 24px; }}
 .pair.cards {{ align-items:start; margin-top:10px; }}
 h3.subhead {{ margin:28px 0 4px; font-size:18px; border-bottom:1px solid var(--line); padding-bottom:4px; }}
-section#plots {{ margin-top:40px; }}
+section#plots, section#png {{ margin-top:40px; }}
 .noread {{ border:1px dashed var(--line); border-radius:6px; padding:10px 14px; font-size:13px; color:var(--muted); }}
 h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-weight:500; border-top:1px solid var(--line); padding-top:10px; }}
 </style>
@@ -746,7 +888,7 @@ h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-we
   <div>
     <h1>Extractor scoreboard</h1>
     <p>How well Lynceus reads axes (from vector and raster input) and which plot kinds it can
-       read back into numbers, scored on test figures whose numbers are known, drawn both by
+       read back into numbers, from vector files and from PNG, scored on test figures whose numbers are known, drawn both by
        matplotlib and by ROOT. Each kind also shows what the scene layer reads from a test
        figure's vector PDF, redrawn next to the figure's PNG; each category ends with the
        figures it failed on.</p>
@@ -757,18 +899,27 @@ h4.renderer {{ margin:18px 0 0; font-size:13px; font-family:var(--mono); font-we
 </div></div>
 <div class="layout">
 <nav><a class="navtitle" href="#axes">Axes</a><div class="navkinds"><a href="#axes">vector &amp; raster</a><a href="#axes-failed">failed</a></div>
-<a class="navtitle" href="#plots">Plots</a><div class="navkinds">{nav}<a href="#plots-failed">failed</a></div></nav>
+<a class="navtitle" href="#plots">Plots</a><div class="navkinds">{nav}<a href="#plots-failed">failed</a></div>
+<a class="navtitle" href="#png">Plots from PNG</a><div class="navkinds">{png_nav}<a href="#png-failed">failed</a></div></nav>
 <main><section id="axes"><div class="cathead"><h2>Axes</h2><span class="catcount">vector · raster</span></div>
 <p class="blurb">Before any data, Lynceus finds each frame and reads its axes: ticks, tick
 labels, scale and limits, and axis titles. Every extractor builds on this layout step, from a
-vector PDF or SVG and, so far for axes only, from a PNG. The figures are the committed test
+vector PDF or SVG and from a PNG. The figures are the committed test
 figures, generated with <a href="{testgen}">Perdix</a> (testing only).</p>{axes}
 <h3 class="subhead" id="axes-failed">Failed</h3>{axes_failed}</section>
 <section id="plots"><div class="cathead"><h2>Plots</h2><span class="catcount">{kinds} kinds</span></div>
 <p class="blurb">One extractor per plot kind and input type. Hover a figure pair for the
 style choices behind the test figure. Test figures are generated with
 <a href="{testgen}">Perdix</a>, which is used for testing only.</p>{cards}
-<h3 class="subhead" id="plots-failed">Failed</h3>{failed}</section></main>
+<h3 class="subhead" id="plots-failed">Failed</h3>{failed}</section>
+<section id="png"><div class="cathead"><h2>Plots from PNG</h2><span class="catcount">raster</span></div>
+<p class="blurb">The same plot kinds read from a PNG instead of a vector file: the image is
+turned into the same primitives (frame, ticks, labels, the drawn data with a reading uncertainty
+per value) and read by the same layout step and extractors. Each kind is scored per renderer on
+the PNG the plotting library saved and on the vector PDF re-rasterised at several resolutions,
+in pixels of the image. Kept apart from the vector scores, so each input path is developed and
+compared on its own; the path with the fewest errors is the one to take.</p>{png_cards}
+<h3 class="subhead" id="png-failed">Failed</h3>{png_failed}</section></main>
 </div>
 <footer><div class="inner">DAEDALUS · LYNCEUS — built {built} from {commit}{run}</div></footer>
 </body>

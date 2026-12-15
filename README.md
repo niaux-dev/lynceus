@@ -67,7 +67,7 @@ See [PLAN.md](PLAN.md) for the plan.
 | `crates/lynceus-cli` | the `lynceus` command |
 | `crates/lynceus-py`, `python/lynceus` | Python bindings (PyO3 + maturin) |
 | `tests/fixtures` | test figures with their known numbers (see [Testing](#testing)) |
-| `tools/build_site.py`, `tools/site_axes.py` | the GitHub Pages site (scoreboard: axes, plots, failed figures) |
+| `tools/build_site.py`, `tools/site_axes.py` | the GitHub Pages site (scoreboard: axes, plots, plots from PNG, failed figures) |
 
 ## Quick start
 
@@ -152,3 +152,9 @@ every tick, and at each labelled major tick the value the calibration gives ther
 the label it was read from. Each input's axes are a Mneme item without series (its locator places
 the frames). Figures whose axes are not read right from either input go to the Axes' Failed
 section; `eval/raster-axes.json` adds the CI raster scores (pdftoppm at 72-300 dpi).
+
+Plots read from PNG have their own category, "Plots from PNG", apart from the vector scores, so
+each input path is scored and developed on its own: per kind and renderer the pixel-based scores
+of `tools/eval_raster_extract.py` (native PNG and pdftoppm at 72-300 dpi), and the figures it keeps
+with `--gallery` (read from pdftoppm at 150 dpi by default), clean ones and a Failed section, with
+the overlay laid over the PNG that was read.

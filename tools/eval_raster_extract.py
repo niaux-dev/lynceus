@@ -23,6 +23,12 @@ down to a fraction of a pixel, not to the 1e-4 of the span the vector eval asks 
 
 Only the stairs modes (step, filled) are scored; points mode is counted, not scored (reading
 markers from PNG comes later).
+
+With --gallery DIR, a few figures read from one input (--gallery-src, pdftoppm@150 by default)
+are kept for the site's "Plots from PNG" category: the PNG Lynceus read, the generator's truth
+item and Lynceus's extracted item linked to it, both Mneme items (needs the `lynceus` and
+`mneme` Python packages). The first clean ones (read right, not flagged; one per drawing mode
+and y scale) and the first ones that failed or that the extractor flagged.
 """
 
 from __future__ import annotations
@@ -136,6 +142,40 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float) -> dict:
     return r
 
 
+def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) -> None:
+    """Keep one figure read from PNG for the site: the PNG, the truth item and the extracted
+    item linked to it ("compared_with"), and the score (result.json)."""
+    import shutil
+
+    import lynceus
+    import mneme
+
+    truth = json.loads((bundle / "truth.json").read_text())
+    fig = truth["figure"]
+    d = out / kind / f"{truth['seed']:06d}"
+    d.mkdir(parents=True, exist_ok=True)
+    shutil.copy(png, d / "source.png")
+    t_items = sorted((bundle / "mneme").glob(f"{fig['id']}.mneme.*"))
+    t_id = None
+    if t_items:
+        t = mneme.read(t_items[0])
+        mneme.write(t, d / "truth.mneme.json")
+        t_id = t.id
+    try:
+        lynceus.extract_item(d / "source.png", kind, confidentiality="open", out=d / "extracted.mneme.json")
+    except ValueError:
+        t_id = None
+    if t_id and (d / "extracted.mneme.json").is_file():
+        x = mneme.read(d / "extracted.mneme.json").link("compared_with", t_id, by="lynceus-eval")
+        mneme.write(x, d / "extracted.mneme.json")
+    axes = [f"{k} log" for k in ("x", "y") if result.get(f"{k}scale") == "log"] + [result["mode"]]
+    (d / "result.json").write_text(json.dumps({
+        **{k: result.get(k) for k in ("seed", "src", "ok", "flagged", "found", "count_ok", "axes_ok",
+                                      "bins", "n_got", "edge_px", "value_px")},
+        "extractor": "hist1d/stairs", "edge_tol_px": EDGE_PX, "value_tol_px": VALUE_PX,
+        "axes": axes}) + "\n")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--style", default="matplotlib", help="matplotlib or root (root needs PyROOT)")
@@ -144,11 +184,16 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--check", type=Path, help="thresholds JSON: exit 1 below them")
     ap.add_argument("--bundles", type=Path, help="read generated bundles from here instead of generating")
+    ap.add_argument("--gallery", type=Path, help="keep a few figures read from PNG here, for the site")
+    ap.add_argument("--gallery-src", default="pdftoppm@150", help="the input the gallery shows")
+    ap.add_argument("--gallery-n", type=int, default=3, help="clean figures (one per mode and y scale)")
+    ap.add_argument("--gallery-failed", type=int, default=2, help="figures failed or flagged")
     args = ap.parse_args(argv)
     dpis = [int(d) for d in args.dpi.split(",") if d]
     a, b = (int(x) for x in args.seeds.split("-"))
     rows = []
     skipped = defaultdict(int)
+    shown, n_clean, n_bad = set(), 0, 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for seed in range(a, b + 1):
@@ -178,8 +223,19 @@ def main(argv=None) -> int:
                 else:
                     ppt = png_width(path) / ext["page_size"][0] if ext else 1.0
                 r = score(ext, truth, spec, ppt)
-                rows.append({"seed": seed, "mode": mode, "yscale": spec["y"]["scale"],
-                             "xscale": spec["x"]["scale"], "src": src, **r})
+                row = {"seed": seed, "mode": mode, "yscale": spec["y"]["scale"],
+                       "xscale": spec["x"]["scale"], "src": src, **r}
+                rows.append(row)
+                if args.gallery and src == args.gallery_src:
+                    if r["ok"] and not r["flagged"]:
+                        key = (mode, row["yscale"])
+                        if n_clean < args.gallery_n and key not in shown:
+                            shown.add(key)
+                            n_clean += 1
+                            export_example(bundle, path, "hist1d", row, args.gallery)
+                    elif n_bad < args.gallery_failed:
+                        n_bad += 1
+                        export_example(bundle, path, "hist1d", row, args.gallery)
     agg = defaultdict(list)
     for r in rows:
         agg[r["src"]].append(r)
