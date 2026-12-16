@@ -741,5 +741,8 @@ fn bar(
     }
     let centre = if vertical { m.centre[1] } else { m.centre[0] };
     // a cap's middle read from a cap at the marker's edge may fall a little inside it
-    Some([lo.unwrap_or(centre).min(centre), hi.unwrap_or(centre).max(centre)])
+    Some([
+        lo.unwrap_or(centre).min(centre),
+        hi.unwrap_or(centre).max(centre),
+    ])
 }
