@@ -378,8 +378,8 @@ One PR each, in this order. `hist_stacked` first:
 - **Evaluation**: `tools/eval_raster_extract.py --kind markers` pairs series and points with
   the truth and scores centres (1 px) and bar ends (1.5 px); points under a legend box are left
   out. Few figures have every point right, so the share of points right is checked (CI,
-  `min_points_right`). First numbers (points right): matplotlib native 55 %, 100 dpi 45 %,
-  150 dpi 56 %, 300 dpi 33 %; ROOT native 35 %, 100 dpi 26 %, 150 dpi 53 %, 300 dpi 48 %.
+  `min_points_right`). First numbers (points right, CI): matplotlib native 54 %, 100 dpi 47 %,
+  150 dpi 57 %, 300 dpi 33 %; ROOT native 34 %, 100 dpi 27 %, 150 dpi 50 %, 300 dpi 46 %.
 - **Known gaps**: markers and bars hidden under another series (not readable; could be
   flagged); triangles drawn with an outline read about 0.3 of the outline width towards the tip
   (0.6 px at 150 dpi); small ROOT triangles; overlapping markers of one series; y axes not
