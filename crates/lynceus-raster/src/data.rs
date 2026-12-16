@@ -75,7 +75,7 @@ fn hue_dist(a: f32, b: f32) -> f32 {
 pub const MIN_CHROMA: f32 = 0.2;
 
 /// The region of a frame: its lines included (data drawn over the frame floor counts).
-fn region(g: &Gray, f: &PxFrame) -> [usize; 4] {
+pub(crate) fn region(g: &Gray, f: &PxFrame) -> [usize; 4] {
     [
         f.left.a0,
         f.top.a0,
@@ -85,7 +85,7 @@ fn region(g: &Gray, f: &PxFrame) -> [usize; 4] {
 }
 
 /// Background colour of a frame: the most common colour inside it (quantised).
-fn background(g: &Gray, r: [usize; 4]) -> [f32; 3] {
+pub(crate) fn background(g: &Gray, r: [usize; 4]) -> [f32; 3] {
     let mut counts = std::collections::BTreeMap::<[u8; 3], (usize, [f32; 3])>::new();
     for y in r[1]..=r[3] {
         for x in r[0]..=r[2] {
@@ -456,7 +456,7 @@ pub fn stairs(g: &Gray, f: &PxFrame) -> Vec<Stairs> {
     out
 }
 
-fn hex(c: [f32; 3]) -> String {
+pub(crate) fn hex(c: [f32; 3]) -> String {
     let b = c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
     format!("#{:02x}{:02x}{:02x}", b[0], b[1], b[2])
 }
@@ -782,7 +782,7 @@ fn trace(c: &mut Cover, f: &PxFrame, ink: [f32; 3]) -> Option<Stairs> {
 
 /// Fit sorted positions to an equal-width grid `a + b·k`: returns (a, b, largest residual),
 /// or None if they do not form one (fewer than three, or two on the same grid point).
-fn grid_fit(xs: &[f64]) -> Option<(f64, f64, f64)> {
+pub(crate) fn grid_fit(xs: &[f64]) -> Option<(f64, f64, f64)> {
     if xs.len() < 3 {
         return None;
     }

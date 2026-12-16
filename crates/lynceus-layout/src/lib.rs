@@ -1203,7 +1203,7 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
         Some((_, _, gr)) => gr < lr,
         None => false,
     };
-    let (scale, (mut offset, mut slope, mut res)) = if choose_log {
+    let (mut scale, (mut offset, mut slope, mut res)) = if choose_log {
         (Scale::Log, log.unwrap())
     } else {
         (Scale::Linear, (lo, ls, lr))
@@ -1213,7 +1213,6 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
     // value): a fit off by more than a tenth of the label spacing means a label was misread
     // (raster input). With four labels or more, the one label whose removal leaves an even
     // sequence is dropped; otherwise there is no calibration.
-    let t = |v: f64| if scale == Scale::Log { v.log10() } else { v };
     let mut pos: Vec<f64> = pts.iter().map(|p| p.1).collect();
     pos.sort_by(f64::total_cmp);
     let mut gaps: Vec<f64> = pos
@@ -1227,20 +1226,33 @@ fn calibrate(ticks: &[Tick], texts: &[TextRun]) -> Option<Calibration> {
         if pts.len() < 4 {
             return None;
         }
-        let best = (0..pts.len())
-            .map(|skip| {
-                let rest: Vec<(f64, f64)> = pts
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i != skip)
-                    .map(|(_, p)| (t(p.0), p.1))
-                    .collect();
-                fit(&rest)
+        // in either scale: the misread label may have decided the scale (a "3" among
+        // 1, 10, 100 fits a line better than a log)
+        let scales: &[Scale] = if pts.iter().all(|p| p.0 > 0.0) {
+            &[Scale::Linear, Scale::Log]
+        } else {
+            &[Scale::Linear]
+        };
+        let pts = &pts;
+        let (sc, best) = scales
+            .iter()
+            .flat_map(|sc| {
+                let t = |v: f64| if *sc == Scale::Log { v.log10() } else { v };
+                (0..pts.len()).map(move |skip| {
+                    let rest: Vec<(f64, f64)> = pts
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| *i != skip)
+                        .map(|(_, p)| (t(p.0), p.1))
+                        .collect();
+                    (*sc, fit(&rest))
+                })
             })
-            .min_by(|a, b| a.2.total_cmp(&b.2))?;
+            .min_by(|a, b| a.1.2.total_cmp(&b.1.2))?;
         if best.2 > tol {
             return None;
         }
+        scale = sc;
         (offset, slope, res) = best;
         n -= 1;
     }

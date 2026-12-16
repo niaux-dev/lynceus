@@ -7,12 +7,12 @@
 //! way the upper outline of each colour is a cumulative sum; sorted from low to high, the
 //! differences of consecutive outlines are the components' own counts.
 
-use crate::bins::{Step, bin_heights, stairs, stairs_grid, straight_vertices};
+use crate::bins::{GRID_TOL, Step, bin_heights, stairs, stairs_grid_tol, straight_vertices};
 use crate::hist1d::{baseline, ranges, x_span};
 use crate::shapes::hidden;
 use crate::{
-    Bin, ExtractError, Extraction, Extractor, Found, Mapper, Read, frame_panels, group_by,
-    round_sig,
+    Bin, BinReadErr, ExtractError, Extraction, Extractor, Found, Mapper, Read, frame_panels,
+    group_by, round_sig,
 };
 use lynceus_layout::{Frame, Layout, Scale, Style};
 use lynceus_scene::{Primitive, Scene};
@@ -60,7 +60,20 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .copied()
         .filter(|z| filled(*z) && is_stairs(*z))
         .collect();
-    let gone = hidden(scene, &areas);
+    // read from a raster: the areas carry their reading uncertainty (page points)
+    let sigma = areas
+        .iter()
+        .filter_map(|z| match prim(*z) {
+            Primitive::Path { sigma, .. } => *sigma,
+            _ => None,
+        })
+        .reduce(|a, b| [a[0].max(b[0]), a[1].max(b[1])]);
+    // a component too small to see has the same outline as the one below it: keep both
+    let gone = if sigma.is_some() {
+        Default::default()
+    } else {
+        hidden(scene, &areas)
+    };
     let groups = group_by(&areas, |z| {
         if gone.contains(&z) {
             return None;
@@ -87,7 +100,13 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
     };
     let all_parts: Vec<Vec<Step>> = groups.iter().flat_map(|(_, zs)| parts_of(zs)).collect();
     // equal or variable bins, from all components' outlines together
-    let grid = stairs_grid(xs, &all_parts, baseline(map), log_y.then(|| x_span(map)));
+    let grid = stairs_grid_tol(
+        xs,
+        &all_parts,
+        baseline(map),
+        (log_y || sigma.is_some()).then(|| x_span(map)),
+        sigma.map_or(GRID_TOL, |s| (3.0 * s[0]).max(GRID_TOL)),
+    );
     let edges = grid.edges;
     // per colour: the top of its areas in each bin (page y), and whether it is exact
     let mut tops: Vec<Outline> = groups
@@ -123,6 +142,12 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     approx.push(i);
                 }
                 let value = round_sig(top - below[i]);
+                // a value between two boundaries, each read to σ
+                let read_err = sigma.map(|[sx, sy]| BinReadErr {
+                    lo: map.x_sigma(e[0], sx),
+                    hi: map.x_sigma(e[1], sx),
+                    value: h[i].map_or(0.0, |(y, _)| map.y_sigma(y, sy * std::f64::consts::SQRT_2)),
+                });
                 below[i] = top;
                 Bin {
                     lo: map.x_value(e[0]),
@@ -130,7 +155,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     value,
                     err: None,
                     approx: !exact,
-                    read_err: None,
+                    read_err,
                 }
             })
             .collect();

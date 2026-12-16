@@ -330,6 +330,35 @@ pixel columns, so a fraction of a pixel is reachable. Its axes were already read
   develop each input path systematically, and in the end the path with the fewest errors is the
   one to take. Every further raster extractor adds its kind there.
 
+## 7d. Next kinds from PNG: hist_stacked, markers, line (Andi, 2026-12-16)
+
+One PR each, in this order. `hist_stacked` first:
+
+- **Stack reader** (`lynceus-raster::stack`, tried before the stairs tracer): flat fill colours
+  are exact colours with solid interiors (not the background, which is read under the frame
+  top, not black or grey, not a blend of the background with another fill such as a
+  translucent legend box). Each column is walked from the floor up to the background: the
+  lowest run of each colour, dark outline rows, blend rows. The stacking order is the one most
+  columns agree with; a colour seen only in the legend is put where its legend row says.
+  Per column, every component's cumulative top: the centre of an outline between colours, else
+  the 1-D unmix of the blend rows (thin bands under a pixel). Runs of columns with the same
+  profile are bins; edges lie in the middle of an outline riser or where each boundary crosses
+  half its step. Columns of a tick on the floor, ticks and risers about a frame line wide, and
+  runs split by a minor tick are not bins. Equal bins: a grid through the edges (a coarser grid
+  wins over a sub-multiple that leaves grid points without an edge; from frame side to frame
+  side when every edge fits, as ROOT snaps bins to its own pixels), applied as for hist1d.
+  Output: one filled stairs path per component, bottom first, with `sigma`, read by the
+  unchanged `hist_stacked/stairs`. A frame with fewer than two components of some height is
+  left to the stairs tracer (a hist1d filled in one colour with an edge in another).
+- **Evaluation**: `tools/eval_raster_extract.py --kind hist_stacked` scores each component's
+  cumulative top (edges 1 px, tops 1.5 px). First numbers (right): matplotlib native 40 %,
+  100 dpi 41 %, 150 dpi 58 %, 300 dpi 30 %; ROOT native 29 %, 100 dpi 13 %, 150 dpi 26 %,
+  300 dpi 3 %. CI checks `tests/eval/raster-extract-hist_stacked-thresholds.json`.
+- **Known gaps**: ROOT strokes each fill in its own colour, which lifts every top by about
+  half a line width (~1.3 px at 300 dpi), past the tolerance at high resolution; ROOT frames
+  not found at all (18 of 100 at 150 dpi, an axes issue); bands of a pixel or less over many
+  components; a legend over the stack.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,
