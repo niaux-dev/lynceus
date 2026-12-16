@@ -437,11 +437,15 @@ def failure(res: dict) -> str:
 def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
-        return "nothing read (no histogram found in the frame)"
+        what = "markers" if res.get("extractor") == "markers/errorbar" else "histogram"
+        return f"nothing read (no {what} found in the frame)"
+    pts = res.get("extractor") == "markers/errorbar"
     if res.get("series") and res.get("series_got") != res.get("series"):
-        out.append(f"{res.get('series_got')} components read, {res.get('series')} drawn")
+        what = "series" if pts else "components"
+        out.append(f"{res.get('series_got')} {what} read, {res.get('series')} drawn")
     elif not res.get("count_ok"):
-        out.append(f"{res.get('n_got')} bins read, {res.get('bins')} drawn")
+        what = "points" if pts else "bins"
+        out.append(f"{res.get('n_got')} {what} read, {res.get('bins')} drawn")
     if not res.get("axes_ok"):
         out.append("axis limits off by more than 0.5 % of the span")
     if res.get("count_ok"):
@@ -449,9 +453,11 @@ def _raster_failure(res: dict) -> str:
             out.append("a value read at the floor of a log axis")
         else:
             if res["edge_px"] > res["edge_tol_px"]:
-                out.append(f"bin edges off by up to {res['edge_px']:.1f} px")
+                what = "point centres" if pts else "bin edges"
+                out.append(f"{what} off by up to {res['edge_px']:.1f} px")
             if res["value_px"] > res["value_tol_px"]:
-                out.append(f"values off by up to {res['value_px']:.1f} px")
+                what = "error bar ends" if pts else "values"
+                out.append(f"{what} off by up to {res['value_px']:.1f} px")
     if res.get("flagged"):
         out.append("flagged approximate by the extractor itself")
     return "; ".join(out) or "differs from the truth"
@@ -498,6 +504,8 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
+    if rep.get("kind") == "markers":
+        return _raster_points_table(rep)
     if rep.get("kind", "hist1d") == "hist_stacked":
         drawn = "drawn as flat fills, outlined or not"
         right = "the number of components and bins, every edge within"
@@ -525,6 +533,32 @@ def _raster_table(rep: dict) -> str:
     ref = sm.get("vector")
     tail = (f'<p class="evalhead">Same figures from the vector PDF: {ref["right"]} of {ref["n"]} right.</p>'
             if ref else "")
+    return head + f'<table class="eval">{hs}{rows}</table>' + tail
+
+
+def _raster_points_table(rep: dict) -> str:
+    """Markers read from PNG: figures and points right per input."""
+    sm = rep["summary"]
+    a, b = rep.get("seeds", ["?", "?"])
+    head = (f'<p class="evalhead">Points with error bars read from PNG on test figures {a}-{b}, filled or '
+            f'open markers. A point is right when its centre lies within {rep.get("point_px", 1)} px and '
+            f'each error bar end within {rep.get("value_px", 1.5)} px of the truth; a figure is right when '
+            'every point is. Points under a legend are left out.</p>')
+    hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+          "<th>point count right</th><th>worst bar end median / p95 (px)</th><th>flagged</th></tr>")
+    rows = ""
+    for src, v in sm.items():
+        if src == "vector":
+            continue
+        cls = "ok" if v["right"] == v["n"] else "bad"
+        pr = f'{v["points_right"]} of {v["points"]} ({v["points_right"] / max(v["points"], 1):.0%})'
+        rows += (f'<tr><th>{_e(src)}</th><td>{v["n"]}</td><td class="{cls}">{v["right"]} ({v["rate"]:.0%})</td>'
+                 f'<td>{v["right_given_axes"]}/{v["axes_right"]}</td><td>{pr}</td><td>{v["bins_found"]}</td>'
+                 f'<td class="num">{v["value_px_median"]:.2f} / {v["value_px_p95"]:.2f}</td>'
+                 f'<td>{v["flagged"]}</td></tr>')
+    ref = sm.get("vector")
+    tail = (f'<p class="evalhead">Same figures from the vector PDF: {ref["right"]} of {ref["n"]} right, '
+            f'{ref["points_right"]} of {ref["points"]} points.</p>' if ref else "")
     return head + f'<table class="eval">{hs}{rows}</table>' + tail
 
 
@@ -715,7 +749,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:

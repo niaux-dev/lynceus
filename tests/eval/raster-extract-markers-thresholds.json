@@ -1,0 +1,21 @@
+{
+  "_doc": "markers test figures (filled or open markers with error bars; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind markers --check. A point is right when its centre lies within 1 px and each error bar end within 1.5 px of the truth; a figure is right when every point is, which few are yet (dense series overlap: markers and bars hidden under another series cannot be read), so the share of points read right is checked (min_points_right), set ~0.03 below the share measured in CI (pdftoppm and font versions differ), and figures only from the vector PDF. 72 dpi is reported, not checked.",
+  "min_right": {
+    "matplotlib": {"vector": 1.0},
+    "root": {"vector": 0.97}
+  },
+  "min_points_right": {
+    "matplotlib": {
+      "native": 0.5,
+      "pdftoppm@100": 0.4,
+      "pdftoppm@150": 0.5,
+      "pdftoppm@300": 0.28
+    },
+    "root": {
+      "native": 0.3,
+      "pdftoppm@100": 0.21,
+      "pdftoppm@150": 0.48,
+      "pdftoppm@300": 0.43
+    }
+  }
+}

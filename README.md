@@ -37,8 +37,9 @@ See [PLAN.md](PLAN.md) for the plan.
   reading uncertainty (`read_err`, 1σ in data units). Stacked histograms drawn as flat fills
   (outlined or not) are read too: the fill colours, their stacking order and each component's
   cumulative top per bin become one filled stairs path per component, read by
-  `hist_stacked/stairs`. Axis titles, legend labels and the other plot kinds are not read from
-  PNG yet.
+  `hist_stacked/stairs`. Markers with error bars become small marker boxes and bar segments
+  through their centres, read by `markers/errorbar` (the marker shapes are not told apart).
+  Axis titles, legend labels and the other plot kinds are not read from PNG yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
@@ -63,7 +64,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
-| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills |
+| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -142,6 +143,12 @@ python tools/eval_raster_extract.py --style root --seeds 1-100 --out eval/raster
 hist_stacked data from PNG the same way (`--kind hist_stacked`): right number of components and
 bins, edges within 1 px and every cumulative top within 1.5 px, checked against
 `tests/eval/raster-extract-hist_stacked-thresholds.json`.
+
+markers data from PNG (`--kind markers`): a point is right when its centre lies within 1 px and
+each error bar end within 1.5 px of the truth; points under a legend are left out. Few figures
+have every point right yet (dense series hide each other's markers and bars), so CI checks the
+share of points read right (`min_points_right` in
+`tests/eval/raster-extract-markers-thresholds.json`).
 
 `--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
 two more with log axes or non-equal bins the first ones do not show (`--gallery-axes`), and the

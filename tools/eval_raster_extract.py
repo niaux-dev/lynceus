@@ -1,6 +1,6 @@
 """Raster data evaluation (testing only): read hist1d (or, with --kind hist_stacked, stacked
-histogram) data from PNG renderings of the test figures and score them against the truth saved
-with them, in pixels.
+histogram; with --kind markers, points with error bars) data from PNG renderings of the test
+figures and score them against the truth saved with them, in pixels.
 
 Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt), as
 for tools/eval_extract.py. Inputs per figure: the PNG the plotting library wrote itself
@@ -25,6 +25,12 @@ down to a fraction of a pixel, not to the 1e-4 of the span the vector eval asks 
 hist1d: only the stairs modes (step, filled) are scored; points mode is counted, not scored
 (reading markers from PNG comes later). hist_stacked: every figure (outlined or flat fills);
 each component's cumulative top is scored as a hist1d, and the number of components must match.
+markers: every figure (filled or open markers); series are paired with the truth's by the
+pairing of least centre distance, each truth point with the nearest point read within 3 px. A
+point is right when its centre lies within POINT_PX and each error bar end within VALUE_PX of
+the truth (a bar the truth has inside the marker may be missing); a figure is right when every
+point is. Points under a legend box are left out on both sides (a legend may hide them). The
+share of points read right is reported too and can be checked (`min_points_right`).
 
 With --gallery DIR, a few figures read from one input (--gallery-src, pdftoppm@150 by default)
 are kept for the site's "Plots from PNG" category: the PNG Lynceus read, the generator's truth
@@ -64,15 +70,190 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked")
+KINDS = ("hist1d", "hist_stacked", "markers")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
-MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat")}
+MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open")}
+# markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
+POINT_PX = 1.0
 
 
 def mode_of(kind: str, choices: dict) -> str | None:
     if kind == "hist_stacked":
         return "outlined" if choices.get("outline") else "flat"
+    if kind == "markers":
+        return "open" if choices.get("open_markers") else "filled"
     return choices.get("mode")
+
+
+def read_truth(bundle: Path, fig: dict, kind: str):
+    """The truth data of a figure: JSON for histograms, the CSV table of points for markers
+    (as tools/eval_extract.py reads it)."""
+    if kind != "markers":
+        return json.loads((bundle / fig["data"]).read_text())
+    import csv
+
+    def num(v):
+        return float(v) if v not in ("", None) else math.nan
+
+    with open(bundle / fig["data"], newline="") as f:
+        rows = list(csv.DictReader(f))
+    names = [c for c in rows[0] if c not in ("x", "xerr") and ":" not in c]
+    out = []
+    for n in names:
+        pts = []
+        for r in rows:
+            q = {"x": num(r["x"]), "y": num(r[n])}
+            if f"{n}:yerr" in r:
+                q["yerr"] = num(r[f"{n}:yerr"])
+            if "xerr" in r:
+                q["xerr"] = num(r["xerr"])
+            if not math.isnan(q["y"]):
+                pts.append(q)
+        out.append(pts)
+    return out
+
+
+def legend_boxes(pdf: Path) -> list[list[float]]:
+    """Boxes (page points, y up) of the legends the vector figure draws, from its layout:
+    points under them cannot be seen in a PNG (an opaque legend hides them, a translucent one
+    all but hides them)."""
+    lay = subprocess.run([str(CLI), "layout", str(pdf)], capture_output=True, text=True)
+    scn = subprocess.run([str(CLI), "scene", str(pdf)], capture_output=True, text=True)
+    if lay.returncode != 0 or scn.returncode != 0:
+        return []
+    prims = json.loads(scn.stdout)["primitives"]
+    out = []
+    for lg in json.loads(lay.stdout).get("legends", []):
+        z = lg.get("box_z")
+        if z is not None and z < len(prims) and prims[z].get("bbox"):
+            out.append(prims[z]["bbox"])
+    return out
+
+
+def under_legend(spec: dict, vec: dict | None, boxes: list):
+    """Whether a point (data units) lies under a legend box, placed on the page with the
+    vector figure's own panel box; None if there is no legend."""
+    if not boxes or not vec:
+        return None
+    panels = [p for p in vec.get("panels", []) if p.get("bbox")]
+    if not panels:
+        return None
+    bb = panels[0]["bbox"]
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+
+    def page(q):
+        u = bb[0] + (tx(q["x"]) - tx(xl[0])) / (tx(xl[1]) - tx(xl[0])) * (bb[2] - bb[0])
+        v = bb[1] + (ty(q["y"]) - ty(yl[0])) / (ty(yl[1]) - ty(yl[0])) * (bb[3] - bb[1])
+        return u, v
+
+    def hidden(q):
+        u, v = page(q)
+        return any(b[0] <= u <= b[2] and b[1] <= v <= b[3] for b in boxes)
+
+    return hidden
+
+
+def score_markers(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """Every truth series matched to one read series (the pairing with the smallest mean
+    distance): the same number of points, every centre within POINT_PX and every error bar
+    end within VALUE_PX of the truth. A bar not read is right if its truth end lies inside the
+    marker (hidden by it). Points under a legend (`hidden`) are left out on both sides."""
+    import itertools
+
+    if hidden:
+        truth = [[q for q in t if not hidden(q)] for t in truth]
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": sum(len(t) for t in truth), "flagged": False, "ok": False,
+         "series": len(truth), "series_got": 0, "pts": sum(len(t) for t in truth), "pts_ok": 0}
+    if not ext:
+        return r
+    panels = [p for p in ext["panels"] if p["series"] and p["series"][0].get("points")]
+    if not panels:
+        return r
+    p = panels[0]
+    r["found"] = True
+    r["series_got"] = len(p["series"])
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], spec["x"]["lim"], xs) < LIM_OK
+                    and lim_err(p["y"]["lim"], spec["y"]["lim"], ys) < LIM_OK)
+    if len(p["series"]) != len(truth):
+        return r
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+    x_px = (bb[2] - bb[0]) * px_per_pt / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = (bb[3] - bb[1]) * px_per_pt / abs(ty(yl[1]) - ty(yl[0]))
+
+    def dist(t, g):
+        if not g:
+            return math.inf
+        return sum(min(math.hypot((tx(a["x"]) - tx(b["x"])) * x_px, (ty(a["y"]) - ty(b["y"])) * y_px)
+                       for b in g) for a in t) / max(len(t), 1)
+
+    got = [[q for q in s["points"] if not (hidden and hidden(q))] for s in p["series"]]
+    best = min(itertools.permutations(range(len(got))),
+               key=lambda perm: sum(dist(t, got[i]) for t, i in zip(truth, perm)))
+    pos_err, bar_err = 0.0, 0.0
+    counts_ok = True
+    n_ok = 0
+    for t, i in zip(truth, best):
+        g = got[i]
+        if len(g) != len(t):
+            counts_ok = False
+        size = (p["series"][i].get("style") or {}).get("marker") or ""
+        try:
+            mw, mh = (float(v) for v in size.split(":")[1].split("x"))
+        except (IndexError, ValueError):
+            mw = mh = 0.0
+        half = {"x": 0.5 * mw * px_per_pt + 1.0, "y": 0.5 * mh * px_per_pt + 1.0}
+        free = list(g)
+        for a in t:
+            # the nearest read point within 3 px
+            d = [math.hypot((tx(a["x"]) - tx(b["x"])) * x_px, (ty(a["y"]) - ty(b["y"])) * y_px) for b in free]
+            if not d or min(d) > 3.0:
+                pos_err = math.inf
+                continue
+            b = free.pop(d.index(min(d)))
+            pe = max(abs(tx(a["x"]) - tx(b["x"])) * x_px, abs(ty(a["y"]) - ty(b["y"])) * y_px)
+            be = 0.0
+            for ax, tf, scale in (("y", ty, y_px), ("x", tx, x_px)):
+                e = a.get(f"{ax}err")
+                if e is None or math.isnan(e):
+                    continue
+                c = a[ax]
+                ends = [(tf(c - e) - tf(c)) * scale, (tf(c + e) - tf(c)) * scale]
+                ge = b.get(f"{ax}err")
+                if ge is None:
+                    # not read: right if the bar lies inside the marker
+                    fin = [abs(v) for v in ends if math.isfinite(v)]
+                    be = max(be, max(0.0, max(fin) - half[ax]) if fin else 0.0)
+                    continue
+                gc = b[ax]
+                gends = [(tf(gc - ge[0]) - tf(gc)) * scale, (tf(gc + ge[1]) - tf(gc)) * scale]
+                for w, h in zip(ends, gends):
+                    if math.isfinite(w) and math.isfinite(h):
+                        # within the marker either way: hidden
+                        if abs(w) <= half[ax] and abs(h) <= half[ax]:
+                            continue
+                        be = max(be, abs(w - h))
+                    elif math.isfinite(w) != math.isfinite(h):
+                        be = math.inf
+            pos_err, bar_err = max(pos_err, pe), max(bar_err, be)
+            n_ok += pe <= POINT_PX and be <= VALUE_PX
+        if any(q.get("err_partial") for q in g):
+            r["flagged"] = True
+    r["pts"], r["pts_ok"] = sum(len(t) for t in truth), n_ok
+    r["n_got"] = sum(len(g) for g in got)
+    if not counts_ok:
+        return r
+    r["count_ok"] = True
+    r["edge_px"] = round(pos_err, 3) if math.isfinite(pos_err) else None
+    r["value_px"] = round(bar_err, 3) if math.isfinite(bar_err) else None
+    r["ok"] = math.isfinite(pos_err) and math.isfinite(bar_err) and pos_err <= POINT_PX and bar_err <= VALUE_PX
+    return r
 
 
 def out_name(kind: str, style: str) -> str:
@@ -117,9 +298,12 @@ def stacked(series: list) -> list[list[dict]]:
     return out
 
 
-def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str = "hist1d") -> dict:
+def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str = "hist1d",
+          hidden=None) -> dict:
     """hist1d: one series against truth edges/counts. hist_stacked: every component's
     cumulative outline against the truth's (components bottom first), same tolerances."""
+    if kind == "markers":
+        return score_markers(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -231,8 +415,10 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
     axes = [f"{k} log" for k in ("x", "y") if result.get(f"{k}scale") == "log"] + [result["mode"]]
     (d / "result.json").write_text(json.dumps({
         **{k: result.get(k) for k in ("seed", "src", "ok", "flagged", "found", "count_ok", "axes_ok",
-                                      "bins", "n_got", "edge_px", "value_px", "series", "series_got")},
-        "extractor": f"{kind}/stairs", "edge_tol_px": EDGE_PX, "value_tol_px": VALUE_PX,
+                                      "bins", "n_got", "edge_px", "value_px", "series", "series_got",
+                                      "pts", "pts_ok")},
+        "extractor": "markers/errorbar" if kind == "markers" else f"{kind}/stairs",
+        "edge_tol_px": POINT_PX if kind == "markers" else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
 
@@ -270,20 +456,25 @@ def main(argv=None) -> int:
                 skipped[mode] += 1
                 continue
             spec = json.loads((bundle / fig["spec"]).read_text())
-            truth = json.loads((bundle / fig["data"]).read_text())
+            truth = read_truth(bundle, fig, args.kind)
             pdf = bundle / fig["files"]["vector"]
             inputs = [("vector", pdf), ("native", bundle / fig["files"]["raster"])]
             for d in dpis:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
+            boxes = legend_boxes(pdf) if args.kind == "markers" else []
+            hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
+                if args.kind == "markers" and src == "vector":
+                    hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
                 else:
                     ppt = png_width(path) / ext["page_size"][0] if ext else 1.0
-                r = score(ext, truth, spec, ppt, args.kind)
+                # points under a legend are not scored from PNG (the vector figure scores all)
+                r = score(ext, truth, spec, ppt, args.kind, None if src == "vector" else hidden)
                 row = {"seed": seed, "mode": mode, "yscale": spec["y"]["scale"],
                        "xscale": spec["x"]["scale"], "src": src, **r}
                 rows.append(row)
@@ -322,25 +513,38 @@ def main(argv=None) -> int:
         cov = sum(r["covered"] for r in rs if r["count_ok"]) / nb if nb else math.nan
         flagged = sum(r["flagged"] for r in rs)
         lo, hi = wilson(ok, n)
+        pts = sum(r.get("pts", 0) for r in rs)
+        pts_ok = sum(r.get("pts_ok", 0) for r in rs)
         summary[src] = {"n": n, "right": ok, "rate": round(ok / n, 4), "wilson": [lo, hi],
+                        "points": pts, "points_right": pts_ok,
+                        "points_rate": round(pts_ok / pts, 4) if pts else None,
                         "axes_right": len(ax), "right_given_axes": ok_ax, "bins_found": cnt,
                         "value_px_median": med, "value_px_p95": p95,
                         "coverage_2sigma": None if math.isnan(cov) else round(cov, 4), "flagged": flagged}
         cov_s = "-" if src == "vector" or math.isnan(cov) else f"{cov:.0%}"
         lines.append(f"| {src} | {n} | {ok} ({ok / n:.0%}) | {ok_ax}/{len(ax)} | {cnt} | "
                      f"{med:.2f} / {p95:.2f} | {cov_s} | {flagged} |")
+    if args.kind == "markers":
+        lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
+        lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
+                  for src, s in summary.items()]
     md = "\n".join(lines) + "\n"
     print(md)
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / f"{out_name(args.kind, args.style)}.json").write_text(json.dumps(
-            {"schema": SCHEMA, "kind": args.kind, "style": args.style, "seeds": [a, b], "edge_px": EDGE_PX, "value_px": VALUE_PX,
+            {"schema": SCHEMA, "kind": args.kind, "style": args.style, "seeds": [a, b], "edge_px": EDGE_PX, "value_px": VALUE_PX, "point_px": POINT_PX,
              "skipped_modes": dict(skipped), "summary": summary, "rows": rows}, indent=1) + "\n")
         (args.out / f"{out_name(args.kind, args.style)}.md").write_text(md)
     if args.check:
-        want = json.loads(args.check.read_text())["min_right"].get(args.style, {})
+        th = json.loads(args.check.read_text())
+        want = th.get("min_right", {}).get(args.style, {})
         bad = [f"{src}: {s['rate']:.2f} < {want[src]}" for src, s in summary.items()
                if src in want and s["rate"] < want[src]]
+        # markers: also the share of points read right, over all figures
+        want_pts = th.get("min_points_right", {}).get(args.style, {})
+        bad += [f"{src} points: {s['points_rate']:.2f} < {want_pts[src]}" for src, s in summary.items()
+                if src in want_pts and s["points_rate"] < want_pts[src]]
         for x in bad:
             print("BELOW THRESHOLD:", x, file=sys.stderr)
         if bad:
