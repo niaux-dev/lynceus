@@ -165,6 +165,19 @@
                 "$ref": "#/$defs/Seg"
               }
             },
+            "sigma": {
+              "description": "1σ uncertainty of the vertex positions [x, y] in page points, where the geometry was\nmeasured rather than given (raster input); None for vector input.",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number",
+                "format": "double"
+              },
+              "maxItems": 2,
+              "minItems": 2
+            },
             "stroke": {
               "anyOf": [
                 {

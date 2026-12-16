@@ -197,6 +197,19 @@ pub struct Bin {
     /// of nearly equal height); off by at most a fraction of a point on the page.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub approx: bool,
+    /// Reading uncertainty (1σ, data units) where the drawing was measured, not given (raster
+    /// input): how precisely the picture pins the value and the edges down. Apart from `err`,
+    /// which is an error bar drawn in the figure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_err: Option<BinReadErr>,
+}
+
+/// Reading uncertainty of a bin (1σ, data units).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BinReadErr {
+    pub lo: f64,
+    pub hi: f64,
+    pub value: f64,
 }
 
 /// One data point.
@@ -352,6 +365,20 @@ impl Mapper {
             return 0.0;
         }
         round_sig(self.y.value(py))
+    }
+
+    /// 1σ in data units of a page x known to `sigma` points.
+    pub fn x_sigma(&self, px: f64, sigma: f64) -> f64 {
+        round_sig(0.5 * (self.x.value(px + sigma) - self.x.value(px - sigma)).abs())
+    }
+
+    /// 1σ in data units of a page y known to `sigma` points; 0 where the height reads as 0
+    /// on a log axis (below or on its floor).
+    pub fn y_sigma(&self, py: f64, sigma: f64) -> f64 {
+        if self.y_value(py) == 0.0 && self.y.scale == Scale::Log {
+            return 0.0;
+        }
+        round_sig(0.5 * (self.y.value(py + sigma) - self.y.value(py - sigma)).abs())
     }
 
     /// Data distance below/above `p` of the page interval [y0, y1] around it.

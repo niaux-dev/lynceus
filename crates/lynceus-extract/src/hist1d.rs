@@ -10,16 +10,17 @@
 //! stretch is one bin flagged approximate.
 
 use crate::bins::{
-    Grid, Step, bin_heights, centres_grid, complete_grid, stairs, stairs_grid, straight_vertices,
-    unique_sorted,
+    GRID_TOL, Grid, Step, bin_heights, centres_grid, complete_grid, stairs, stairs_grid_tol,
+    straight_vertices, unique_sorted,
 };
 use crate::errorbars::{error_bars, partial};
 use crate::shapes::{colour, marker};
 use crate::{
-    Bin, ExtractError, Extraction, Extractor, Found, Mapper, Point, Read, frame_panels, group_by,
+    Bin, BinReadErr, ExtractError, Extraction, Extractor, Found, Mapper, Point, Read, frame_panels,
+    group_by,
 };
 use lynceus_layout::{Frame, Layout, Scale};
-use lynceus_scene::Scene;
+use lynceus_scene::{Primitive, Scene};
 
 /// "hist1d/stairs": step outline and/or filled stairs area per histogram.
 pub struct Stairs;
@@ -95,9 +96,24 @@ pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 parts.push((simplified, v.len(), st));
             }
             parts.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+            // measured geometry (raster input): the largest vertex uncertainty of the parts
+            let sigma = zs
+                .iter()
+                .filter_map(|z| match &scene.primitives[*z] {
+                    Primitive::Path { sigma, .. } => *sigma,
+                    _ => None,
+                })
+                .reduce(|a, b| [a[0].max(b[0]), a[1].max(b[1])]);
             let steps: Vec<Vec<Step>> = parts.into_iter().map(|p| p.2).collect();
-            // undrawn empty bins only exist where zero cannot be drawn (log y)
-            let grid = stairs_grid(xs, &steps, baseline(map), log_y.then(|| x_span(map)));
+            // undrawn empty bins only exist where zero cannot be drawn (log y), or, in a
+            // picture (raster input), behind the frame line on its floor
+            let grid = stairs_grid_tol(
+                xs,
+                &steps,
+                baseline(map),
+                (log_y || sigma.is_some()).then(|| x_span(map)),
+                sigma.map_or(GRID_TOL, |s| (3.0 * s[0]).max(GRID_TOL)),
+            );
             let edges = grid.edges;
             let hs = bin_heights(&edges, &steps);
             let merged: Vec<usize> = hs
@@ -131,6 +147,11 @@ pub fn read_stairs(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                     value: h.map_or(0.0, |(y, _)| map.y_value(y)),
                     err: None,
                     approx: *g || h.is_some_and(|(_, exact)| !exact),
+                    read_err: sigma.map(|[sx, sy]| BinReadErr {
+                        lo: map.x_sigma(e[0], sx),
+                        hi: map.x_sigma(e[1], sx),
+                        value: h.map_or(0.0, |(y, _)| map.y_sigma(y, sy)),
+                    }),
                 })
                 .collect();
             Found {
@@ -177,6 +198,7 @@ fn read_points(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 value: 0.0,
                 err: None,
                 approx: *g,
+                read_err: None,
             })
             .collect();
         let mut points = Vec::new();

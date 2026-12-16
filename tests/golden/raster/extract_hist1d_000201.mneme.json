@@ -1,0 +1,135 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-12T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor hist1d/stairs; measured from a raster image: reading uncertainty (1 sigma) up to 8.033e-2 in y and 2.294e0 in the bin edges",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "png",
+         "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 44.628229,
+                 43.66443,
+                 412.283222,
+                 204.942828
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   1.000846238,
+                   999.053351644
+                 ],
+                 "scale": "log"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.0271239336089,
+                   99.878404227
+                 ],
+                 "scale": "linear"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             431.964291,
+             215.982145
+           ]
+         },
+         "page": 0,
+         "sha256": "sha256:c516f9e74f74035127b5250e4eb47c7cd35f24ed136cb5d55287501dcd8ad7f0"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:2cae2c5c2f85a8e4ab62ad32e8cf4f48e53f88caf71ca123f606697ef32cf822",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-12T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:4d40ff7100573df9caab5831c2a101617c64fdb72839630cba3c1c4723bb4ec0",
+       "prev": "sha256:17aacf69b4ce0f2d85af5798e8293de36cfbb406cdc3495a8d9e0f735fa91f53",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "hist1d",
+   "panels": [
+     {
+       "x": {
+         "label": "",
+         "lim": [
+           1.000846238,
+           999.053351644
+         ],
+         "scale": "log"
+       },
+       "y": {
+         "label": "",
+         "lim": [
+           0.0271239336089,
+           99.878404227
+         ],
+         "scale": "linear"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "hist",
+       "name": "series 0",
+       "panel": 0,
+       "style": {
+         "color": "#e41a1c"
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  "x_lo": [1.000846238,1.58482451319,2.51324597354,3.98555511325,6.32037203203,10.0229706372,15.8946248372,25.2060095868,39.9721879399,63.3886852735,100.523027443,159.411402721,252.797751559,400.891660835,635.741915246],
+  "x_hi": [1.58482451319,2.51324597354,3.98555511325,6.32037203203,10.0229706372,15.8946248372,25.2060095868,39.9721879399,63.3886852735,100.523027443,159.411402721,252.797751559,400.891660835,635.741915246,999.053351644],
+  "y": [0.0271239336089,0.0271239336089,0.0271239336089,18.9038591764,61.9913076517,56.04821099,14.7436914513,0.790172238235,12.9607625147,53.9681274371,86.0608476764,34.9502189865,0.790172238235,0.0271239336089,0.0271239336089]
+ }
+}

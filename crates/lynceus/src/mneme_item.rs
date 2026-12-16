@@ -331,6 +331,26 @@ pub fn to_item(x: &Extraction, opts: &ItemOptions) -> Result<mneme::Item, mneme:
             approx.join(", ")
         );
     }
+    // read from a picture: how precisely it pins the numbers down (the extraction's
+    // `read_err`; Mneme rows have no column for it yet)
+    let read: Vec<&lynceus_extract::BinReadErr> = x
+        .panels
+        .iter()
+        .flat_map(|p| &p.series)
+        .flat_map(|s| &s.bins)
+        .filter_map(|b| b.read_err.as_ref())
+        .collect();
+    if !read.is_empty() {
+        let max = |f: fn(&lynceus_extract::BinReadErr) -> f64| {
+            read.iter().map(|r| f(r)).fold(0.0, f64::max)
+        };
+        detail += &format!(
+            "; measured from a raster image: reading uncertainty (1 sigma) up to {:.3e} in y \
+             and {:.3e} in the bin edges",
+            max(|r| r.value),
+            max(|r| r.lo.max(r.hi))
+        );
+    }
     if !cut.is_empty() {
         detail += &format!(
             "; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): {}",

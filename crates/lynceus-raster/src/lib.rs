@@ -2,23 +2,26 @@
 //! extractors run on it unchanged (PLAN 7b: the Scene is the boundary between input type and
 //! extraction).
 //!
-//! Prototype scope: the axes only.
-//!
 //! - **Frame**: long dark horizontal and vertical lines that close a rectangle, emitted as one
-//!   stroked rectangle at the lines' sub-pixel centres (darkness-weighted).
+//!   stroked rectangle at the lines' sub-pixel centres (darkness-weighted). Frame lines and
+//!   ticks are black or grey: coloured pixels are never taken for them.
 //! - **Ticks**: short runs of ink perpendicular to a frame side, outside or inside, emitted as
 //!   two-point line segments starting on the side.
 //! - **Tick labels**: ink components outside the frames, grouped into lines and read digit by
 //!   digit against templates (`templates.txt`, see `tools/gen_glyph_templates.py`); `.`, `−` and
 //!   raised exponents are read from their shape and position. A line with anything that is not
 //!   one of those (an axis title) is left out. Recognised characters become glyphs.
-//! - **Inside the frame**: everything else is one `Image` primitive (not resolved yet), so the
-//!   layout sees a frame that holds data.
+//! - **Inside the frame** ([`data`]): coloured inks are separated, and an ink drawing a
+//!   histogram as stairs (step outline, filled area with its outline) becomes one stroked
+//!   stairs path, not clipped (cut to the frame as drawn), with the 1σ uncertainty of its
+//!   vertices (`sigma`). Anything not resolved is one `Image` primitive, so the layout sees a
+//!   frame that holds data.
 //!
 //! Deterministic: no ML, no randomness; the same bytes give the same scene.
 
 use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
+pub mod data;
 pub mod glyphs;
 
 /// Options for reading a raster figure.
@@ -39,6 +42,8 @@ pub struct Gray {
     pub w: usize,
     pub h: usize,
     pub d: Vec<f32>,
+    /// Colour per pixel, 0..1 per channel, alpha composited on white (for the data colours).
+    pub rgb: Vec<[f32; 3]>,
     /// Pixels per metre from pHYs, if given in metres.
     pub ppm: Option<f64>,
 }
@@ -47,6 +52,24 @@ impl Gray {
     #[inline]
     pub fn at(&self, x: usize, y: usize) -> f32 {
         self.d[y * self.w + x]
+    }
+
+    /// Darkness of black or grey ink (frame lines, ticks): 0 for coloured pixels, which are
+    /// data (a filled histogram along the frame, a line running down to the floor).
+    #[inline]
+    pub fn ink(&self, x: usize, y: usize) -> f32 {
+        if self.chroma(x, y) > data::MIN_CHROMA {
+            0.0
+        } else {
+            self.at(x, y)
+        }
+    }
+
+    /// Chroma (max − min channel) of a pixel: 0 for black, grey and white.
+    #[inline]
+    pub fn chroma(&self, x: usize, y: usize) -> f32 {
+        let p = self.rgb[y * self.w + x];
+        p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2])
     }
 }
 
@@ -68,6 +91,7 @@ pub fn decode_png(bytes: &[u8]) -> Result<Gray, RasterError> {
     let (w, h) = (fi.width as usize, fi.height as usize);
     let ch = fi.color_type.samples();
     let mut d = Vec::with_capacity(w * h);
+    let mut rgb = Vec::with_capacity(w * h);
     for y in 0..h {
         let row = &buf[y * fi.line_size..y * fi.line_size + w * ch];
         for x in 0..w {
@@ -81,9 +105,14 @@ pub fn decode_png(bytes: &[u8]) -> Result<Gray, RasterError> {
             let a = a / 255.0;
             let l = lum * a + 255.0 * (1.0 - a);
             d.push(1.0 - l / 255.0);
+            let c = |v: u8| (v as f32 * a + 255.0 * (1.0 - a)) / 255.0;
+            rgb.push(match ch {
+                1 | 2 => [c(p[0]); 3],
+                _ => [c(p[0]), c(p[1]), c(p[2])],
+            });
         }
     }
-    Ok(Gray { w, h, d, ppm })
+    Ok(Gray { w, h, d, rgb, ppm })
 }
 
 fn lum(p: &[u8]) -> f32 {
@@ -114,9 +143,10 @@ impl Band {
 
 /// Long lines: runs of ink at least `min_len` long in rows (`vertical` false) or columns,
 /// grouped over neighbouring rows into bands.
-fn bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
+fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band> {
     let (n_across, n_along) = if vertical { (g.w, g.h) } else { (g.h, g.w) };
-    let px = |a: usize, s: usize| if vertical { g.at(a, s) } else { g.at(s, a) };
+    let dark = |x: usize, y: usize| if grey_only { g.ink(x, y) } else { g.at(x, y) };
+    let px = |a: usize, s: usize| if vertical { dark(a, s) } else { dark(s, a) };
     // long runs per row/column
     let mut runs: Vec<Vec<(usize, usize)>> = vec![vec![]; n_across];
     for (a, row_runs) in runs.iter_mut().enumerate() {
@@ -247,11 +277,29 @@ impl PxFrame {
     }
 }
 
+/// Bands of grey ink (a frame line stays apart from a coloured fill drawn against it), plus
+/// bands of any ink that no grey band already covers (90 % along it) (an axis drawn in its series' colour), by centre.
+fn all_bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
+    let mut out = bands(g, vertical, min_len, true);
+    let extra: Vec<Band> = bands(g, vertical, min_len, false)
+        .into_iter()
+        .filter(|b| {
+            !out.iter().any(|o| {
+                let along = o.s1.min(b.s1).saturating_sub(o.s0.max(b.s0));
+                o.a0 <= b.a1 && b.a0 <= o.a1 && along * 10 >= (b.s1 - b.s0) * 9
+            })
+        })
+        .collect();
+    out.extend(extra);
+    out.sort_by(|a, b| a.c.total_cmp(&b.c));
+    out
+}
+
 /// Rectangles closed by two horizontal and two vertical bands: each band covers at least 90 %
 /// of its side and ends near the corners. Rectangles inside another are dropped.
 fn frames(g: &Gray) -> Vec<PxFrame> {
-    let hb = bands(g, false, (g.w / 8).max(20));
-    let vb = bands(g, true, (g.h / 8).max(20));
+    let hb = all_bands(g, false, (g.w / 8).max(20));
+    let vb = all_bands(g, true, (g.h / 8).max(20));
     let near = |a: usize, b: f64| (a as f64 - b).abs() <= 4.0;
     let covers = |b: &Band, lo: f64, hi: f64| {
         near(b.s0, lo) || (b.s0 as f64) < lo
@@ -300,6 +348,16 @@ fn frames(g: &Gray) -> Vec<PxFrame> {
             res.push(f);
         }
     }
+    // reading order: rows of panels top to bottom, then left to right
+    res.sort_by(|a, b| {
+        let (pa, pb) = (a.bbox(), b.bbox());
+        let same_row = pa[1] < pb[3] && pb[1] < pa[3];
+        if same_row {
+            pa[0].total_cmp(&pb[0])
+        } else {
+            pa[1].total_cmp(&pb[1])
+        }
+    });
     res
 }
 
@@ -356,7 +414,17 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
                     }
                     // darker than the ink three pixels to both sides along the side, so a
                     // tick drawn over a filled area (a histogram bar) still stands out
-                    let v = g.at(x as usize, y as usize);
+                    // on the floor, inside the frame, coloured ink is data (a histogram edge
+                    // running down to it), not a tick; elsewhere an axis may be drawn in its
+                    // series' colour (twin y axes)
+                    let dark = |px: usize, py: usize| {
+                        if outward || side != 0 {
+                            g.at(px, py)
+                        } else {
+                            g.ink(px, py)
+                        }
+                    };
+                    let v = dark(x as usize, y as usize);
                     let (sa, sb) = if vertical_tick {
                         ((x - 3, y), (x + 3, y))
                     } else {
@@ -366,7 +434,7 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
                         if px < 0 || py < 0 || px >= g.w as i64 || py >= g.h as i64 {
                             0.0
                         } else {
-                            g.at(px as usize, py as usize)
+                            dark(px as usize, py as usize)
                         }
                     };
                     let bg = at(sa).min(at(sb));
@@ -487,6 +555,8 @@ pub struct Found {
     pub ticks: Vec<Vec<PxTick>>,
     pub labels: Vec<glyphs::Line>,
     pub dpi: f64,
+    /// Per frame, the stairs outlines read inside it.
+    pub stairs: Vec<Vec<data::Stairs>>,
 }
 
 /// Analyse a decoded image.
@@ -542,11 +612,13 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         .or(g.ppm.map(|p| p * 0.0254))
         .or_else(|| glyphs::estimate_dpi(&labels))
         .unwrap_or(150.0);
+    let stairs = frames.iter().map(|f| data::stairs(g, f)).collect();
     Found {
         frames,
         ticks,
         labels,
         dpi,
+        stairs,
     }
 }
 
@@ -576,24 +648,73 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         dash_offset: 0.0,
     };
     let mut z = 0usize;
-    for (f, ts) in found.frames.iter().zip(&found.ticks) {
+    for ((f, ts), stairs) in found.frames.iter().zip(&found.ticks).zip(&found.stairs) {
         let [x0, y0, x1, y1] = f.bbox();
         let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
         let lw = ((f.left.thick() + f.top.thick()) as f64 / 2.0 * s).max(0.1);
+        // the data read inside: stairs outlines, not clipped (cut to the frame, as drawn)
+        for st in stairs {
+            let pts: Vec<[f64; 2]> = st.vertices.iter().map(|v| [x(v[0]), y(v[1])]).collect();
+            let segs: Vec<Seg> = pts
+                .iter()
+                .enumerate()
+                .map(|(i, p)| if i == 0 { Seg::M(*p) } else { Seg::L(*p) })
+                .collect();
+            let bbox = pts.iter().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            );
+            let paint = Paint {
+                color: st.colour.clone(),
+                alpha: 1.0,
+            };
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs,
+                bbox,
+                fill: st.fill_alpha.map(|a| Paint {
+                    color: st.colour.clone(),
+                    alpha: round(a),
+                }),
+                stroke: Some(Stroke {
+                    paint,
+                    width: round(st.width * s),
+                    dash: vec![],
+                    dash_offset: 0.0,
+                }),
+                sigma: Some([round(st.sigma[0] * s), round(st.sigma[1] * s)]),
+            });
+            z += 1;
+        }
         // the unresolved inside: one image, inset from the frame line
         let ins = lw * 1.5;
-        push(Primitive::Image {
-            z,
-            clip: None,
-            bbox: [
-                round(px0 + ins),
-                round(py0 + ins),
-                round(px1 - ins),
-                round(py1 - ins),
-            ],
-            pixels: None,
-        });
-        z += 1;
+        if stairs.is_empty() {
+            push(Primitive::Image {
+                z,
+                clip: None,
+                bbox: [
+                    round(px0 + ins),
+                    round(py0 + ins),
+                    round(px1 - ins),
+                    round(py1 - ins),
+                ],
+                pixels: None,
+            });
+            z += 1;
+        }
         push(Primitive::Path {
             z,
             clip: None,
@@ -607,6 +728,7 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
             bbox: [px0, py0, px1, py1],
             fill: None,
             stroke: Some(stroke(lw)),
+            sigma: None,
         });
         z += 1;
         for t in ts {
@@ -642,6 +764,7 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                 bbox,
                 fill: None,
                 stroke: Some(stroke(0.6)),
+                sigma: None,
             });
             z += 1;
         }
