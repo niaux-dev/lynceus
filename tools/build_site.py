@@ -438,7 +438,9 @@ def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
         return "nothing read (no histogram found in the frame)"
-    if not res.get("count_ok"):
+    if res.get("series") and res.get("series_got") != res.get("series"):
+        out.append(f"{res.get('series_got')} components read, {res.get('series')} drawn")
+    elif not res.get("count_ok"):
         out.append(f"{res.get('n_got')} bins read, {res.get('bins')} drawn")
     if not res.get("axes_ok"):
         out.append("axis limits off by more than 0.5 % of the span")
@@ -496,9 +498,16 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
-    head = (f'<p class="evalhead">Data recovery from PNG on test figures {a}-{b} drawn as steps or filled '
-            f'({skipped} drawn as points are not read from PNG yet). Right: the bin count, every edge within '
-            f'{rep.get("edge_px", 1)} px and every value within {rep.get("value_px", 1.5)} px of the truth. '
+    if rep.get("kind", "hist1d") == "hist_stacked":
+        drawn = "drawn as flat fills, outlined or not"
+        right = "the number of components and bins, every edge within"
+        what = "every cumulative top"
+    else:
+        drawn = (f"drawn as steps or filled ({skipped} drawn as points are not read from PNG yet)")
+        right = "the bin count, every edge within"
+        what = "every value"
+    head = (f'<p class="evalhead">Data recovery from PNG on test figures {a}-{b} {drawn}. Right: {right} '
+            f'{rep.get("edge_px", 1)} px and {what} within {rep.get("value_px", 1.5)} px of the truth. '
             'Coverage: share of bins whose truth lies within twice the reading uncertainty Lynceus gives '
             '(<code>read_err</code>, about 95 % if honest).</p>')
     hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>bin count</th>"
@@ -706,6 +715,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
+RASTER_KINDS = ["hist1d", "hist_stacked"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:
@@ -797,9 +807,11 @@ def build(out: Path, commit: str = "", run_url: str = "", eval_dir: Path | None 
             g["overlay"] = overlay_files(g, out)
     reports: dict = {}
     for key, _, _ in STYLES:
-        f = eval_dir / "raster-extract" / f"raster-extract-{key}.json" if eval_dir else None
-        if f and f.is_file():
-            reports[key] = {"hist1d": json.loads(f.read_text())}  # hist1d only so far
+        for kind in RASTER_KINDS:
+            name = f"raster-extract-{key}.json" if kind == "hist1d" else f"raster-extract-{kind}-{key}.json"
+            f = eval_dir / "raster-extract" / name if eval_dir else None
+            if f and f.is_file():
+                reports.setdefault(key, {})[kind] = json.loads(f.read_text())
     rgal = raster_gallery(eval_dir)
     for g in (e for by_kind in rgal.values() for es in by_kind.values() for e in es):
         g["overlay"] = raster_overlay_files(g, out)

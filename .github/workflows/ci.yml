@@ -90,13 +90,19 @@ jobs:
           sudo apt-get install -y -q poppler-utils
           cargo build --release -p lynceus-cli
           python tools/eval_raster_axes.py --out eval/raster-axes.json --check tests/eval/raster-axes-thresholds.json
-      # Data from PNG (hist1d drawn as stairs so far): test figures of both renderers, as the
-      # plotting library saved them and re-rasterised at 72-300 dpi, scored in pixels; a few
-      # figures read from PNG are kept for the site's "Plots from PNG" category.
+      # Data from PNG (hist1d drawn as stairs, hist_stacked as flat fills): test figures of
+      # both renderers, as the plotting library saved them and re-rasterised at 72-300 dpi,
+      # scored in pixels; a few figures read from PNG are kept for the site's "Plots from PNG"
+      # category.
       - name: hist1d data from PNG
         run: |
           python tools/eval_raster_extract.py --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-thresholds.json
           python tools/eval_raster_extract.py --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-thresholds.json
+      - name: hist_stacked data from PNG
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/eval_raster_extract.py --kind hist_stacked --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-hist_stacked-thresholds.json
+          python tools/eval_raster_extract.py --kind hist_stacked --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-hist_stacked-thresholds.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

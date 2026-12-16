@@ -23,6 +23,7 @@ use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
 pub mod data;
 pub mod glyphs;
+pub mod stack;
 
 /// Options for reading a raster figure.
 #[derive(Debug, Clone, Default)]
@@ -154,8 +155,28 @@ fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band>
         while s < n_along {
             if px(a, s) > INK {
                 let s0 = s;
-                while s < n_along && px(a, s) > INK {
-                    s += 1;
+                loop {
+                    while s < n_along && px(a, s) > INK {
+                        s += 1;
+                    }
+                    // grey ink: a coloured line crossing (data drawn over the frame line)
+                    // of up to 3 px does not end the line
+                    if !grey_only {
+                        break;
+                    }
+                    let col = |s: usize| {
+                        let (x, y) = if vertical { (a, s) } else { (s, a) };
+                        g.chroma(x, y) > data::MIN_CHROMA
+                    };
+                    let mut e = s;
+                    while e < n_along && e - s < 4 && col(e) {
+                        e += 1;
+                    }
+                    if e > s && e - s <= 3 && e < n_along && px(a, e) > INK {
+                        s = e;
+                    } else {
+                        break;
+                    }
                 }
                 if s - s0 >= min_len {
                     row_runs.push((s0, s));
@@ -295,11 +316,38 @@ fn all_bands(g: &Gray, vertical: bool, min_len: usize) -> Vec<Band> {
     out
 }
 
+/// A vertical band lengthened at its ends through coloured pixels (chroma above the data
+/// limit) in its columns: where an opaque fill covers that part of the line.
+fn filled_on(g: &Gray, mut b: Band) -> Band {
+    let coloured = |y: usize| (b.a0..=b.a1).all(|x| g.chroma(x, y) > data::MIN_CHROMA);
+    let mut s0 = b.s0;
+    while s0 > 0 && coloured(s0 - 1) {
+        s0 -= 1;
+    }
+    let mut s1 = b.s1;
+    while s1 < g.h && coloured(s1) {
+        s1 += 1;
+    }
+    // only a long stretch of fill counts (not a coloured line crossing the side)
+    if b.s0 - s0 >= 8 {
+        b.s0 = s0;
+    }
+    if s1 - b.s1 >= 8 {
+        b.s1 = s1;
+    }
+    b
+}
+
 /// Rectangles closed by two horizontal and two vertical bands: each band covers at least 90 %
 /// of its side and ends near the corners. Rectangles inside another are dropped.
 fn frames(g: &Gray) -> Vec<PxFrame> {
     let hb = all_bands(g, false, (g.w / 8).max(20));
-    let vb = all_bands(g, true, (g.h / 8).max(20));
+    // a vertical side under a fill drawn over it (a stacked histogram over the frame's left
+    // side): the band goes on through the column where the fill takes its place
+    let vb: Vec<Band> = all_bands(g, true, (g.h / 8).max(20))
+        .into_iter()
+        .map(|b| filled_on(g, b))
+        .collect();
     let near = |a: usize, b: f64| (a as f64 - b).abs() <= 4.0;
     let covers = |b: &Band, lo: f64, hi: f64| {
         near(b.s0, lo) || (b.s0 as f64) < lo
@@ -612,7 +660,11 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         .or(g.ppm.map(|p| p * 0.0254))
         .or_else(|| glyphs::estimate_dpi(&labels))
         .unwrap_or(150.0);
-    let stairs = frames.iter().map(|f| data::stairs(g, f)).collect();
+    // a stack of flat fills (stacked histogram) if there is one, else stairs outlines
+    let stairs = frames
+        .iter()
+        .map(|f| stack::stack(g, f).unwrap_or_else(|| data::stairs(g, f)))
+        .collect();
     Found {
         frames,
         ticks,
@@ -689,7 +741,8 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                     color: st.colour.clone(),
                     alpha: round(a),
                 }),
-                stroke: Some(Stroke {
+                // a stacked area's fill has no outline of its own
+                stroke: (st.width > 0.0).then(|| Stroke {
                     paint,
                     width: round(st.width * s),
                     dash: vec![],

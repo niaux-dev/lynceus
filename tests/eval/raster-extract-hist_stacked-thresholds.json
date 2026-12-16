@@ -1,0 +1,19 @@
+{
+  "_doc": "Least fraction of hist_stacked test figures (flat fills, outlined or not; seeds 1-100) read right from PNG per renderer and input: right number of components and bins, every edge within 1 px and every cumulative top within 1.5 px of the truth; tools/eval_raster_extract.py --kind hist_stacked --check. Set ~2 figures below the count measured in CI (pdftoppm and font versions differ: a local run read up to 10 figures more or fewer). 72 dpi is reported, not checked. ROOT at 300 dpi: ROOT strokes each fill in its own colour, which lifts every top by about half a line width (~1.3 px at 300 dpi), so most figures miss the 1.5 px tolerance there.",
+  "min_right": {
+    "matplotlib": {
+      "native": 0.48,
+      "pdftoppm@100": 0.36,
+      "pdftoppm@150": 0.51,
+      "pdftoppm@300": 0.24,
+      "vector": 1.0
+    },
+    "root": {
+      "native": 0.27,
+      "pdftoppm@100": 0.1,
+      "pdftoppm@150": 0.24,
+      "pdftoppm@300": 0.01,
+      "vector": 1.0
+    }
+  }
+}
