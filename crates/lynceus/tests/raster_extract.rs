@@ -63,8 +63,8 @@ fn check(kind: &str, cases: &[(&str, u32, &str)]) {
         let mut acc_got: Vec<f64> = Vec::new();
         let mut acc_want: Vec<f64> = Vec::new();
         let mut pairs: Vec<(lynceus::extractors::Bin, f64)> = Vec::new();
-        for i in 0..n {
-            let bins = &p.series[i].bins;
+        for (i, s) in p.series.iter().take(n).enumerate() {
+            let bins = &s.bins;
             let want = rows(&truth, i);
             assert!(!want.is_empty(), "{what}: truth has no series {i}");
             assert_eq!(
