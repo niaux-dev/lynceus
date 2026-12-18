@@ -359,6 +359,32 @@ One PR each, in this order. `hist_stacked` first:
   not found at all (18 of 100 at 150 dpi, an axes issue); bands of a pixel or less over many
   components; a legend over the stack.
 
+`markers` second:
+
+- **Points reader** (`lynceus-raster::points`, per coloured ink): holes of the ink mask are
+  filled (open markers count with their inside), the chessboard distance to the outside is
+  taken, and blobs deeper than half the ink's line width plus one are marker cores (the ink's
+  line width is the most common width of long runs of constant width, so bars and caps are not
+  cores). Cores much smaller than most of the ink's (where a cap crosses its bar) and blobs
+  with dark text right of them (legend handles) are dropped. Each marker's extent comes from
+  the ink near its core (an opening, so bars and caps through it are cut off), to a fraction
+  of a pixel from the edge coverage; a triangle's tip, which the opening cuts, comes from a
+  straight-line fit of the widths across it. Error bars are followed along the centre row and
+  column from the marker's edge, also under another series' ink (dense series draw over each
+  other), to the line's end or to the middle of the cap across it. An ink whose blobs are few,
+  mostly without bars or much longer than wide draws stairs, not markers. Output: per marker a
+  box of the series' median size around its centre (one size per series, so its markers group
+  as one) and bar segments through the centre, read by the unchanged `markers/errorbar`.
+- **Evaluation**: `tools/eval_raster_extract.py --kind markers` pairs series and points with
+  the truth and scores centres (1 px) and bar ends (1.5 px); points under a legend box are left
+  out. Few figures have every point right, so the share of points right is checked (CI,
+  `min_points_right`). First numbers (points right, CI): matplotlib native 54 %, 100 dpi 47 %,
+  150 dpi 57 %, 300 dpi 33 %; ROOT native 34 %, 100 dpi 27 %, 150 dpi 50 %, 300 dpi 46 %.
+- **Known gaps**: markers and bars hidden under another series (not readable; could be
+  flagged); triangles drawn with an outline read about 0.3 of the outline width towards the tip
+  (0.6 px at 150 dpi); small ROOT triangles; overlapping markers of one series; y axes not
+  calibrated (21 of 100 matplotlib figures at 150 dpi, an axes issue); 72 dpi.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

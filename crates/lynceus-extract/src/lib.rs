@@ -385,14 +385,16 @@ impl Mapper {
     pub fn y_err(&self, p: [f64; 2], y0: f64, y1: f64) -> [f64; 2] {
         let v = self.y.value(p[1]);
         let (lo, hi) = (self.y.value(y0.min(y1)), self.y.value(y0.max(y1)));
-        [round_sig(v - lo), round_sig(hi - v)]
+        // a bar drawn on one side only ends at the centre: no rounding below zero
+        [round_sig((v - lo).max(0.0)), round_sig((hi - v).max(0.0))]
     }
 
     /// Data distance left/right of `p` of the page interval [x0, x1] around it.
     pub fn x_err(&self, p: [f64; 2], x0: f64, x1: f64) -> [f64; 2] {
         let v = self.x.value(p[0]);
         let (lo, hi) = (self.x.value(x0.min(x1)), self.x.value(x0.max(x1)));
-        [round_sig(v - lo), round_sig(hi - v)]
+        // a bar drawn on one side only ends at the centre: no rounding below zero
+        [round_sig((v - lo).max(0.0)), round_sig((hi - v).max(0.0))]
     }
 }
 

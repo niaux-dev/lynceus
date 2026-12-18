@@ -1,6 +1,6 @@
 //! Data from raster input (PNG) against the committed Perdix fixtures: hist1d drawn as stairs
-//! (step or filled) and hist_stacked (flat fills, with or without outlines), matplotlib and
-//! ROOT, read from the PNG the plotting library wrote. The extraction must have the truth's
+//! (step or filled), hist_stacked (flat fills, with or without outlines) and markers with
+//! error bars, matplotlib and ROOT, read from the PNG the plotting library wrote. The extraction must have the truth's
 //! series and bins, every value (for a stack: every cumulative top) within a pixel and a half
 //! of the truth (data units at the figure's resolution), every bin a reading uncertainty, and
 //! the content id of its golden Mneme item
@@ -120,33 +120,91 @@ fn check(kind: &str, cases: &[(&str, u32, &str)]) {
                 "{what}: bin without reading uncertainty"
             );
         }
-        // golden
-        let got = lynceus::to_item(
-            &x,
-            &ItemOptions {
-                confidentiality: Confidentiality::open(),
-                at: Some("2026-12-12T00:00:00Z".into()),
-                title: None,
-            },
-        )
-        .unwrap();
-        let folder = root().join("tests/golden/raster");
-        let stem = format!("extract_{kind}{suffix}_{seed:06}");
-        if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
-            std::fs::create_dir_all(&folder).unwrap();
-            if let Some(old) = item_file(&folder, &stem) {
-                std::fs::remove_file(old).unwrap();
-            }
-            let path = folder.join(format!("{stem}{}", lynceus::file_suffix(&got)));
-            mneme::write(&got, path).unwrap();
+        golden(&x, kind, suffix, *seed, &what);
+    }
+}
+
+/// The extraction's Mneme item has the golden's content id
+/// (tests/golden/raster/extract_<kind><suffix>_<seed>.mneme.*).
+fn golden(x: &Extraction, kind: &str, suffix: &str, seed: u32, what: &str) {
+    let got = lynceus::to_item(
+        x,
+        &ItemOptions {
+            confidentiality: Confidentiality::open(),
+            at: Some("2026-12-12T00:00:00Z".into()),
+            title: None,
+        },
+    )
+    .unwrap();
+    let folder = root().join("tests/golden/raster");
+    let stem = format!("extract_{kind}{suffix}_{seed:06}");
+    if std::env::var_os("LYNCEUS_UPDATE_GOLDEN").is_some() {
+        std::fs::create_dir_all(&folder).unwrap();
+        if let Some(old) = item_file(&folder, &stem) {
+            std::fs::remove_file(old).unwrap();
         }
-        let path =
-            item_file(&folder, &stem).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
-        let golden = mneme::read(&path).expect("golden verifies");
-        assert_eq!(
-            got.id(),
-            golden.id(),
-            "{what}: extraction changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
+        let path = folder.join(format!("{stem}{}", lynceus::file_suffix(&got)));
+        mneme::write(&got, path).unwrap();
+    }
+    let path = item_file(&folder, &stem).expect("golden missing: run with LYNCEUS_UPDATE_GOLDEN=1");
+    let golden = mneme::read(&path).expect("golden verifies");
+    assert_eq!(
+        got.id(),
+        golden.id(),
+        "{what}: extraction changed; rerun with LYNCEUS_UPDATE_GOLDEN=1 if intended"
+    );
+}
+
+/// markers: (fixture folder, seed, golden suffix, least truth points with a marker read within
+/// a pixel of them). Seed 3 draws its three series at the same x values, so markers and bars
+/// overlap: 28 (matplotlib) and 27 (ROOT) of 36 are read within a pixel; the rest are hidden
+/// under another series' marker or its legend, or are triangles drawn with an outline (read
+/// a little high). tools/eval_raster_extract.py --kind markers scores bars and points in full.
+const MARKERS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 26), ("perdix-root", 3, "_root", 25)];
+
+#[test]
+fn markers_from_png_match_truth_and_golden() {
+    for (dir, seed, suffix, least) in MARKERS {
+        let what = format!("{dir} markers {seed} (png)");
+        let x = extract_png(dir, "markers", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let p = &x.panels[0];
+        let truth = truth_item_at(dir, "markers", *seed);
+        let n = common::series_of(&truth).len();
+        assert_eq!(p.series.len(), n, "{what}: number of series");
+        let png = bundle_at(dir, "markers", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
         );
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let got: Vec<&lynceus::extractors::Point> =
+            p.series.iter().flat_map(|s| &s.points).collect();
+        let mut near = 0;
+        for i in 0..n {
+            for r in rows(&truth, i) {
+                let d = got
+                    .iter()
+                    .map(|q| {
+                        ((t(lx, q.x) - t(lx, r["x"])) * xp).hypot((t(ly, q.y) - t(ly, r["y"])) * yp)
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                near += usize::from(d <= 1.0);
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} truth points with a marker within 1 px, want {least}"
+        );
+        golden(&x, "markers", suffix, *seed, &what);
     }
 }

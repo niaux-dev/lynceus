@@ -39,12 +39,12 @@ pub struct Stairs {
 }
 
 /// Coverage map of one ink over a frame's region.
-struct Cover {
-    x0: usize,
-    y0: usize,
-    w: usize,
-    h: usize,
-    a: Vec<f32>,
+pub(crate) struct Cover {
+    pub(crate) x0: usize,
+    pub(crate) y0: usize,
+    pub(crate) w: usize,
+    pub(crate) h: usize,
+    pub(crate) a: Vec<f32>,
 }
 
 /// Hue in degrees and chroma (max − min) of a colour.
@@ -109,7 +109,7 @@ pub(crate) fn background(g: &Gray, r: [usize; 4]) -> [f32; 3] {
 }
 
 /// The coloured inks of a frame, most used first.
-fn inks(g: &Gray, r: [usize; 4]) -> Vec<[f32; 3]> {
+pub(crate) fn inks(g: &Gray, r: [usize; 4]) -> Vec<[f32; 3]> {
     const BINS: usize = 36;
     let mut hist = [0.0f64; BINS];
     let mut px: Vec<(f32, f32, [f32; 3])> = Vec::new();
@@ -178,7 +178,7 @@ fn inks(g: &Gray, r: [usize; 4]) -> Vec<[f32; 3]> {
 
 /// Coverage of `ink` over the region: the blend factor of each pixel between the background
 /// and the ink, 0 where the pixel is not such a blend (another colour, black, grey).
-fn cover(g: &Gray, r: [usize; 4], bg: [f32; 3], ink: [f32; 3]) -> Cover {
+pub(crate) fn cover(g: &Gray, r: [usize; 4], bg: [f32; 3], ink: [f32; 3]) -> Cover {
     let d = [bg[0] - ink[0], bg[1] - ink[1], bg[2] - ink[2]];
     let dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
     let (w, h) = (r[2] - r[0] + 1, r[3] - r[1] + 1);

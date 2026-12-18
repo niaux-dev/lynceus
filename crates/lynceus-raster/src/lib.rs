@@ -23,6 +23,7 @@ use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
 pub mod data;
 pub mod glyphs;
+pub mod points;
 pub mod stack;
 
 /// Options for reading a raster figure.
@@ -605,6 +606,8 @@ pub struct Found {
     pub dpi: f64,
     /// Per frame, the stairs outlines read inside it.
     pub stairs: Vec<Vec<data::Stairs>>,
+    /// Per frame, the markers (with error bars) read inside it, per ink.
+    pub points: Vec<Vec<points::Series>>,
 }
 
 /// Analyse a decoded image.
@@ -661,16 +664,35 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         .or_else(|| glyphs::estimate_dpi(&labels))
         .unwrap_or(150.0);
     // a stack of flat fills (stacked histogram) if there is one, else stairs outlines
-    let stairs = frames
-        .iter()
-        .map(|f| stack::stack(g, f).unwrap_or_else(|| data::stairs(g, f)))
-        .collect();
+    // and markers of the inks that draw some (their bars are no stairs)
+    let mut stairs = Vec::new();
+    let mut points = Vec::new();
+    for f in &frames {
+        if let Some(st) = stack::stack(g, f) {
+            stairs.push(st);
+            points.push(vec![]);
+            continue;
+        }
+        // an ink draws markers or stairs: markers when most of them carry error bars and
+        // they are about as wide as tall (else they are corners and steps of the stairs)
+        let pts: Vec<points::Series> = points::points(g, f)
+            .into_iter()
+            .filter(|p| p.markers())
+            .collect();
+        let st: Vec<data::Stairs> = data::stairs(g, f)
+            .into_iter()
+            .filter(|s| !pts.iter().any(|p| p.colour == s.colour))
+            .collect();
+        stairs.push(st);
+        points.push(pts);
+    }
     Found {
         frames,
         ticks,
         labels,
         dpi,
         stairs,
+        points,
     }
 }
 
@@ -700,7 +722,13 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         dash_offset: 0.0,
     };
     let mut z = 0usize;
-    for ((f, ts), stairs) in found.frames.iter().zip(&found.ticks).zip(&found.stairs) {
+    for (((f, ts), stairs), pts) in found
+        .frames
+        .iter()
+        .zip(&found.ticks)
+        .zip(&found.stairs)
+        .zip(&found.points)
+    {
         let [x0, y0, x1, y1] = f.bbox();
         let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
         let lw = ((f.left.thick() + f.top.thick()) as f64 / 2.0 * s).max(0.1);
@@ -752,9 +780,73 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
             });
             z += 1;
         }
+        // markers as small filled boxes, error bars as segments through their centres
+        for ser in pts {
+            let paint = Paint {
+                color: ser.colour.clone(),
+                alpha: 1.0,
+            };
+            let sig = Some([round(ser.sigma[0] * s), round(ser.sigma[1] * s)]);
+            for m in &ser.marks {
+                // one size per series (the shape is not read): its markers group as one
+                let (hw, hh) = (0.5 * ser.size[0], 0.5 * ser.size[1]);
+                let b = [
+                    x(m.centre[0] - hw),
+                    y(m.centre[1] + hh),
+                    x(m.centre[0] + hw),
+                    y(m.centre[1] - hh),
+                ];
+                push(Primitive::Path {
+                    z,
+                    clip: None,
+                    segs: vec![
+                        Seg::M([b[0], b[1]]),
+                        Seg::L([b[2], b[1]]),
+                        Seg::L([b[2], b[3]]),
+                        Seg::L([b[0], b[3]]),
+                        Seg::Z,
+                    ],
+                    bbox: b,
+                    fill: Some(paint.clone()),
+                    stroke: None,
+                    sigma: sig,
+                });
+                z += 1;
+                let (cx, cy) = (x(m.centre[0]), y(m.centre[1]));
+                let bars = [
+                    m.ybar.map(|[t, u]| ([cx, y(u)], [cx, y(t)])),
+                    m.xbar.map(|[l, r]| ([x(l), cy], [x(r), cy])),
+                ];
+                for (a, b) in bars.into_iter().flatten() {
+                    if (a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6 {
+                        continue;
+                    }
+                    push(Primitive::Path {
+                        z,
+                        clip: None,
+                        segs: vec![Seg::M(a), Seg::L(b)],
+                        bbox: [
+                            a[0].min(b[0]),
+                            a[1].min(b[1]),
+                            a[0].max(b[0]),
+                            a[1].max(b[1]),
+                        ],
+                        fill: None,
+                        stroke: Some(Stroke {
+                            paint: paint.clone(),
+                            width: round(ser.width * s),
+                            dash: vec![],
+                            dash_offset: 0.0,
+                        }),
+                        sigma: sig,
+                    });
+                    z += 1;
+                }
+            }
+        }
         // the unresolved inside: one image, inset from the frame line
         let ins = lw * 1.5;
-        if stairs.is_empty() {
+        if stairs.is_empty() && pts.is_empty() {
             push(Primitive::Image {
                 z,
                 clip: None,
