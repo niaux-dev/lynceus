@@ -437,9 +437,20 @@ def failure(res: dict) -> str:
 def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
-        what = "markers" if res.get("extractor") == "markers/errorbar" else "histogram"
+        what = {"markers/errorbar": "markers", "line/polyline": "line"}.get(res.get("extractor"), "histogram")
         return f"nothing read (no {what} found in the frame)"
     pts = res.get("extractor") == "markers/errorbar"
+    if res.get("extractor") == "line/polyline" and res.get("found"):
+        out = []
+        if res.get("series") and res.get("series_got") != res.get("series"):
+            out.append(f"{res.get('series_got')} lines read, {res.get('series')} drawn")
+        if not res.get("axes_ok"):
+            out.append("axis limits off by more than 0.5 % of the span")
+        if res.get("value_px") is not None and res["value_px"] > res["value_tol_px"]:
+            out.append(f"points up to {res['value_px']:.1f} px off the line read")
+        if res.get("edge_px") is not None and res["edge_px"] > res["value_tol_px"]:
+            out.append(f"line ends off by up to {res['edge_px']:.1f} px")
+        return "; ".join(out) or "differs from the truth"
     if res.get("series") and res.get("series_got") != res.get("series"):
         what = "series" if pts else "components"
         out.append(f"{res.get('series_got')} {what} read, {res.get('series')} drawn")
@@ -504,7 +515,7 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
-    if rep.get("kind") == "markers":
+    if rep.get("kind") in ("markers", "line"):
         return _raster_points_table(rep)
     if rep.get("kind", "hist1d") == "hist_stacked":
         drawn = "drawn as flat fills, outlined or not"
@@ -537,15 +548,24 @@ def _raster_table(rep: dict) -> str:
 
 
 def _raster_points_table(rep: dict) -> str:
-    """Markers read from PNG: figures and points right per input."""
+    """Markers or lines read from PNG: figures and points right per input."""
     sm = rep["summary"]
     a, b = rep.get("seeds", ["?", "?"])
-    head = (f'<p class="evalhead">Points with error bars read from PNG on test figures {a}-{b}, filled or '
-            f'open markers. A point is right when its centre lies within {rep.get("point_px", 1)} px and '
-            f'each error bar end within {rep.get("value_px", 1.5)} px of the truth; a figure is right when '
-            'every point is. Points under a legend are left out.</p>')
-    hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
-          "<th>point count right</th><th>worst bar end median / p95 (px)</th><th>flagged</th></tr>")
+    if rep.get("kind") == "line":
+        head = (f'<p class="evalhead">Lines read from PNG on test figures {a}-{b}, with or without markers, '
+                f'any dash. A point of the truth is right when it lies within {rep.get("value_px", 1.5)} px of '
+                'the line read; a figure is right when every point is, the line\'s ends lie within as much of '
+                'the first and last points, and the number of lines is right. Points under a legend are left '
+                'out.</p>')
+        hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+              "<th>line count right</th><th>worst point median / p95 (px)</th><th>flagged</th></tr>")
+    else:
+        head = (f'<p class="evalhead">Points with error bars read from PNG on test figures {a}-{b}, filled or '
+                f'open markers. A point is right when its centre lies within {rep.get("point_px", 1)} px and '
+                f'each error bar end within {rep.get("value_px", 1.5)} px of the truth; a figure is right when '
+                'every point is. Points under a legend are left out.</p>')
+        hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+              "<th>point count right</th><th>worst bar end median / p95 (px)</th><th>flagged</th></tr>")
     rows = ""
     for src, v in sm.items():
         if src == "vector":
@@ -749,7 +769,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked", "markers"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:

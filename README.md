@@ -39,7 +39,9 @@ See [PLAN.md](PLAN.md) for the plan.
   cumulative top per bin become one filled stairs path per component, read by
   `hist_stacked/stairs`. Markers with error bars become small marker boxes and bar segments
   through their centres, read by `markers/errorbar` (the marker shapes are not told apart).
-  Axis titles, legend labels and the other plot kinds are not read from PNG yet.
+  Lines (with or without markers on them) become one stroked polyline per colour, read by
+  `line/polyline`. Axis titles, legend labels and the other plot kinds are not read from PNG
+  yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
@@ -64,7 +66,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
-| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars |
+| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars; lines |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -149,6 +151,12 @@ each error bar end within 1.5 px of the truth; points under a legend are left ou
 have every point right yet (dense series hide each other's markers and bars), so CI checks the
 share of points read right (`min_points_right` in
 `tests/eval/raster-extract-markers-thresholds.json`).
+
+line data from PNG (`--kind line`): a truth point is right when it lies within 1.5 px of the
+polyline read for its series; points outside the axis limits or under a legend are left out. A
+figure is right when every series is found, every point is right and the line ends are within
+1.5 px; few are yet, so CI checks the share of points read right
+(`tests/eval/raster-extract-line-thresholds.json`).
 
 `--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
 two more with log axes or non-equal bins the first ones do not show (`--gallery-axes`), and the
