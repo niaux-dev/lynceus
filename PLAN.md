@@ -407,7 +407,7 @@ One PR each, in this order. `hist_stacked` first:
 - **Evaluation**: `tools/eval_raster_extract.py --kind line` pairs series with the truth and
   checks each truth point's distance to the polyline read (1.5 px) and the line ends; points
   outside the axis limits or under a legend box are left out. First numbers (points right,
-  local): matplotlib native 86 %, 100 dpi 74 %, 150 dpi 86 %, 300 dpi 67 %; ROOT native 62 %,
+  CI): matplotlib native 87 %, 100 dpi 75 %, 150 dpi 86 %, 300 dpi 76 %; ROOT native 62 %,
   100 dpi 51 %, 150 dpi 85 %, 300 dpi 83 %. Figures right at 150 dpi: matplotlib 30 %, ROOT
   15 %. CI checks `min_points_right`.
 - **Known gaps**: dashed and dotted lines (gaps longer than the bridge split them); line ends

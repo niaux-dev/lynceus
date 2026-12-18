@@ -1,5 +1,5 @@
 {
-  "_doc": "line test figures (1-4 solid, dashed or dotted lines, with or without markers; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind line --check. A truth point is right when it lies within 1.5 px of the polyline read for its series; a figure is right when every series is found, every point is right and the line ends are within 1.5 px. Few figures are right yet (line ends at the frame, crossings, legends over lines), so the share of points read right is checked (min_points_right), provisionally 0.06 below the local share (matplotlib 86/74/86/67 %, ROOT 62/51/85/83 % native/100/150/300 dpi), to be reset 0.03 below CI's share; figures only from the vector PDF. 72 dpi is reported, not checked.",
+  "_doc": "line test figures (1-4 solid, dashed or dotted lines, with or without markers; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind line --check. A truth point is right when it lies within 1.5 px of the polyline read for its series; a figure is right when every series is found, every point is right and the line ends are within 1.5 px. Few figures are right yet (line ends at the frame, crossings, legends over lines), so the share of points read right is checked (min_points_right), set 0.03 below the share measured in CI (PR #40: matplotlib 87/75/86/76 %, ROOT 62/51/85/83 % native/100/150/300 dpi) (pdftoppm and font versions differ); figures only from the vector PDF. 72 dpi is reported, not checked.",
   "min_right": {
     "matplotlib": {
       "vector": 1.0
@@ -10,16 +10,16 @@
   },
   "min_points_right": {
     "matplotlib": {
-      "native": 0.8,
-      "pdftoppm@100": 0.68,
-      "pdftoppm@150": 0.8,
-      "pdftoppm@300": 0.61
+      "native": 0.84,
+      "pdftoppm@100": 0.72,
+      "pdftoppm@150": 0.83,
+      "pdftoppm@300": 0.73
     },
     "root": {
-      "native": 0.56,
-      "pdftoppm@100": 0.45,
-      "pdftoppm@150": 0.79,
-      "pdftoppm@300": 0.77
+      "native": 0.59,
+      "pdftoppm@100": 0.48,
+      "pdftoppm@150": 0.82,
+      "pdftoppm@300": 0.8
     }
   }
 }
