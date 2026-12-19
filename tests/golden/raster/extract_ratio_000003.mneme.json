@@ -1,0 +1,212 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-12T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor ratio/panels; measured from a raster image: reading uncertainty (1 sigma) up to 1.524e1 in y and 2.955e-2 in the bin edges; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): 20 points of \"series 1\", 18 points of \"series 3\"",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "png",
+         "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 64.750256,
+                 99.351499,
+                 414.68087,
+                 276.45654
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   -0.018162949926,
+                   59.9820179135
+                 ],
+                 "scale": "linear"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.494624227704,
+                   9999.66076958
+                 ],
+                 "scale": "log"
+               }
+             },
+             {
+               "bbox": [
+                 64.789608,
+                 34.553082,
+                 414.683637,
+                 93.589991
+               ],
+               "panel": 1,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   -0.018162949926,
+                   59.9820179135
+                 ],
+                 "scale": "linear"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.501337092925,
+                   1.50133709292
+                 ],
+                 "scale": "linear"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             431.964291,
+             287.976194
+           ]
+         },
+         "page": 0,
+         "sha256": "sha256:c1f2d7cb64349e8be2992ac286e994d5327e7524c1625d3b6d3f7803cdd67503"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:01753f157f0ca0d6da36a7e3301f25d1c1b45f89ac3fe290d839bccb5fe63490",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-12T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:b74d659c845a4c05b8de26fd0cdb69c87f523ee91075f7b65995010841d2bdc2",
+       "prev": "sha256:d3d9171dd3e245585d45afe8c6c5778214214a8acc5eb6cbe4ca8b03f23720d1",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "ratio",
+   "panels": [
+     {
+       "x": {
+         "label": "",
+         "lim": [
+           -0.018162949926,
+           59.9820179135
+         ],
+         "scale": "linear"
+       },
+       "y": {
+         "label": "",
+         "lim": [
+           0.494624227704,
+           9999.66076958
+         ],
+         "scale": "log"
+       }
+     },
+     {
+       "x": {
+         "label": "",
+         "lim": [
+           -0.018162949926,
+           59.9820179135
+         ],
+         "scale": "linear"
+       },
+       "y": {
+         "label": "",
+         "lim": [
+           0.501337092925,
+           1.50133709292
+         ],
+         "scale": "linear"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "hist",
+       "name": "series 0",
+       "panel": 0,
+       "style": {
+         "color": "#ebae80"
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "series 1",
+       "panel": 0,
+       "style": {
+         "color": "#050505",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "hist",
+       "name": "series 2",
+       "panel": 1,
+       "style": {
+         "color": "#d95f02"
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "series 3",
+       "panel": 1,
+       "style": {
+         "color": "#000000",
+         "marker": true
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+  "x": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1.50516149261,4.55041246449,7.51335932593,10.5586102978,13.521557245,16.4845041064,19.5297549926,22.4927019398,25.5379529117,28.5010643091,31.546315281,34.5090976064,37.5543485783,40.5174600615,43.5625464974,46.5256578948,49.4884402203,52.5338557282,55.4968025896,58.5420535615,null,null,null,1.50516440778,4.55041537967,7.51336224111,10.558613213,13.5215600744,16.4845070216,19.5297579935,22.4927048549,25.5379558268,28.5009026883,31.5461536602,34.5091005216,37.5543514935,40.5172983549,43.5625493268,46.525496274,49.4884431354,52.5338557282,55.4968026754,58.5418919407],
+  "x_lo": [-0.0249110705616,2.97541153421,5.97573431046,8.97605708671,11.9763796915,14.9767024677,17.977025244,20.9773480202,23.977670625,26.9779934013,29.9783161775,32.9786387823,35.9789615585,38.9792843348,41.9796069396,44.9799297158,47.9802524921,50.9805752683,53.9808978731,56.9812206493,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,-0.018162949926,28.2953041616,55.7025629086,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "x_hi": [2.97541153421,5.97573431046,8.97605708671,11.9763796915,14.9767024677,17.977025244,20.9773480202,23.977670625,26.9779934013,29.9783161775,32.9786387823,35.9789615585,38.9792843348,41.9796069396,44.9799297158,47.9802524921,50.9805752683,53.9808978731,56.9812206493,59.9815434256,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,28.2953041616,55.7025629086,59.9820179135,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "y": [821.90029811,758.25154331,699.531809702,645.359389114,595.382133223,549.275164413,506.738763906,455.102990298,431.293047802,397.893296628,443.038109802,940.074353013,1890.36684651,1566.26707404,595.382133223,273.153063262,220.321649148,208.794938515,192.625656334,177.708539019,887.304311241,855.746994453,734.901302133,696.452955018,642.518963918,577.047430807,561.749744892,504.508450723,465.438827865,385.640232957,453.099942039,987.606021449,1985.94694014,1601.83854337,642.518963918,250.89069684,237.7646722,202.36511875,191.777840829,163.225033644,0.99732581415,0.501337092925,0.997300999165,1.10034695979,1.14772776016,1.06642940662,1.06642940662,1.08268908241,1.04205419754,1.09894874973,1.10707858762,1.09081891183,0.976986935975,1.01766469233,1.05156795782,1.05831555025,1.01762378571,1.08268908241,0.911962545894,1.07455925298,0.985131061542,0.985131061542,0.911962545894],
+  "ex_lo": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.370368368398,null,null,0.370368454138,null,null,null,null,0.316521959968,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,5.98177046645,1.48147347359,null],
+  "ex_hi": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.370368368398,null,null,1.65394890018,null,null,null,null,0.316357509681,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1.48147347359,2.97727349949,null],
+  "ey_lo": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0,null,0.0,0.0,0.0447140872501,8.46927816767e-9,0.0447140957193,0.0447140872501,0.0447140872501,0.0528296374731,0.0447283833915,null,null,null,8.46927794562e-9,0.0528439166759,0.0691036094048,0.0691035924662,0.0691035924662,0.0609737630403],
+  "ey_hi": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.0433158856606,null,0.0447141041886,0.0447141041886,0.0447140872501,0.0528296374731,0.0528439251452,0.0528439166759,0.0528439336145,0.0528582128173,0.0528296374731,null,null,null,0.0528439166759,0.0609737630403,0.0772334218921,0.0691035924662,0.0691035924662,0.0772334388306]
+ }
+}

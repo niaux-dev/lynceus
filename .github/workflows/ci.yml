@@ -121,8 +121,17 @@ jobs:
       - name: profile data from PNG
         if: ${{ !cancelled() }}
         run: |
-          python tools/eval_raster_extract.py --kind profile --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-profile-thresholds.json
-          python tools/eval_raster_extract.py --kind profile --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-profile-thresholds.json
+          rc=0
+          python tools/eval_raster_extract.py --kind profile --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-profile-thresholds.json || rc=1
+          python tools/eval_raster_extract.py --kind profile --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-profile-thresholds.json || rc=1
+          exit $rc
+      - name: ratio data from PNG
+        if: ${{ !cancelled() }}
+        run: |
+          rc=0
+          python tools/eval_raster_extract.py --kind ratio --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-ratio-thresholds.json || rc=1
+          python tools/eval_raster_extract.py --kind ratio --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-ratio-thresholds.json || rc=1
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

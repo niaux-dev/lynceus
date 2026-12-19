@@ -467,6 +467,31 @@ One PR each, in this order. `scatter` first:
   triangles about 1 px high in small PNGs; errors of the mean shorter than the marker (not
   drawn by ROOT, hidden by matplotlib); 300 dpi (thick bars and caps); 72 dpi.
 
+`ratio` third (read by the unchanged `ratio/panels`, scored per part):
+
+- **Frames**: a ratio panel's sides are a sixteenth of the image high at least (an eighth
+  before); one tick between two labelled corners is enough (0.5, 1, 1.5); inward runs much
+  longer than a side's outward ticks are error bars standing on the floor, not ticks; layout
+  takes an unclipped frame with three ticks on one side and two on another. A lone tall
+  "digit" (a word of the rotated axis title read as a 1) no longer joins the tick labels.
+- **Main panel**: the background is the most common colourless colour when a fill covers most
+  of the frame (tall bins on a log axis). Black markers are read (colourless pixels only, a
+  bar run on under a fill stops inside the frame) where no coloured line or markers are drawn;
+  one flat fill alone is read as a stack under them, its columns whose top a marker or its bar
+  hides left out (the fill's top goes on under them).
+- **Extractor** (raster input only): main-panel points with no ratio point under them are
+  dropped (legend handles and letters read as markers), and a bin holding several data points
+  is split so that each point is the middle of its part (steps smaller than a pixel).
+- **Evaluation**: `tools/eval_raster_extract.py --kind ratio` scores the prediction as hist1d
+  and the data and ratio points as markers. First numbers (data and ratio points right,
+  local): matplotlib native 56 %, 100 dpi 45 %, 150 dpi 68 %, 300 dpi 48 %; ROOT native 25 %,
+  100 dpi 0 %, 150 dpi 28 %, 300 dpi 29 %. Other kinds from PNG at 150 dpi stay or improve
+  (markers 61/57 %, profile 56/57 %, scatter 48/53 % of points), ROOT hist_stacked 27 of 100.
+- **Known gaps**: ROOT ratio panels (labels like 2.4667 misread, small black markers, panels
+  not found); dense binnings (50-80 bins: markers hide the prediction's tops, touching
+  markers); empty bins outside the fill; the prediction's bins right in few figures (22 of 100
+  matplotlib at 150 dpi).
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

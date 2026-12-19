@@ -438,9 +438,19 @@ def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
         what = {"markers/errorbar": "markers", "line/polyline": "line",
-                "scatter/markers": "points", "profile/errorbar": "markers"}.get(res.get("extractor"), "histogram")
+                "scatter/markers": "points", "profile/errorbar": "markers",
+                "ratio/panels": "two panels"}.get(res.get("extractor"), "histogram")
         return f"nothing read (no {what} found in the frame)"
     pts = res.get("extractor") in ("markers/errorbar", "profile/errorbar")
+    if res.get("extractor") == "ratio/panels":
+        out = []
+        if not res.get("axes_ok"):
+            out.append("axis limits off by more than 0.5 % of the span")
+        if res.get("n_got") is not None and res.get("bins") and res["n_got"] != res["bins"]:
+            out.append(f"{res['n_got']} bins read, {res['bins']} drawn")
+        if res.get("pts"):
+            out.append(f"{res.get('pts_ok', 0)} of {res['pts']} data and ratio points right")
+        return "; ".join(out) or "differs from the truth"
     if res.get("extractor") == "scatter/markers":
         out = []
         if res.get("series") and res.get("series_got") != res.get("series"):
@@ -527,7 +537,7 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
-    if rep.get("kind") in ("markers", "line", "scatter", "profile"):
+    if rep.get("kind") in ("markers", "line", "scatter", "profile", "ratio"):
         return _raster_points_table(rep)
     if rep.get("kind", "hist1d") == "hist_stacked":
         drawn = "drawn as flat fills, outlined or not"
@@ -593,6 +603,16 @@ def _raster_points_table(rep: dict) -> str:
                 'out.</p>')
         hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
               "<th>line count right</th><th>worst point median / p95 (px)</th><th>flagged</th></tr>")
+    elif rep.get("kind") == "ratio":
+        head = (f'<p class="evalhead">Ratio plots read from PNG on test figures {a}-{b}: a filled prediction '
+                'histogram and black data points with √N error bars over a panel of their ratio. A figure is '
+                f'right when the prediction\'s bins are (every edge within {rep.get("edge_px", 1)} px, every '
+                f'value within {rep.get("value_px", 1.5)} px) and every data and ratio point is (centre within '
+                f'{rep.get("point_px", 1)} px, bar ends within {rep.get("value_px", 1.5)} px; a bar shorter '
+                'than the marker may be missing). Points right count over both panels. Data points under a '
+                'legend are left out.</p>')
+        hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+              "<th>all parts counted right</th><th>worst bar end median / p95 (px)</th><th>flagged</th></tr>")
     elif rep.get("kind") == "profile":
         head = (f'<p class="evalhead">Profiles read from PNG on test figures {a}-{b}, filled or open markers: '
                 'a point per bin at its centre, the bin as x error bar, the error of the mean as y error bar. '
@@ -811,7 +831,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter", "profile"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:

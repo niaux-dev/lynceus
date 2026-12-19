@@ -387,3 +387,67 @@ fn scatter_from_png_matches_truth_and_golden() {
         golden(&x, "scatter", suffix, *seed, &what);
     }
 }
+
+/// ratio: (fixture folder, seed, golden suffix, least data and ratio points read within a
+/// pixel of the vector figure's). Seed 3 (matplotlib) draws 20 bins filled under black data
+/// points, most error bars hidden by the markers on the log axis, and a ratio panel with a line
+/// at 1 crossing the markers' bars; all 40 points lie within a pixel. ROOT's ratio panels are
+/// not read from PNG yet. tools/eval_raster_extract.py --kind ratio scores the generated
+/// figures in full.
+const RATIOS: &[(&str, u32, &str, usize)] = &[("perdix", 3, "", 38)];
+
+#[test]
+fn ratio_from_png_matches_vector_and_golden() {
+    for (dir, seed, suffix, least) in RATIOS {
+        let what = format!("{dir} ratio {seed} (png)");
+        let x = extract_png(dir, "ratio", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        assert_eq!(x.panels.len(), 2, "{what}: panels");
+        let v = lynceus::extract_file(
+            bundle_at(dir, "ratio", *seed).join("figures/fig01.pdf"),
+            "ratio",
+            &Options::default(),
+        )
+        .unwrap();
+        let bins = |e: &Extraction| {
+            e.panels[0]
+                .series
+                .iter()
+                .map(|s| s.bins.len())
+                .max()
+                .unwrap_or(0)
+        };
+        assert_eq!(bins(&x), bins(&v), "{what}: prediction bins");
+        let png = bundle_at(dir, "ratio", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let mut near = 0;
+        for (p, q) in x.panels.iter().zip(&v.panels) {
+            let bb = p.bbox.unwrap();
+            let t = |log: bool, v: f64| if log { v.log10() } else { v };
+            let (lx, ly) = (
+                matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+                matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+            );
+            let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+            let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+            let got: Vec<&lynceus::extractors::Point> =
+                p.series.iter().flat_map(|s| &s.points).collect();
+            for r in q.series.iter().flat_map(|s| &s.points) {
+                let d = got
+                    .iter()
+                    .map(|g| ((t(lx, g.x) - t(lx, r.x)) * xp).hypot((t(ly, g.y) - t(ly, r.y)) * yp))
+                    .fold(f64::INFINITY, f64::min);
+                near += usize::from(d <= 1.0);
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} points within 1 px of the vector figure's, want {least}"
+        );
+        golden(&x, "ratio", suffix, *seed, &what);
+    }
+}

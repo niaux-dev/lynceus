@@ -84,11 +84,11 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
          "line": ("plain", "markers"), "scatter": ("filled", "cross"),
-         "profile": ("filled", "open")}
+         "profile": ("filled", "open"), "ratio": ("plain", "grid")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -102,12 +102,24 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "markers" if (choices.get("marker") or choices.get("markers")) else "plain"
     if kind == "scatter":
         return "cross" if choices.get("marker") in ("+", "x") else "filled"
+    if kind == "ratio":
+        return "grid" if choices.get("grid") else "plain"
     return choices.get("mode")
 
 
 def read_truth(bundle: Path, fig: dict, kind: str):
     """The truth data of a figure: JSON for histograms, the CSV table of points for markers
     (as tools/eval_extract.py reads it)."""
+    if kind == "ratio":
+        # the prediction histogram and the data points (√N errors) of the main panel, the
+        # ratio points of the lower panel (as tools/eval_extract.py reads them)
+        d = json.loads((bundle / fig["data"]).read_text())
+        e = d["edges"]
+        cs = [0.5 * (a + b) for a, b in zip(e, e[1:])]
+        return {"edges": e, "counts": d["prediction"],
+                "data": [{"x": c, "y": n, "yerr": math.sqrt(n)} for c, n in zip(cs, d["data"]) if n > 0],
+                "ratio": [{"x": c, "y": r, "yerr": re} for c, n, r, re in zip(cs, d["data"], d["ratio"], d["ratio_err"])
+                          if n > 0 and r is not None]}
     if kind == "scatter":
         d = json.loads((bundle / fig["data"]).read_text())
         names = [k[:-2] for k in d if k.endswith(":x")]
@@ -474,6 +486,43 @@ def score_scatter(ext: dict | None, truth: list, spec: dict, px_per_pt: float, h
     return r
 
 
+def score_ratio(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """ratio: the main panel's prediction histogram (as hist1d), its data points and the lower
+    panel's ratio points (as markers, on the ratio axis); right if all three are right. Points
+    right count over both panels."""
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": len(truth["counts"]), "flagged": False, "ok": False, "series": 3,
+         "series_got": 0, "pts": len(truth["data"]) + len(truth["ratio"]), "pts_ok": 0}
+    if not ext or len(ext.get("panels", [])) < 2:
+        return r
+    main, low = ext["panels"][0], ext["panels"][1]
+    r["found"] = True
+    r["series_got"] = len(main["series"]) + len(low["series"])
+    hist = [s for s in main["series"] if s.get("bins")]
+    pts = [s for s in main["series"] if s.get("points")]
+    rpts = [s for s in low["series"] if s.get("points")]
+    sb = score_bins(hist[0]["bins"], truth, spec, main, px_per_pt) if hist else dict(r, found=False)
+    sd = score_markers({"panels": [dict(main, series=pts[:1])]} if pts else None, [truth["data"]], spec,
+                       px_per_pt, hidden)
+    rspec = dict(spec, y={"scale": "linear", "lim": spec["extra"]["ratio_axis"]["lim"]})
+    sr = score_markers({"panels": [dict(low, series=rpts[:1])]} if rpts else None, [truth["ratio"]], rspec,
+                       px_per_pt)
+    sub = (sb, sd, sr)
+    r["pts_ok"] = sd["pts_ok"] + sr["pts_ok"]
+    r["n_got"] = sb.get("n_got", len(truth["counts"]))
+    r["axes_ok"] = all(x["axes_ok"] for x in sub)
+    r["flagged"] = any(x["flagged"] for x in sub)
+    r["count_ok"] = all(x["count_ok"] for x in sub)
+    r["covered"] = sb["covered"]
+    e = [x["edge_px"] for x in sub]
+    v = [x["value_px"] for x in sub]
+    r["edge_px"] = None if None in e else max(e)
+    r["value_px"] = None if None in v else max(v)
+    r["ok"] = all(x["ok"] for x in sub)
+    r["hist_ok"], r["data_ok"], r["ratio_ok"] = sb["ok"], sd["ok"], sr["ok"]
+    return r
+
+
 def out_name(kind: str, style: str) -> str:
     return f"raster-extract-{style}" if kind == "hist1d" else f"raster-extract-{kind}-{style}"
 
@@ -526,6 +575,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
         return score_line(ext, truth, spec, px_per_pt, hidden)
     if kind == "scatter":
         return score_scatter(ext, truth, spec, px_per_pt, hidden)
+    if kind == "ratio":
+        return score_ratio(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -640,7 +691,8 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
                                       "bins", "n_got", "edge_px", "value_px", "series", "series_got",
                                       "pts", "pts_ok")},
         "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
-                      "scatter": "scatter/markers", "profile": "profile/errorbar"}.get(kind, f"{kind}/stairs"),
+                      "scatter": "scatter/markers", "profile": "profile/errorbar",
+                      "ratio": "ratio/panels"}.get(kind, f"{kind}/stairs"),
         "edge_tol_px": POINT_PX if kind in ("markers", "scatter", "profile") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
@@ -686,11 +738,11 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile") else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile", "ratio") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind in ("markers", "line", "scatter", "profile") and src == "vector":
+                if args.kind in ("markers", "line", "scatter", "profile", "ratio") and src == "vector":
                     hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
@@ -756,7 +808,14 @@ def main(argv=None) -> int:
         lines += ["", "Points right (matched one to one, within %.1f px in x and y), and extra points read, all figures:" % POINT_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%}), "
                   f"{s['extra']} extra" for src, s in summary.items()]
-    if args.kind in ("markers", "profile"):
+    if args.kind == "ratio":
+        lines += ["", "Parts right (prediction histogram / data points / ratio points), all figures:", ""]
+        for src in order:
+            rs = agg.get(src, [])
+            if rs:
+                lines.append(f"- {src}: " + " / ".join(f"{sum(r.get(k, False) for r in rs)}" for k in
+                                                       ("hist_ok", "data_ok", "ratio_ok")) + f" of {len(rs)}")
+    if args.kind in ("markers", "profile", "ratio"):
         lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
                   for src, s in summary.items()]
