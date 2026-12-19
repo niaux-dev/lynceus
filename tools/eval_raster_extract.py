@@ -1,5 +1,6 @@
 """Raster data evaluation (testing only): read hist1d (or, with --kind hist_stacked, stacked
-histogram; with --kind markers, points with error bars; with --kind line, lines) data from PNG
+histogram; with --kind markers, points with error bars; with --kind line, lines; with --kind
+scatter, point clouds) data from PNG
 renderings of the test figures and score them against the truth saved with them, in pixels.
 
 Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt), as
@@ -36,6 +37,12 @@ the pairing of least distance; a truth point is right when it lies within VALUE_
 polyline read (the vertices need not be the truth's points), a figure is right when every point
 is, the ends lie within VALUE_PX of the first and last points along x, and the number of lines
 is right. Points under a legend box are left out; the share of points right can be checked.
+scatter: every figure (any marker, opaque or translucent); series are paired with the truth's
+by the pairing of least mean nearest-neighbour distance, and within a pair truth and read
+points are matched one to one, closest first. A truth point is right when its match lies
+within POINT_PX in x and y; a figure is right when every point is, no extra point is read and
+the number of series is right (markers hidden under others make that rare). Points under a
+legend box are left out; the share of points right and the extra points are reported.
 
 With --gallery DIR, a few figures read from one input (--gallery-src, pdftoppm@150 by default)
 are kept for the site's "Plots from PNG" category: the PNG Lynceus read, the generator's truth
@@ -75,10 +82,10 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
-         "line": ("plain", "markers")}
+         "line": ("plain", "markers"), "scatter": ("filled", "cross")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -90,12 +97,18 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "open" if choices.get("open_markers") else "filled"
     if kind == "line":
         return "markers" if (choices.get("marker") or choices.get("markers")) else "plain"
+    if kind == "scatter":
+        return "cross" if choices.get("marker") in ("+", "x") else "filled"
     return choices.get("mode")
 
 
 def read_truth(bundle: Path, fig: dict, kind: str):
     """The truth data of a figure: JSON for histograms, the CSV table of points for markers
     (as tools/eval_extract.py reads it)."""
+    if kind == "scatter":
+        d = json.loads((bundle / fig["data"]).read_text())
+        names = [k[:-2] for k in d if k.endswith(":x")]
+        return [[{"x": x, "y": y} for x, y in zip(d[f"{n}:x"], d[f"{n}:y"])] for n in names]
     if kind not in ("markers", "line"):
         return json.loads((bundle / fig["data"]).read_text())
     import csv
@@ -349,6 +362,105 @@ def score_line(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidd
     return r
 
 
+def score_scatter(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """scatter: clouds of points without order. Series paired with the truth's by the pairing
+    of least mean nearest-neighbour distance; within a pair, truth and read points are matched
+    one to one, closest pairs first, and a truth point is right when its match lies within
+    POINT_PX in x and y. A figure is right when the series count is right, every truth point
+    is right and no extra point is read. Points outside the axis limits or under a legend
+    (`hidden`) are left out on both sides."""
+    import itertools
+
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+
+    def inside(q):
+        return (min(xl) <= q["x"] <= max(xl) and min(yl) <= q["y"] <= max(yl)
+                and math.isfinite(tx(q["x"])) and math.isfinite(ty(q["y"])))
+
+    truth = [[q for q in t if inside(q) and not (hidden and hidden(q))] for t in truth]
+    truth = [t for t in truth if t]
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": sum(len(t) for t in truth), "flagged": False, "ok": False,
+         "series": len(truth), "series_got": 0, "pts": sum(len(t) for t in truth), "pts_ok": 0,
+         "n_got": 0, "extra": 0}
+    if not ext:
+        return r
+    panels = [p for p in ext["panels"] if p["series"] and p["series"][0].get("points")]
+    if not panels:
+        return r
+    p = panels[0]
+    r["found"] = True
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], xl, xs) < LIM_OK and lim_err(p["y"]["lim"], yl, ys) < LIM_OK)
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    x_px = (bb[2] - bb[0]) * px_per_pt / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = (bb[3] - bb[1]) * px_per_pt / abs(ty(yl[1]) - ty(yl[0]))
+
+    def px(q):
+        return (tx(q["x"]) * x_px, ty(q["y"]) * y_px)
+
+    got = [[px(q) for q in s["points"] if inside(q) and not (hidden and hidden(q))] for s in p["series"]]
+    got = [g for g in got if g]
+    r["series_got"] = len(got)
+    r["n_got"] = sum(len(g) for g in got)
+    tpx = [[px(q) for q in t] for t in truth]
+    cell = 4.0
+
+    def grid(pts):
+        gr = defaultdict(list)
+        for i, (u, v) in enumerate(pts):
+            gr[(int(u // cell), int(v // cell))].append(i)
+        return gr
+
+    def near(gr, pts, q, reach):
+        cu, cv = int(q[0] // cell), int(q[1] // cell)
+        k = int(reach // cell) + 1
+        for du in range(-k, k + 1):
+            for dv in range(-k, k + 1):
+                for i in gr.get((cu + du, cv + dv), ()):
+                    d = max(abs(pts[i][0] - q[0]), abs(pts[i][1] - q[1]))
+                    if d <= reach:
+                        yield d, i
+
+    def nn_mean(t, g):
+        gr = grid(g)
+        return sum(min((d for d, _ in near(gr, g, q, 8.0)), default=8.0) for q in t) / len(t)
+
+    def matched(t, g):
+        gr = grid(g)
+        pairs = sorted((d, a, b) for a, q in enumerate(t) for d, b in near(gr, g, q, POINT_PX))
+        used_t, used_g, n, worst = set(), set(), 0, 0.0
+        for d, a, b in pairs:
+            if a in used_t or b in used_g:
+                continue
+            used_t.add(a)
+            used_g.add(b)
+            n += 1
+            worst = max(worst, d)
+        return n, worst
+
+    if not got or not tpx:
+        return r
+    k = min(len(got), len(tpx))
+    cost = [[nn_mean(t, g) for g in got] for t in tpx]
+    best = min(((ti, gi) for ti in itertools.permutations(range(len(tpx)), k)
+                for gi in itertools.permutations(range(len(got)), k)),
+               key=lambda tg: sum(cost[a][b] for a, b in zip(*tg)))
+    n_ok, worst = 0, 0.0
+    for a, b in zip(*best):
+        n, w = matched(tpx[a], got[b])
+        n_ok += n
+        worst = max(worst, w)
+    r["pts_ok"] = n_ok
+    r["extra"] = r["n_got"] - n_ok
+    r["count_ok"] = len(got) == len(tpx)
+    r["edge_px"] = round(worst, 3)
+    r["ok"] = r["count_ok"] and n_ok == r["pts"] and r["n_got"] == r["pts"]
+    return r
+
+
 def out_name(kind: str, style: str) -> str:
     return f"raster-extract-{style}" if kind == "hist1d" else f"raster-extract-{kind}-{style}"
 
@@ -399,6 +511,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
         return score_markers(ext, truth, spec, px_per_pt, hidden)
     if kind == "line":
         return score_line(ext, truth, spec, px_per_pt, hidden)
+    if kind == "scatter":
+        return score_scatter(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -512,8 +626,9 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
         **{k: result.get(k) for k in ("seed", "src", "ok", "flagged", "found", "count_ok", "axes_ok",
                                       "bins", "n_got", "edge_px", "value_px", "series", "series_got",
                                       "pts", "pts_ok")},
-        "extractor": {"markers": "markers/errorbar", "line": "line/polyline"}.get(kind, f"{kind}/stairs"),
-        "edge_tol_px": POINT_PX if kind == "markers" else EDGE_PX, "value_tol_px": VALUE_PX,
+        "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
+                      "scatter": "scatter/markers"}.get(kind, f"{kind}/stairs"),
+        "edge_tol_px": POINT_PX if kind in ("markers", "scatter") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
 
@@ -558,11 +673,11 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind in ("markers", "line") else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind in ("markers", "line") and src == "vector":
+                if args.kind in ("markers", "line", "scatter") and src == "vector":
                     hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
@@ -612,6 +727,7 @@ def main(argv=None) -> int:
         pts_ok = sum(r.get("pts_ok", 0) for r in rs)
         summary[src] = {"n": n, "right": ok, "rate": round(ok / n, 4), "wilson": [lo, hi],
                         "points": pts, "points_right": pts_ok,
+                        "extra": sum(r.get("extra", 0) for r in rs),
                         "points_rate": round(pts_ok / pts, 4) if pts else None,
                         "axes_right": len(ax), "right_given_axes": ok_ax, "bins_found": cnt,
                         "value_px_median": med, "value_px_p95": p95,
@@ -623,6 +739,10 @@ def main(argv=None) -> int:
         lines += ["", "Points right (truth point within %.1f px of the line read), all figures:" % VALUE_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
                   for src, s in summary.items()]
+    if args.kind == "scatter":
+        lines += ["", "Points right (matched one to one, within %.1f px in x and y), and extra points read, all figures:" % POINT_PX, ""]
+        lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%}), "
+                  f"{s['extra']} extra" for src, s in summary.items()]
     if args.kind == "markers":
         lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"

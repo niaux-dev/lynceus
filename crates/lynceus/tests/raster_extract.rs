@@ -276,3 +276,59 @@ fn line_from_png_matches_truth_and_golden() {
         golden(&x, "line", suffix, *seed, &what);
     }
 }
+
+/// scatter: (fixture folder, seed, golden suffix, least truth points with a read point
+/// within 1 px in x and y). Seed 3 draws one dense cloud of 960 small translucent triangles;
+/// where they pile up, markers hide each other, so only part of them can be read (560 of
+/// 960 matplotlib, 669 ROOT).
+/// tools/eval_raster_extract.py --kind scatter scores the generated figures in full.
+const CLOUDS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 540), ("perdix-root", 3, "_root", 645)];
+
+#[test]
+fn scatter_from_png_matches_truth_and_golden() {
+    for (dir, seed, suffix, least) in CLOUDS {
+        let what = format!("{dir} scatter {seed} (png)");
+        let x = extract_png(dir, "scatter", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let p = &x.panels[0];
+        let truth = truth_item_at(dir, "scatter", *seed);
+        let n = common::series_of(&truth).len();
+        assert_eq!(p.series.len(), n, "{what}: number of series");
+        let png = bundle_at(dir, "scatter", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+        );
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let px = |x: f64, y: f64| [t(lx, x) * xp, t(ly, y) * yp];
+        let got: Vec<[f64; 2]> = p
+            .series
+            .iter()
+            .flat_map(|s| s.points.iter().map(|q| px(q.x, q.y)))
+            .collect();
+        let mut near = 0;
+        for i in 0..n {
+            for r in rows(&truth, i) {
+                let c = px(r["x"], r["y"]);
+                near += usize::from(
+                    got.iter()
+                        .any(|g| (g[0] - c[0]).abs() <= 1.0 && (g[1] - c[1]).abs() <= 1.0),
+                );
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} truth points with a read point within 1 px, want {least}"
+        );
+        golden(&x, "scatter", suffix, *seed, &what);
+    }
+}
