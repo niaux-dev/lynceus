@@ -460,7 +460,9 @@ One PR each, in this order. `scatter` first:
   between the markers: not a line (an ink with markers on it must bend off them).
 - **Evaluation**: `tools/eval_raster_extract.py --kind profile`, scored as markers. First
   numbers (points right, local): matplotlib native 56 %, 100 dpi 28 %, 150 dpi 55 %, 300 dpi
-  30 %; ROOT native 41 %, 100 dpi 23 %, 150 dpi 55 %, 300 dpi 46 %.
+  30 %; ROOT native 41 %, 100 dpi 23 %, 150 dpi 55 %, 300 dpi 46 %. CI (matplotlib): 60/29/55/
+  26 %; thresholds 0.03 below. hist1d from PNG, matplotlib at 300 dpi, drops to 43 of 64 right
+  (threshold 0.64).
 - **Known gaps**: series drawn on the same bins hide each other's markers; matplotlib
   triangles about 1 px high in small PNGs; errors of the mean shorter than the marker (not
   drawn by ROOT, hidden by matplotlib); 300 dpi (thick bars and caps); 72 dpi.

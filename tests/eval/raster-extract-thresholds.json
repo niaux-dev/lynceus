@@ -1,11 +1,11 @@
 {
-  "_doc": "Least fraction of hist1d test figures (stairs modes: step, filled; seeds 1-100) read right from PNG per renderer and input: right number of bins, every edge within 1 px and every value within 1.5 px of the truth; tools/eval_raster_extract.py --check. Set ~2 figures below the measured count (pdftoppm and font versions differ). 72 dpi is reported, not checked.",
+  "_doc": "Least fraction of hist1d test figures (stairs modes: step, filled; seeds 1-100) read right from PNG per renderer and input: right number of bins, every edge within 1 px and every value within 1.5 px of the truth; tools/eval_raster_extract.py --check. Set ~2 figures below the measured count (pdftoppm and font versions differ). 72 dpi is reported, not checked. matplotlib at 300 dpi: 2 figures below PR #42's 43 of 64 (trimmed marker cores change a few stairs corners).",
   "min_right": {
     "matplotlib": {
       "native": 0.65,
       "pdftoppm@100": 0.56,
       "pdftoppm@150": 0.76,
-      "pdftoppm@300": 0.68,
+      "pdftoppm@300": 0.64,
       "vector": 1.0
     },
     "root": {

@@ -1,5 +1,5 @@
 {
-  "_doc": "profile test figures (1-3 samples, a marker per bin with the bin as x error bar and the error of the mean as y error bar, filled or open markers; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind profile --check. Scored as markers: a point is right when its centre lies within 1 px and each error bar end within 1.5 px of the truth (a bar shorter than the marker may be missing). Few figures have every point right, so the share of points read right is checked (min_points_right), provisionally 0.03 below the local share (matplotlib 56/28/55/30 %, ROOT 41/23/55/46 % native/100/150/300 dpi), to be reset 0.03 below CI's share; figures only from the vector PDF (ROOT leaves out error bars shorter than the marker, which the vector extractor flags: 70 of 100 right). 72 dpi is reported, not checked.",
+  "_doc": "profile test figures (1-3 samples, a marker per bin with the bin as x error bar and the error of the mean as y error bar, filled or open markers; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind profile --check. Scored as markers: a point is right when its centre lies within 1 px and each error bar end within 1.5 px of the truth (a bar shorter than the marker may be missing). Few figures have every point right, so the share of points read right is checked (min_points_right), matplotlib 0.03 below the share measured in CI (PR #42: 60/29/55/26 % native/100/150/300 dpi), ROOT provisionally 0.03 below the local share (41/23/55/46 %), to be reset from CI's; figures only from the vector PDF (ROOT leaves out error bars shorter than the marker, which the vector extractor flags: 70 of 100 right). 72 dpi is reported, not checked.",
   "min_right": {
     "matplotlib": {
       "vector": 1.0
@@ -10,10 +10,10 @@
   },
   "min_points_right": {
     "matplotlib": {
-      "native": 0.53,
-      "pdftoppm@100": 0.25,
+      "native": 0.57,
+      "pdftoppm@100": 0.26,
       "pdftoppm@150": 0.52,
-      "pdftoppm@300": 0.27
+      "pdftoppm@300": 0.23
     },
     "root": {
       "native": 0.38,
