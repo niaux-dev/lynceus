@@ -140,6 +140,13 @@ fn read_ink(
     if ((line.x1() - line.x0()) as f64) < 0.25 * width {
         return None;
     }
+    // a line holds most of its ink: a cloud of points (a scatter plot) holds runs in many
+    // columns that a path through it can link, but most of its ink lies off the path
+    let total: f64 = nodes.iter().map(|n| n.1.m).sum();
+    let on: f64 = line.runs.iter().map(|r| r.1.m).sum();
+    if on < 0.5 * total {
+        return None;
+    }
     // a filled area (a filled histogram) stands on the floor in most columns: not a line
     let floor = inner[3] as f64 - 1.0;
     if 2 * line.runs.iter().filter(|r| r.1.y1 >= floor).count() > line.runs.len() {
@@ -232,6 +239,11 @@ fn read_ink(
         .filter(|w| off_marks(w[0].0) && off_marks(w[1].0))
         .count();
     if cover < 0.5 || (cover < 0.75 && (moving_free as f64) < 0.3 * free.max(1) as f64) {
+        return None;
+    }
+    // markers joined by flat bars (a profile: each bin's horizontal error bar runs to the
+    // next) hold still between the markers; a line with markers on it bends there
+    if marks.len() >= 3 && (moving_free as f64) < 0.08 * free.max(1) as f64 {
         return None;
     }
     let samples: Vec<[f64; 2]> = line

@@ -209,6 +209,61 @@ fn markers_from_png_match_truth_and_golden() {
     }
 }
 
+/// profile: (fixture folder, seed, golden suffix, least truth points with a marker read within
+/// a pixel of them). Seed 3 draws two samples of triangles at the bins' centres, the bins as x
+/// error bars running into each other and most errors of the mean shorter than the marker. The
+/// native PNGs hold about 2 px per pt: the matplotlib triangles are read about 1 px
+/// high, so 1 of 16 lies within a pixel (ROOT 7); two more sit under the legend.
+/// tools/eval_raster_extract.py --kind profile scores the generated figures in full.
+const PROFILES: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 1), ("perdix-root", 3, "_root", 7)];
+
+#[test]
+fn profile_from_png_matches_truth_and_golden() {
+    for (dir, seed, suffix, least) in PROFILES {
+        let what = format!("{dir} profile {seed} (png)");
+        let x = extract_png(dir, "profile", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let p = &x.panels[0];
+        let truth = truth_item_at(dir, "profile", *seed);
+        let n = common::series_of(&truth).len();
+        assert_eq!(p.series.len(), n, "{what}: number of series");
+        let png = bundle_at(dir, "profile", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+        );
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let got: Vec<&lynceus::extractors::Point> =
+            p.series.iter().flat_map(|s| &s.points).collect();
+        let mut near = 0;
+        for i in 0..n {
+            for r in rows(&truth, i) {
+                let d = got
+                    .iter()
+                    .map(|q| {
+                        ((t(lx, q.x) - t(lx, r["x"])) * xp).hypot((t(ly, q.y) - t(ly, r["y"])) * yp)
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                near += usize::from(d <= 1.0);
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} truth points with a marker within 1 px, want {least}"
+        );
+        golden(&x, "profile", suffix, *seed, &what);
+    }
+}
+
 /// line: (fixture folder, seed, golden suffix, least truth points within 1.5 px of the line
 /// read). Seed 3 draws four lines, dashed and dotted, with triangle markers, crossing each
 /// other: 64 of 72 points (both renderers) lie within 1.5 px of the line read; the rest sit
@@ -274,5 +329,61 @@ fn line_from_png_matches_truth_and_golden() {
             "{what}: {near} truth points within 1.5 px of a line, want {least}"
         );
         golden(&x, "line", suffix, *seed, &what);
+    }
+}
+
+/// scatter: (fixture folder, seed, golden suffix, least truth points with a read point
+/// within 1 px in x and y). Seed 3 draws one dense cloud of 960 small translucent triangles;
+/// where they pile up, markers hide each other, so only part of them can be read (560 of
+/// 960 matplotlib, 669 ROOT).
+/// tools/eval_raster_extract.py --kind scatter scores the generated figures in full.
+const CLOUDS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 540), ("perdix-root", 3, "_root", 645)];
+
+#[test]
+fn scatter_from_png_matches_truth_and_golden() {
+    for (dir, seed, suffix, least) in CLOUDS {
+        let what = format!("{dir} scatter {seed} (png)");
+        let x = extract_png(dir, "scatter", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let p = &x.panels[0];
+        let truth = truth_item_at(dir, "scatter", *seed);
+        let n = common::series_of(&truth).len();
+        assert_eq!(p.series.len(), n, "{what}: number of series");
+        let png = bundle_at(dir, "scatter", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+        );
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let px = |x: f64, y: f64| [t(lx, x) * xp, t(ly, y) * yp];
+        let got: Vec<[f64; 2]> = p
+            .series
+            .iter()
+            .flat_map(|s| s.points.iter().map(|q| px(q.x, q.y)))
+            .collect();
+        let mut near = 0;
+        for i in 0..n {
+            for r in rows(&truth, i) {
+                let c = px(r["x"], r["y"]);
+                near += usize::from(
+                    got.iter()
+                        .any(|g| (g[0] - c[0]).abs() <= 1.0 && (g[1] - c[1]).abs() <= 1.0),
+                );
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} truth points with a read point within 1 px, want {least}"
+        );
+        golden(&x, "scatter", suffix, *seed, &what);
     }
 }

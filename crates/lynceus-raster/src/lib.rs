@@ -21,6 +21,7 @@
 
 use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
+pub mod cloud;
 pub mod curve;
 pub mod data;
 pub mod glyphs;
@@ -698,10 +699,31 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         // markers or stairs: markers when most of them carry error bars and they are about as
         // wide as tall (else they are corners and steps of the stairs)
         let cvs = curve::curves(g, f);
-        let pts: Vec<points::Series> = points::points(g, f)
+        let mut pts: Vec<points::Series> = points::points(g, f)
             .into_iter()
             .filter(|p| p.markers() && !cvs.iter().any(|c| c.colour == p.colour))
             .collect();
+        // inks of many small blobs: point clouds (scatter plots), also where the markers
+        // reader saw error bars (the neighbouring points of a dense cloud) but the cloud
+        // holds many more points than it read markers, or more points than plots with error
+        // bars draw (40)
+        let taken: Vec<String> = cvs.iter().map(|c| c.colour.clone()).collect();
+        for cl in cloud::clouds(g, f, &taken) {
+            match pts.iter().position(|p| p.colour == cl.colour) {
+                // the same marker either way (a blob of a marker with its error bars is much
+                // larger than the marker; specks much smaller)
+                Some(i)
+                    if (cl.marks.len() >= 2 * pts[i].marks.len() || cl.marks.len() >= 40)
+                        && (0.4..=1.5).contains(
+                            &(cl.size[0].max(cl.size[1]) / pts[i].size[0].max(pts[i].size[1])),
+                        ) =>
+                {
+                    pts[i] = cl
+                }
+                Some(_) => {}
+                None => pts.push(cl),
+            }
+        }
         let st: Vec<data::Stairs> = data::stairs(g, f)
             .into_iter()
             .filter(|s| {
