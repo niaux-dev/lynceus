@@ -113,6 +113,11 @@ jobs:
         run: |
           python tools/eval_raster_extract.py --kind line --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-line-thresholds.json
           python tools/eval_raster_extract.py --kind line --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-line-thresholds.json
+      - name: scatter data from PNG
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/eval_raster_extract.py --kind scatter --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-scatter-thresholds.json
+          python tools/eval_raster_extract.py --kind scatter --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-scatter-thresholds.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

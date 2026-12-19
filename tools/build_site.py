@@ -437,9 +437,21 @@ def failure(res: dict) -> str:
 def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
-        what = {"markers/errorbar": "markers", "line/polyline": "line"}.get(res.get("extractor"), "histogram")
+        what = {"markers/errorbar": "markers", "line/polyline": "line",
+                "scatter/markers": "points"}.get(res.get("extractor"), "histogram")
         return f"nothing read (no {what} found in the frame)"
     pts = res.get("extractor") == "markers/errorbar"
+    if res.get("extractor") == "scatter/markers":
+        out = []
+        if res.get("series") and res.get("series_got") != res.get("series"):
+            out.append(f"{res.get('series_got')} series read, {res.get('series')} drawn")
+        if not res.get("axes_ok"):
+            out.append("axis limits off by more than 0.5 % of the span")
+        if res.get("pts"):
+            out.append(f"{res.get('pts_ok', 0)} of {res['pts']} points right")
+        if res.get("n_got") is not None and res.get("pts_ok") is not None and res["n_got"] > res["pts_ok"]:
+            out.append(f"{res['n_got'] - res['pts_ok']} points read that match none drawn")
+        return "; ".join(out) or "differs from the truth"
     if res.get("extractor") == "line/polyline" and res.get("found"):
         out = []
         if res.get("series") and res.get("series_got") != res.get("series"):
@@ -515,7 +527,7 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
-    if rep.get("kind") in ("markers", "line"):
+    if rep.get("kind") in ("markers", "line", "scatter"):
         return _raster_points_table(rep)
     if rep.get("kind", "hist1d") == "hist_stacked":
         drawn = "drawn as flat fills, outlined or not"
@@ -551,6 +563,28 @@ def _raster_points_table(rep: dict) -> str:
     """Markers or lines read from PNG: figures and points right per input."""
     sm = rep["summary"]
     a, b = rep.get("seeds", ["?", "?"])
+    if rep.get("kind") == "scatter":
+        head = (f'<p class="evalhead">Point clouds read from PNG on test figures {a}-{b}: markers of any '
+                'shape and size, opaque or translucent, overlapping where the cloud is dense. Truth and read '
+                f'points are matched one to one; a point is right when its match lies within '
+                f'{rep.get("point_px", 1)} px in x and y. A figure is right when every point is right, no '
+                'point is read twice and the number of series is right. Points under a legend are left out. '
+                'Markers hidden under others cannot be seen, so dense clouds are never all right.</p>')
+        hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+              "<th>extra points read</th><th>series count right</th></tr>")
+        rows = ""
+        for src, v in sm.items():
+            if src == "vector":
+                continue
+            cls = "ok" if v["right"] == v["n"] else "bad"
+            pr = f'{v["points_right"]} of {v["points"]} ({v["points_right"] / max(v["points"], 1):.0%})'
+            rows += (f'<tr><th>{_e(src)}</th><td>{v["n"]}</td><td class="{cls}">{v["right"]} ({v["rate"]:.0%})</td>'
+                     f'<td>{v["right_given_axes"]}/{v["axes_right"]}</td><td>{pr}</td><td>{v.get("extra", 0)}</td>'
+                     f'<td>{v["bins_found"]}</td></tr>')
+        ref = sm.get("vector")
+        tail = (f'<p class="evalhead">Same figures from the vector PDF: {ref["right"]} of {ref["n"]} right, '
+                f'{ref["points_right"]} of {ref["points"]} points.</p>' if ref else "")
+        return head + f'<table class="eval">{hs}{rows}</table>' + tail
     if rep.get("kind") == "line":
         head = (f'<p class="evalhead">Lines read from PNG on test figures {a}-{b}, with or without markers, '
                 f'any dash. A point of the truth is right when it lies within {rep.get("value_px", 1.5)} px of '
@@ -769,7 +803,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:

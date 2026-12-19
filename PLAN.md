@@ -415,6 +415,35 @@ One PR each, in this order. `hist_stacked` first:
   end meets the frame (about 9 of 100 at 150 dpi); lines that run along each other or along
   the frame; 72 dpi; series names (legend letters are not read).
 
+## 7e. Next kinds from PNG: scatter, profile, ratio (Andi, 2026-12-19)
+
+One PR each, in this order. `scatter` first:
+
+- **Cloud reader** (`lynceus-raster::cloud`, per coloured ink that is no line): the coverage
+  map thresholded at half the coverage of one marker (the most common peak coverage of the
+  ink's blobs: a translucent marker covers less than the ink, which is read where markers
+  overlap); the area and ink mass of one marker are the most common among the blobs, and the
+  mean of those single markers is the shape of one marker. A blob of one marker gives the
+  middle of its extent (a triangle's centre is not its centroid); a blob of several is taken
+  apart one marker at a time by matching that shape and taking it away (as in CLEAN). Not
+  clouds: specks of one pixel (antialiased edges), filled areas whose large blobs stand on the
+  floor, markers more than twice as long as wide (error bar caps), dots on a lattice (fill
+  patterns, gaps of dotted grid lines), inks with few single markers. Two inks of about the
+  same colour that read the same markers keep the more used one. A cloud replaces what the
+  markers reader read for the same ink (neighbours in a dense cloud look like error bars)
+  when it holds twice as many points, or 40 or more, of about the same marker size. Output:
+  one box of the series' marker size per point, read by the unchanged `scatter/markers`.
+- **Lines**: an ink whose best path holds less than half of its ink is no line (a path can
+  link the points of a cloud from side to side).
+- **Evaluation**: `tools/eval_raster_extract.py --kind scatter` matches truth and read points
+  one to one (closest first, within 1 px in x and y) and reports extra points. First numbers
+  (points right, local): matplotlib native 36 %, 100 dpi 32 %, 150 dpi 43 %, 300 dpi 44 %;
+  ROOT native 33 %, 100 dpi 23 %, 150 dpi 53 %, 300 dpi 45 %. CI checks `min_points_right`.
+- **Known gaps**: markers hidden under others (dense opaque clouds: not readable); points read
+  in dense cores where the shape match guesses (extra points); light translucent colours below
+  the ink chroma threshold (not found); axes not calibrated (26 of 100 matplotlib figures at
+  150 dpi, mostly log axes with 10^n labels, an axes issue); 72 dpi.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

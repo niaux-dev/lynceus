@@ -548,7 +548,7 @@ fn triangle_tip(ink: &Ink, b: [f64; 4], lw: usize) -> Option<f64> {
 }
 
 /// A legend handle: dark text a little right of the marker, on its row.
-fn legend_handle(g: &Gray, m: &Mark, inner: [usize; 4]) -> bool {
+pub(crate) fn legend_handle(g: &Gray, m: &Mark, inner: [usize; 4]) -> bool {
     let s = (m.bbox[2] - m.bbox[0]).max(m.bbox[3] - m.bbox[1]).max(3.0);
     // inside the frame only (its lines and tick marks are no text)
     let x0 = (m.bbox[2] + 0.5 * s) as usize;
