@@ -67,10 +67,11 @@ pub fn inventory() -> Inventory {
             k.vector = Status::Available;
         }
         // raster input (PNG): the stairs drawings of a histogram so far (not points mode),
-        // stacks of flat fills, markers with error bars, lines, point clouds and profiles
+        // stacks of flat fills, markers with error bars, lines, point clouds, profiles and
+        // ratio plots
         if matches!(
             k.kind,
-            "hist1d" | "hist_stacked" | "markers" | "line" | "scatter" | "profile"
+            "hist1d" | "hist_stacked" | "markers" | "line" | "scatter" | "profile" | "ratio"
         ) {
             k.raster = Status::Partial;
         }
@@ -126,7 +127,9 @@ impl Inventory {
              polylines, with or without markers (dashed and dotted lines read less reliably); \
              `scatter` as clouds of markers, opaque or translucent (markers hidden under others \
              cannot be read); `profile` as markers with bin-wide x error bars (errors of the mean \
-             shorter than the marker cannot be read).\n\n\
+             shorter than the marker cannot be read); `ratio` as a filled prediction under black \
+             data points over a ratio panel (steps too small to see are split at the data points; \
+             ROOT's ratio panels are mostly not read yet).\n\n\
              ## Plot extractors\n\n\
              | Kind | Shows | Vector (PDF, SVG) | Raster | Milestone | Extractors |\n|---|---|---|---|---|---|\n",
         );

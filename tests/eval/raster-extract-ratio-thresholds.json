@@ -1,0 +1,24 @@
+{
+  "_doc": "ratio test figures (a filled prediction histogram under black data points with sqrt(N) error bars, over a panel of their ratio sharing the x axis; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind ratio --check. A figure is right when the prediction's bins are right (edges within 1 px, values within 1.5 px) and every data and ratio point is (centre within 1 px, bar ends within 1.5 px; a bar shorter than the marker may be missing); few are yet, so the share of data and ratio points read right is checked (min_points_right), provisionally 0.03 below the local share (matplotlib 56/45/68/48 %, ROOT 25/0/28/29 % native/100/150/300 dpi), to be reset 0.03 below CI's share; figures only from the vector PDF (88 and 84 of 100 right under this scoring: empty bins on log axes, ROOT's own axis limits). 72 dpi is reported, not checked.",
+  "min_right": {
+    "matplotlib": {
+      "vector": 0.85
+    },
+    "root": {
+      "vector": 0.81
+    }
+  },
+  "min_points_right": {
+    "matplotlib": {
+      "native": 0.53,
+      "pdftoppm@100": 0.42,
+      "pdftoppm@150": 0.65,
+      "pdftoppm@300": 0.45
+    },
+    "root": {
+      "native": 0.22,
+      "pdftoppm@150": 0.25,
+      "pdftoppm@300": 0.26
+    }
+  }
+}

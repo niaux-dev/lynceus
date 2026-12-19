@@ -347,7 +347,8 @@ fn frames(g: &Gray) -> Vec<PxFrame> {
     let hb = all_bands(g, false, (g.w / 8).max(20));
     // a vertical side under a fill drawn over it (a stacked histogram over the frame's left
     // side): the band goes on through the column where the fill takes its place
-    let vb: Vec<Band> = all_bands(g, true, (g.h / 8).max(20))
+    // (a sixteenth of the height: a ratio panel under a main panel can be that short)
+    let vb: Vec<Band> = all_bands(g, true, (g.h / 16).max(20))
         .into_iter()
         .map(|b| filled_on(g, b))
         .collect();
@@ -564,6 +565,29 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
             }
         }
     }
+    // where a side's outward ticks share their length more often than its inward runs do,
+    // inward runs much longer than them are data reaching the side (error bars standing on
+    // a ratio panel's floor), not ticks drawn both ways
+    let alike = |ls: &[f64]| -> usize {
+        let mut v = ls.to_vec();
+        v.sort_by(f64::total_cmp);
+        let med = v.get(v.len() / 2).copied().unwrap_or(0.0);
+        v.iter().filter(|l| (*l - med).abs() <= 1.0).count()
+    };
+    for side in 0u8..4 {
+        let lens = |o: bool| -> Vec<f64> {
+            out.iter()
+                .filter(|t| t.side == side && t.outward == o)
+                .map(|t| t.len)
+                .collect()
+        };
+        let (outs, ins) = (lens(true), lens(false));
+        if outs.len() < 2 || alike(&outs) < alike(&ins) {
+            continue;
+        }
+        let top = outs.iter().copied().fold(0.0, f64::max);
+        out.retain(|t| t.side != side || t.outward || t.len <= 1.25 * top + 1.5);
+    }
     out
 }
 
@@ -573,7 +597,8 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
 fn corner_ticks(f: &PxFrame, ts: &mut Vec<PxTick>, labels: &[glyphs::Line]) {
     for side in 0u8..4 {
         let on: Vec<PxTick> = ts.iter().filter(|t| t.side == side).cloned().collect();
-        if on.len() < 2 {
+        // one tick between two labelled corners is enough (a ratio panel: 0.5, 1, 1.5)
+        if on.is_empty() {
             continue;
         }
         let outward = on.iter().filter(|t| t.outward).count() * 2 >= on.len();
@@ -689,9 +714,34 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
     let mut points = Vec::new();
     let mut curves = Vec::new();
     for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
-        if let Some(st) = stack::stack(g, f) {
+        // black data points drawn over fills (a ratio plot's main panel)
+        let dark: Vec<points::Series> = points::dark_points(g, f)
+            .into_iter()
+            .filter(|p| p.markers())
+            .collect();
+        let hide: Vec<[f64; 4]> = dark
+            .iter()
+            .flat_map(|p| {
+                p.marks.iter().map(|m| {
+                    let [x0, y0, x1, y1] = m.bbox;
+                    let [b0, b1] = m.ybar.unwrap_or([y0, y1]);
+                    [x0, y0.min(b0), x1, y1.max(b1)]
+                })
+            })
+            .collect();
+        // a stack of two or more fills as it is; one fill only under black markers, read
+        // between them
+        if let Some(st) = stack::stack(g, f, &[]) {
             stairs.push(st);
             points.push(vec![]);
+            curves.push(vec![]);
+            continue;
+        }
+        if !hide.is_empty()
+            && let Some(st) = stack::stack(g, f, &hide)
+        {
+            stairs.push(st);
+            points.push(dark);
             curves.push(vec![]);
             continue;
         }
@@ -703,6 +753,11 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
             .into_iter()
             .filter(|p| p.markers() && !cvs.iter().any(|c| c.colour == p.colour))
             .collect();
+        // black markers only where no coloured line or markers are drawn (a ratio panel: in
+        // other plots black blobs are the letters of a legend whose handles are lines)
+        if !cvs.is_empty() || pts.iter().any(|p| !p.dark) {
+            pts.retain(|p| !p.dark);
+        }
         // inks of many small blobs: point clouds (scatter plots), also where the markers
         // reader saw error bars (the neighbouring points of a dense cloud) but the cloud
         // holds many more points than it read markers, or more points than plots with error

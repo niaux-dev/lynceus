@@ -438,7 +438,7 @@ fn is_rect(segs: &[Seg], bbox: [f64; 4]) -> bool {
     hit.iter().all(|h| *h)
 }
 
-/// Number of sides of a box with at least three tick-like marks: short straight segments
+/// Number of sides of a box with tick-like marks (see below): short straight segments
 /// perpendicular to the side, with one end on it.
 fn tick_sides(scene: &Scene, b: [f64; 4]) -> usize {
     let [x0, y0, x1, y1] = b;
@@ -470,7 +470,15 @@ fn tick_sides(scene: &Scene, b: [f64; 4]) -> usize {
             }
         }
     }
-    n.iter().filter(|k| **k >= 3).count()
+    // three ticks on a side, or two on a side next to three on another (a ratio panel's short
+    // y axis: 0 and 2) count
+    let three = n.iter().filter(|k| **k >= 3).count();
+    let two = n.iter().filter(|k| **k >= 2).count();
+    if three >= 1 && two >= 2 {
+        two.max(three)
+    } else {
+        three
+    }
 }
 
 fn key(v: f64) -> i64 {

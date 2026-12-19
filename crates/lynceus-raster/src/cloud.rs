@@ -274,7 +274,7 @@ fn read_ink(g: &Gray, c: &Cover, inner: [usize; 4], colour: String) -> Option<Se
         }
     }
     // legend handles: a marker with text right of it
-    marks.retain(|m| !legend_handle(g, m, inner));
+    marks.retain(|m| !legend_handle(g, m, inner, &[]));
     if marks.len() < 8 || lattice(&marks) {
         return None;
     }
@@ -285,6 +285,8 @@ fn read_ink(g: &Gray, c: &Cover, inner: [usize; 4], colour: String) -> Option<Se
         width: 1.0,
         size: [size_w, size_h],
         sigma: [0.3, 0.3],
+        handles: vec![],
+        dark: false,
     })
 }
 
