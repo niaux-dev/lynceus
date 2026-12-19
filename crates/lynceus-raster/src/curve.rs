@@ -241,6 +241,11 @@ fn read_ink(
     if cover < 0.5 || (cover < 0.75 && (moving_free as f64) < 0.3 * free.max(1) as f64) {
         return None;
     }
+    // markers joined by flat bars (a profile: each bin's horizontal error bar runs to the
+    // next) hold still between the markers; a line with markers on it bends there
+    if marks.len() >= 3 && (moving_free as f64) < 0.08 * free.max(1) as f64 {
+        return None;
+    }
     let samples: Vec<[f64; 2]> = line
         .runs
         .iter()

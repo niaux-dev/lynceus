@@ -118,6 +118,11 @@ jobs:
         run: |
           python tools/eval_raster_extract.py --kind scatter --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-scatter-thresholds.json
           python tools/eval_raster_extract.py --kind scatter --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-scatter-thresholds.json
+      - name: profile data from PNG
+        if: ${{ !cancelled() }}
+        run: |
+          python tools/eval_raster_extract.py --kind profile --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-profile-thresholds.json
+          python tools/eval_raster_extract.py --kind profile --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-profile-thresholds.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

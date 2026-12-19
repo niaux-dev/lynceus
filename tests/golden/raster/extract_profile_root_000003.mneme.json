@@ -1,0 +1,147 @@
+{
+ "mneme": "mneme/file/1",
+ "record": {
+   "core": {
+     "content_schema": "mneme/plot/1",
+     "created": "2026-12-12T00:00:00Z",
+     "method": {
+       "detail": "lynceus extractor profile/errorbar; error bars not fully drawn (cut at the frame edge or hidden by the marker; true errors may be larger): 8 points of \"series 0\", 8 points of \"series 1\"",
+       "name": "direct"
+     },
+     "producer": {
+       "tool": "lynceus",
+       "version": "0.1.0"
+     },
+     "sources": [
+       {
+         "format": "png",
+         "kind": "document",
+         "locator": {
+           "frames": [
+             {
+               "bbox": [
+                 75.101887,
+                 37.420521,
+                 473.759652,
+                 233.964094
+               ],
+               "panel": 0,
+               "x": {
+                 "along": "x",
+                 "edges": [
+                   0.103738192334,
+                   9.99759516916
+                 ],
+                 "scale": "linear"
+               },
+               "y": {
+                 "along": "y",
+                 "edges": [
+                   0.96922493681,
+                   8.88970925372
+                 ],
+                 "scale": "linear"
+               }
+             }
+           ],
+           "page": 0,
+           "page_size": [
+             498.461538,
+             249.230769
+           ]
+         },
+         "page": 0,
+         "sha256": "sha256:8486b7ad0401715fd2481330557c097fe94239f7a89293e0fef7d8423ff46f69"
+       }
+     ],
+     "stage": "extracted",
+     "type": "plot"
+   },
+   "id": "mneme:sha256:b35e9f3a2394e08a1fde1298d78c9c94850acc0d1d2152e775ed943ab5eb2bdd",
+   "labels": {
+     "confidentiality": {
+       "groups": [],
+       "level": "open"
+     },
+     "licence": null,
+     "links": [],
+     "retention": null,
+     "signoffs": []
+   },
+   "log": [
+     {
+       "action": "create",
+       "at": "2026-12-12T00:00:00Z",
+       "by": "lynceus",
+       "data": {
+         "confidentiality": {
+           "groups": [],
+           "level": "open"
+         },
+         "licence": null,
+         "links": [],
+         "retention": null,
+         "signoffs": []
+       },
+       "hash": "sha256:b5bf6c5c90fdb771ebc67007b02fad70ee9531a2f043dcc84de0166e31e93405",
+       "prev": "sha256:09c1225ac41c81005f313024445ef272d63b1e0493875611a36aad6a8f1c3385",
+       "seq": 0
+     }
+   ],
+   "schema": "mneme/record/1"
+ },
+ "description": {
+   "extra": {},
+   "kind": "profile",
+   "panels": [
+     {
+       "x": {
+         "label": "",
+         "lim": [
+           0.103738192334,
+           9.99759516916
+         ],
+         "scale": "linear"
+       },
+       "y": {
+         "label": "",
+         "lim": [
+           0.96922493681,
+           8.88970925372
+         ],
+         "scale": "linear"
+       }
+     }
+   ],
+   "schema": "mneme/plot/1",
+   "series": [
+     {
+       "mark": "markers",
+       "name": "series 0",
+       "panel": 0,
+       "style": {
+         "color": "#f89c20",
+         "marker": true
+       },
+       "y_axis": "y"
+     },
+     {
+       "mark": "markers",
+       "name": "series 1",
+       "panel": 0,
+       "style": {
+         "color": "#5790fc",
+         "marker": true
+       },
+       "y_axis": "y"
+     }
+   ]
+ },
+ "data": {
+  "series": [0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],
+  "x": [0.7140213093,1.95109922881,3.18817714831,4.42525506782,5.66233298732,6.89941088201,8.13648880152,9.37356672102,0.720893962478,1.95797188198,3.19504980149,4.43212772099,5.6692056405,6.9062835476,8.14336145469,9.3804393742],
+  "y": [4.63931521591,3.50102706761,3.054639564,2.83144583235,2.69752957724,2.56361332213,2.51897458386,2.42969706702,1.65967863035,1.63735924107,1.70431736862,1.8159142546,2.56361332213,4.76207178645,7.28416118384,8.19925560048],
+  "ex_lo": [0.604793640988,0.618538947344,0.618538972162,0.618538972162,0.618538972162,0.618538947344,0.618538947344,0.618538947344,0.611666294166,0.618538947344,0.625411600522,0.62541162534,0.62541162534,0.625411612931,0.625411600522,0.625411600522],
+  "ex_hi": [0.632284278518,0.632284278518,0.6322842537,0.6322842537,0.6322842537,0.618538972162,0.632284278518,0.467340552608,0.618538972162,0.62541162534,0.625411600522,0.625411600522,0.625411600522,0.625411612931,0.62541162534,0.611666294166]
+ }
+}

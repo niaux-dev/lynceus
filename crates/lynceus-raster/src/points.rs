@@ -44,7 +44,20 @@ impl Series {
             .filter(|m| m.ybar.is_some() || m.xbar.is_some())
             .count();
         let [w, h] = self.size;
-        n >= 3 && 2 * bars >= n && w.max(h) <= 2.0 * w.min(h)
+        if n < 3 || w.max(h) > 2.0 * w.min(h) {
+            return false;
+        }
+        // most with error bars, or many of one size (a profile's short error bars hide
+        // inside its markers; the corners of stairs differ in size)
+        let alike = self
+            .marks
+            .iter()
+            .filter(|m| {
+                let (mw, mh) = (m.bbox[2] - m.bbox[0], m.bbox[3] - m.bbox[1]);
+                (mw - w).abs() <= 0.2 * w + 0.5 && (mh - h).abs() <= 0.2 * h + 0.5
+            })
+            .count();
+        2 * bars >= n || (n >= 6 && 5 * alike >= 4 * n)
     }
 }
 
@@ -335,6 +348,40 @@ pub(crate) fn read_ink(
                 }
             }
         }
+        // a bar drawn through the marker whose antialiased edges make it a pixel wider than
+        // the line width reaches the core's depth along its middle: cut the core's thin
+        // rows (or columns) off, where it is less than half as wide as at its widest
+        let (bw, bh) = (bb[2] - bb[0] + 1, bb[3] - bb[1] + 1);
+        if bw.max(bh) > 2 * bw.min(bh) && bw.min(bh) >= 2 {
+            let rows = bh > bw;
+            let n = if rows { bh } else { bw };
+            let mut widths = vec![0usize; n];
+            for y in bb[1]..=bb[3] {
+                for x in bb[0]..=bb[2] {
+                    if lab[y * w + x] == id {
+                        widths[if rows { y - bb[1] } else { x - bb[0] }] += 1;
+                    }
+                }
+            }
+            let widest = widths.iter().copied().max().unwrap_or(0);
+            let mut nb = [usize::MAX, usize::MAX, 0, 0];
+            area = 0;
+            for y in bb[1]..=bb[3] {
+                for x in bb[0]..=bb[2] {
+                    if lab[y * w + x] != id {
+                        continue;
+                    }
+                    let k = if rows { y - bb[1] } else { x - bb[0] };
+                    if 2 * widths[k] < widest {
+                        lab[y * w + x] = usize::MAX - 1;
+                    } else {
+                        area += 1;
+                        nb = [nb[0].min(x), nb[1].min(y), nb[2].max(x), nb[3].max(y)];
+                    }
+                }
+            }
+            bb = nb;
+        }
         cores.push([bb[0] + c.x0, bb[1] + c.y0, bb[2] + c.x0, bb[3] + c.y0]);
         areas.push(area);
     }
@@ -376,6 +423,28 @@ pub(crate) fn read_ink(
         m.xbar = bar(&ink_px, m, lw, false, &boxes, inner);
     }
     marks.sort_by(|a, b| a.centre[0].total_cmp(&b.centre[0]));
+    // a horizontal bar that runs on into its neighbour's bar stops at that neighbour's
+    // marker; bars meeting that way end where they meet: halfway between the two (bins that
+    // tile the axis, as a profile's)
+    for i in 0..marks.len() {
+        let Some([mut l, mut r]) = marks[i].xbar else {
+            continue;
+        };
+        let cy = marks[i].centre[1];
+        let meets = |n: &Mark, end: f64| {
+            (n.centre[1] - cy).abs() <= 0.5 * (n.bbox[3] - n.bbox[1]) + 1.0
+                && (end - n.bbox[0]).abs().min((end - n.bbox[2]).abs()) <= 1.5
+        };
+        if let Some(n) = marks.get(i + 1)
+            && meets(n, r)
+        {
+            r = 0.5 * (marks[i].centre[0] + n.centre[0]);
+        }
+        if i > 0 && meets(&marks[i - 1], l) {
+            l = 0.5 * (marks[i].centre[0] + marks[i - 1].centre[0]);
+        }
+        marks[i].xbar = Some([l, r]);
+    }
     let med = |f: &dyn Fn(&Mark) -> f64| {
         let mut v: Vec<f64> = marks.iter().map(f).collect();
         v.sort_by(f64::total_cmp);

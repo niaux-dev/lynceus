@@ -444,6 +444,24 @@ One PR each, in this order. `scatter` first:
   the ink chroma threshold (not found); axes not calibrated (26 of 100 matplotlib figures at
   150 dpi, mostly log axes with 10^n labels, an axes issue); 72 dpi.
 
+`profile` second (read by the markers reader, scored as markers):
+
+- **Markers reader**: a bar whose antialiased edges make it a pixel wider than the line width
+  reaches a marker core's depth along its middle, so the core ran along the bar and the marker
+  swallowed it (no error bar read): thin rows or columns of an elongated core (less than half
+  its widest) are cut off. Horizontal bars that run into the neighbour's bar (bins tiling the
+  axis) end halfway between the two markers. An ink is markers also when most of its markers
+  share one size (a profile's errors of the mean hide inside its markers), not only when most
+  carry bars. This lifts markers from PNG too (matplotlib 56 % to 60 % of points at 150 dpi).
+- **Lines**: markers joined by flat bars (each bin's x bar running to the next) hold still
+  between the markers: not a line (an ink with markers on it must bend off them).
+- **Evaluation**: `tools/eval_raster_extract.py --kind profile`, scored as markers. First
+  numbers (points right, local): matplotlib native 56 %, 100 dpi 28 %, 150 dpi 55 %, 300 dpi
+  30 %; ROOT native 41 %, 100 dpi 23 %, 150 dpi 55 %, 300 dpi 46 %.
+- **Known gaps**: series drawn on the same bins hide each other's markers; matplotlib
+  triangles about 1 px high in small PNGs; errors of the mean shorter than the marker (not
+  drawn by ROOT, hidden by matplotlib); 300 dpi (thick bars and caps); 72 dpi.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

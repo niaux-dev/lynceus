@@ -1,6 +1,6 @@
 """Raster data evaluation (testing only): read hist1d (or, with --kind hist_stacked, stacked
 histogram; with --kind markers, points with error bars; with --kind line, lines; with --kind
-scatter, point clouds) data from PNG
+scatter, point clouds; with --kind profile, profiles) data from PNG
 renderings of the test figures and score them against the truth saved with them, in pixels.
 
 Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt), as
@@ -37,6 +37,8 @@ the pairing of least distance; a truth point is right when it lies within VALUE_
 polyline read (the vertices need not be the truth's points), a figure is right when every point
 is, the ends lie within VALUE_PX of the first and last points along x, and the number of lines
 is right. Points under a legend box are left out; the share of points right can be checked.
+profile: every figure, scored as markers: a point per bin at its centre, the bin as x error
+bar, the error of the mean as y error bar.
 scatter: every figure (any marker, opaque or translucent); series are paired with the truth's
 by the pairing of least mean nearest-neighbour distance, and within a pair truth and read
 points are matched one to one, closest first. A truth point is right when its match lies
@@ -82,10 +84,11 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
-         "line": ("plain", "markers"), "scatter": ("filled", "cross")}
+         "line": ("plain", "markers"), "scatter": ("filled", "cross"),
+         "profile": ("filled", "open")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -93,7 +96,7 @@ POINT_PX = 1.0
 def mode_of(kind: str, choices: dict) -> str | None:
     if kind == "hist_stacked":
         return "outlined" if choices.get("outline") else "flat"
-    if kind == "markers":
+    if kind in ("markers", "profile"):
         return "open" if choices.get("open_markers") else "filled"
     if kind == "line":
         return "markers" if (choices.get("marker") or choices.get("markers")) else "plain"
@@ -109,6 +112,16 @@ def read_truth(bundle: Path, fig: dict, kind: str):
         d = json.loads((bundle / fig["data"]).read_text())
         names = [k[:-2] for k in d if k.endswith(":x")]
         return [[{"x": x, "y": y} for x, y in zip(d[f"{n}:x"], d[f"{n}:y"])] for n in names]
+    if kind == "profile":
+        # a point per bin at its centre, the bin as x error, the error of the mean as y error
+        import csv
+
+        with open(bundle / fig["data"], newline="") as f:
+            rows = list(csv.DictReader(f))
+        names = [c[:-5] for c in rows[0] if c.endswith(":mean")]
+        return [[{"x": 0.5 * (float(r["x_lo"]) + float(r["x_hi"])), "y": float(r[f"{n}:mean"]),
+                  "xerr": 0.5 * (float(r["x_hi"]) - float(r["x_lo"])), "yerr": float(r[f"{n}:err"])}
+                 for r in rows if r[f"{n}:mean"] not in ("", None)] for n in names]
     if kind not in ("markers", "line"):
         return json.loads((bundle / fig["data"]).read_text())
     import csv
@@ -507,7 +520,7 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
           hidden=None) -> dict:
     """hist1d: one series against truth edges/counts. hist_stacked: every component's
     cumulative outline against the truth's (components bottom first), same tolerances."""
-    if kind == "markers":
+    if kind in ("markers", "profile"):
         return score_markers(ext, truth, spec, px_per_pt, hidden)
     if kind == "line":
         return score_line(ext, truth, spec, px_per_pt, hidden)
@@ -627,8 +640,8 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
                                       "bins", "n_got", "edge_px", "value_px", "series", "series_got",
                                       "pts", "pts_ok")},
         "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
-                      "scatter": "scatter/markers"}.get(kind, f"{kind}/stairs"),
-        "edge_tol_px": POINT_PX if kind in ("markers", "scatter") else EDGE_PX, "value_tol_px": VALUE_PX,
+                      "scatter": "scatter/markers", "profile": "profile/errorbar"}.get(kind, f"{kind}/stairs"),
+        "edge_tol_px": POINT_PX if kind in ("markers", "scatter", "profile") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
 
@@ -673,11 +686,11 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter") else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind in ("markers", "line", "scatter") and src == "vector":
+                if args.kind in ("markers", "line", "scatter", "profile") and src == "vector":
                     hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
@@ -743,7 +756,7 @@ def main(argv=None) -> int:
         lines += ["", "Points right (matched one to one, within %.1f px in x and y), and extra points read, all figures:" % POINT_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%}), "
                   f"{s['extra']} extra" for src, s in summary.items()]
-    if args.kind == "markers":
+    if args.kind in ("markers", "profile"):
         lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
                   for src, s in summary.items()]

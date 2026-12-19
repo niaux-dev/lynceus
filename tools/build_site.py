@@ -438,9 +438,9 @@ def _raster_failure(res: dict) -> str:
     out = []
     if not res.get("found"):
         what = {"markers/errorbar": "markers", "line/polyline": "line",
-                "scatter/markers": "points"}.get(res.get("extractor"), "histogram")
+                "scatter/markers": "points", "profile/errorbar": "markers"}.get(res.get("extractor"), "histogram")
         return f"nothing read (no {what} found in the frame)"
-    pts = res.get("extractor") == "markers/errorbar"
+    pts = res.get("extractor") in ("markers/errorbar", "profile/errorbar")
     if res.get("extractor") == "scatter/markers":
         out = []
         if res.get("series") and res.get("series_got") != res.get("series"):
@@ -527,7 +527,7 @@ def _raster_table(rep: dict) -> str:
         return '<p class="empty">No scores in this build.</p>'
     skipped = sum((rep.get("skipped_modes") or {}).values())
     a, b = rep.get("seeds", ["?", "?"])
-    if rep.get("kind") in ("markers", "line", "scatter"):
+    if rep.get("kind") in ("markers", "line", "scatter", "profile"):
         return _raster_points_table(rep)
     if rep.get("kind", "hist1d") == "hist_stacked":
         drawn = "drawn as flat fills, outlined or not"
@@ -593,6 +593,14 @@ def _raster_points_table(rep: dict) -> str:
                 'out.</p>')
         hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
               "<th>line count right</th><th>worst point median / p95 (px)</th><th>flagged</th></tr>")
+    elif rep.get("kind") == "profile":
+        head = (f'<p class="evalhead">Profiles read from PNG on test figures {a}-{b}, filled or open markers: '
+                'a point per bin at its centre, the bin as x error bar, the error of the mean as y error bar. '
+                f'A point is right when its centre lies within {rep.get("point_px", 1)} px and each error bar end '
+                f'within {rep.get("value_px", 1.5)} px of the truth (a bar shorter than the marker may be '
+                'missing); a figure is right when every point is. Points under a legend are left out.</p>')
+        hs = ("<tr><th>input</th><th>figures</th><th>right</th><th>right, axes right</th><th>points right</th>"
+              "<th>point count right</th><th>worst bar end median / p95 (px)</th><th>flagged</th></tr>")
     else:
         head = (f'<p class="evalhead">Points with error bars read from PNG on test figures {a}-{b}, filled or '
                 f'open markers. A point is right when its centre lies within {rep.get("point_px", 1)} px and '
@@ -803,7 +811,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter", "profile"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:
