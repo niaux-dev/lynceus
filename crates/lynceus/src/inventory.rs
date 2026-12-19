@@ -67,8 +67,8 @@ pub fn inventory() -> Inventory {
             k.vector = Status::Available;
         }
         // raster input (PNG): the stairs drawings of a histogram so far (not points mode),
-        // stacks of flat fills, and markers with error bars
-        if k.kind == "hist1d" || k.kind == "hist_stacked" || k.kind == "markers" {
+        // stacks of flat fills, markers with error bars, and lines
+        if matches!(k.kind, "hist1d" | "hist_stacked" | "markers" | "line") {
             k.raster = Status::Partial;
         }
     }
@@ -119,7 +119,8 @@ impl Inventory {
              One extractor per plot kind and input type. Raster `partial`: `hist1d` drawn as \
              stairs (step or filled) is read from PNG, points mode not yet; `hist_stacked` \
              drawn as flat fills (with or without outlines); `markers` as filled or open \
-             markers with error bars (marker shapes not told apart).\n\n\
+             markers with error bars (marker shapes not told apart); `line` as solid \
+             polylines, with or without markers (dashed and dotted lines read less reliably).\n\n\
              ## Plot extractors\n\n\
              | Kind | Shows | Vector (PDF, SVG) | Raster | Milestone | Extractors |\n|---|---|---|---|---|---|\n",
         );

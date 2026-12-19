@@ -201,7 +201,7 @@ fn distance(m: &[bool], w: usize, h: usize) -> Vec<u32> {
 
 /// Width of the ink's thin lines: the most common width across of long straight runs of
 /// constant width (a bar, not a marker a bar runs through), 1 if there are none.
-fn line_width(c: &Cover) -> usize {
+pub(crate) fn line_width(c: &Cover) -> usize {
     let (w, h) = (c.w, c.h);
     let on = |x: usize, y: usize| c.a[y * w + x] > INK;
     // width of the run through (x, y) along x (`horiz`) or y
@@ -288,7 +288,13 @@ fn line_width(c: &Cover) -> usize {
         .unwrap_or(1)
 }
 
-fn read_ink(g: &Gray, c: &Cover, bg: [f32; 3], inner: [usize; 4], ink: [f32; 3]) -> Option<Series> {
+pub(crate) fn read_ink(
+    g: &Gray,
+    c: &Cover,
+    bg: [f32; 3],
+    inner: [usize; 4],
+    ink: [f32; 3],
+) -> Option<Series> {
     let (w, h) = (c.w, c.h);
     let side = w.min(h);
     let filled = fill_holes(c, (side / 8).pow(2));

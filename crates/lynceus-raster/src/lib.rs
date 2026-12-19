@@ -21,6 +21,7 @@
 
 use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
+pub mod curve;
 pub mod data;
 pub mod glyphs;
 pub mod points;
@@ -440,6 +441,21 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
     for (side, b, vertical_tick, sign, lo, hi) in sides {
         // positions along the side, away from the corners (the other sides' lines)
         let (s_lo, s_hi) = ((lo + 3.0).ceil() as usize, (hi - 3.0).floor() as usize);
+        // a side drawn in colour (an axis in its series' colour) may have coloured ticks
+        let coloured_side = {
+            let n = s_hi.saturating_sub(s_lo) + 1;
+            let col = (s_lo..=s_hi)
+                .filter(|s| {
+                    let (x, y) = if vertical_tick {
+                        (*s, b.a0)
+                    } else {
+                        (b.a0, *s)
+                    };
+                    x < g.w && y < g.h && g.chroma(x, y) > data::MIN_CHROMA
+                })
+                .count();
+            col * 2 >= n
+        };
         for outward in [true, false] {
             let dir = if outward { sign } else { -sign };
             let start = if dir > 0 {
@@ -463,11 +479,12 @@ fn ticks(g: &Gray, f: &PxFrame, max_len: usize) -> Vec<PxTick> {
                     }
                     // darker than the ink three pixels to both sides along the side, so a
                     // tick drawn over a filled area (a histogram bar) still stands out
-                    // on the floor, inside the frame, coloured ink is data (a histogram edge
-                    // running down to it), not a tick; elsewhere an axis may be drawn in its
-                    // series' colour (twin y axes)
+                    // inside the frame, coloured ink is data (a histogram edge running down
+                    // to the floor, a line or marker touching a side), not a tick, unless
+                    // the side itself is drawn in colour; outside, an axis may be drawn in
+                    // its series' colour (twin y axes)
                     let dark = |px: usize, py: usize| {
-                        if outward || side != 0 {
+                        if outward || (coloured_side && side != 0) {
                             g.at(px, py)
                         } else {
                             g.ink(px, py)
@@ -608,6 +625,8 @@ pub struct Found {
     pub stairs: Vec<Vec<data::Stairs>>,
     /// Per frame, the markers (with error bars) read inside it, per ink.
     pub points: Vec<Vec<points::Series>>,
+    /// Per frame, the lines read inside it, per ink.
+    pub curves: Vec<Vec<curve::Curve>>,
 }
 
 /// Analyse a decoded image.
@@ -667,24 +686,51 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
     // and markers of the inks that draw some (their bars are no stairs)
     let mut stairs = Vec::new();
     let mut points = Vec::new();
-    for f in &frames {
+    let mut curves = Vec::new();
+    for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
         if let Some(st) = stack::stack(g, f) {
             stairs.push(st);
             points.push(vec![]);
+            curves.push(vec![]);
             continue;
         }
-        // an ink draws markers or stairs: markers when most of them carry error bars and
-        // they are about as wide as tall (else they are corners and steps of the stairs)
+        // an ink draws a line (a chain across much of the frame that bends gradually), or
+        // markers or stairs: markers when most of them carry error bars and they are about as
+        // wide as tall (else they are corners and steps of the stairs)
+        let cvs = curve::curves(g, f);
         let pts: Vec<points::Series> = points::points(g, f)
             .into_iter()
-            .filter(|p| p.markers())
+            .filter(|p| p.markers() && !cvs.iter().any(|c| c.colour == p.colour))
             .collect();
         let st: Vec<data::Stairs> = data::stairs(g, f)
             .into_iter()
-            .filter(|s| !pts.iter().any(|p| p.colour == s.colour))
+            .filter(|s| {
+                !pts.iter().any(|p| p.colour == s.colour)
+                    && !cvs.iter().any(|c| c.colour == s.colour)
+            })
             .collect();
+        // a much shorter tick than the side's others is data touching the side (a marker
+        // or a line's end blended with the side's line), not a tick
+        let short: Vec<bool> = ts
+            .iter()
+            .map(|t| {
+                let mut ls: Vec<f64> = ts
+                    .iter()
+                    .filter(|u| u.side == t.side)
+                    .map(|u| u.len)
+                    .collect();
+                ls.sort_by(f64::total_cmp);
+                ls.len() >= 3 && t.len < 0.3 * ls[ls.len() / 2]
+            })
+            .collect();
+        let mut k = 0;
+        ts.retain(|_| {
+            k += 1;
+            !short[k - 1]
+        });
         stairs.push(st);
         points.push(pts);
+        curves.push(cvs);
     }
     Found {
         frames,
@@ -693,6 +739,7 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         dpi,
         stairs,
         points,
+        curves,
     }
 }
 
@@ -722,12 +769,13 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         dash_offset: 0.0,
     };
     let mut z = 0usize;
-    for (((f, ts), stairs), pts) in found
+    for ((((f, ts), stairs), pts), cvs) in found
         .frames
         .iter()
         .zip(&found.ticks)
         .zip(&found.stairs)
         .zip(&found.points)
+        .zip(&found.curves)
     {
         let [x0, y0, x1, y1] = f.bbox();
         let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
@@ -844,9 +892,51 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                 }
             }
         }
+        // lines: one stroked polyline each
+        for cv in cvs {
+            let v: Vec<[f64; 2]> = cv.vertices.iter().map(|p| [x(p[0]), y(p[1])]).collect();
+            let bbox = v.iter().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            );
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs: v
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| if i == 0 { Seg::M(*p) } else { Seg::L(*p) })
+                    .collect(),
+                bbox,
+                fill: None,
+                stroke: Some(Stroke {
+                    paint: Paint {
+                        color: cv.colour.clone(),
+                        alpha: 1.0,
+                    },
+                    width: round(cv.width * s),
+                    dash: vec![],
+                    dash_offset: 0.0,
+                }),
+                sigma: Some([round(cv.sigma[0] * s), round(cv.sigma[1] * s)]),
+            });
+            z += 1;
+        }
         // the unresolved inside: one image, inset from the frame line
         let ins = lw * 1.5;
-        if stairs.is_empty() && pts.is_empty() {
+        if stairs.is_empty() && pts.is_empty() && cvs.is_empty() {
             push(Primitive::Image {
                 z,
                 clip: None,

@@ -1,6 +1,6 @@
 //! Data from raster input (PNG) against the committed Perdix fixtures: hist1d drawn as stairs
-//! (step or filled), hist_stacked (flat fills, with or without outlines) and markers with
-//! error bars, matplotlib and ROOT, read from the PNG the plotting library wrote. The extraction must have the truth's
+//! (step or filled), hist_stacked (flat fills, with or without outlines), markers with
+//! error bars and lines, matplotlib and ROOT, read from the PNG the plotting library wrote. The extraction must have the truth's
 //! series and bins, every value (for a stack: every cumulative top) within a pixel and a half
 //! of the truth (data units at the figure's resolution), every bin a reading uncertainty, and
 //! the content id of its golden Mneme item
@@ -206,5 +206,73 @@ fn markers_from_png_match_truth_and_golden() {
             "{what}: {near} truth points with a marker within 1 px, want {least}"
         );
         golden(&x, "markers", suffix, *seed, &what);
+    }
+}
+
+/// line: (fixture folder, seed, golden suffix, least truth points within 1.5 px of the line
+/// read). Seed 3 draws four lines, dashed and dotted, with triangle markers, crossing each
+/// other: 64 of 72 points (both renderers) lie within 1.5 px of the line read; the rest sit
+/// under the legend or where markers of other series hide the bend.
+/// tools/eval_raster_extract.py --kind line scores the generated figures in full.
+const LINES: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 62), ("perdix-root", 3, "_root", 62)];
+
+#[test]
+fn line_from_png_matches_truth_and_golden() {
+    for (dir, seed, suffix, least) in LINES {
+        let what = format!("{dir} line {seed} (png)");
+        let x = extract_png(dir, "line", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let p = &x.panels[0];
+        let truth = truth_item_at(dir, "line", *seed);
+        let n = common::series_of(&truth).len();
+        assert_eq!(p.series.len(), n, "{what}: number of lines");
+        let png = bundle_at(dir, "line", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+        );
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let px = |x: f64, y: f64| [t(lx, x) * xp, t(ly, y) * yp];
+        let lines: Vec<Vec<[f64; 2]>> = p
+            .series
+            .iter()
+            .map(|s| s.points.iter().map(|q| px(q.x, q.y)).collect())
+            .collect();
+        let seg = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l = dx * dx + dy * dy;
+            let u = if l == 0.0 {
+                0.0
+            } else {
+                (((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / l).clamp(0.0, 1.0)
+            };
+            (a[0] + u * dx - c[0]).hypot(a[1] + u * dy - c[1])
+        };
+        let mut near = 0;
+        for i in 0..n {
+            for r in rows(&truth, i) {
+                let c = px(r["x"], r["y"]);
+                let d = lines
+                    .iter()
+                    .flat_map(|v| v.windows(2).map(move |w| (w[0], w[1])))
+                    .map(|(a, b)| seg(a, b, c))
+                    .fold(f64::INFINITY, f64::min);
+                near += usize::from(d <= VALUE_PX);
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} truth points within 1.5 px of a line, want {least}"
+        );
+        golden(&x, "line", suffix, *seed, &what);
     }
 }

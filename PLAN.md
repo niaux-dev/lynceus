@@ -385,6 +385,36 @@ One PR each, in this order. `hist_stacked` first:
   (0.6 px at 150 dpi); small ROOT triangles; overlapping markers of one series; y axes not
   calibrated (21 of 100 matplotlib figures at 150 dpi, an axes issue); 72 dpi.
 
+`line` third:
+
+- **Line reader** (`lynceus-raster::curve`, per coloured ink that the stack and points readers
+  did not take): per column the runs of the ink (coverage at least 0.2); a dynamic programme
+  picks one run per column along the line (cost: the vertical gap between runs, plus a penalty
+  per skipped column, so crossings, markers and short gaps are bridged), then extends past gaps
+  at either end unless the extension is a legend sample (a short stroke with dark text right of
+  it). An ink is a line when its path spans a quarter of the frame and moves in a fifth of its
+  columns, is drawn in most columns it spans (away from markers too: markers joined by error
+  bars are not a line) and does not stand on the floor (a filled area). The line width is the median slope-corrected run mass away from markers. Vertices:
+  a Douglas-Peucker simplification of the run centres, least-squares fits per stretch, clusters
+  of short stretches replaced by the crossing of the fits around them; markers found by the
+  points reader on the path become vertices, refined by crossing the fits on either side. Ends
+  snap to the frame side when the line reaches it or stops within a few line widths of it
+  (matplotlib clips lines at the frame). Output: one stroked polyline per ink with `sigma`,
+  read by the unchanged `line/polyline`.
+- **Ticks**: coloured ink inside the frame is not a tick unless the side line itself is
+  coloured (a twin axis), and ticks much shorter than the side's other ticks are dropped after
+  the data are read (line ends touching the frame).
+- **Evaluation**: `tools/eval_raster_extract.py --kind line` pairs series with the truth and
+  checks each truth point's distance to the polyline read (1.5 px) and the line ends; points
+  outside the axis limits or under a legend box are left out. First numbers (points right,
+  CI): matplotlib native 87 %, 100 dpi 75 %, 150 dpi 86 %, 300 dpi 76 %; ROOT native 62 %,
+  100 dpi 51 %, 150 dpi 85 %, 300 dpi 83 %. Figures right at 150 dpi: matplotlib 30 %, ROOT
+  15 %. CI checks `min_points_right`.
+- **Known gaps**: dashed and dotted lines (gaps longer than the bridge split them); line ends
+  off by more than 1.5 px (a quarter of the misses); an extra black series where a ROOT line
+  end meets the frame (about 9 of 100 at 150 dpi); lines that run along each other or along
+  the frame; 72 dpi; series names (legend letters are not read).
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,
@@ -494,7 +524,7 @@ One PR each, in this order. `hist_stacked` first:
 8. **Raster data** (section 7c), one PR each: R1+R2 colour classes, interior clean-up and
    `hist1d` stairs from PNG with `read_err`, eval and thresholds; R3 "Plots from PNG" scoreboard
    category with the overlay (both in PR #37); R4 `hist1d/points` from PNG (markers and error bars, shared with `markers`,
-   `profile`, `scatter`); R5 `line` from PNG (needs a decision on reading legend letters).
+   `profile`, `scatter`); R5 `line` from PNG (PR after #39; series names wait for reading legend letters).
 
 ## 9. Changes needed in Perdix
 

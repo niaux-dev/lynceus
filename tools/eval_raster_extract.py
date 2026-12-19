@@ -1,6 +1,6 @@
 """Raster data evaluation (testing only): read hist1d (or, with --kind hist_stacked, stacked
-histogram; with --kind markers, points with error bars) data from PNG renderings of the test
-figures and score them against the truth saved with them, in pixels.
+histogram; with --kind markers, points with error bars; with --kind line, lines) data from PNG
+renderings of the test figures and score them against the truth saved with them, in pixels.
 
 Test figures and their truth come from Perdix (pinned in tests/eval/perdix-commit.txt), as
 for tools/eval_extract.py. Inputs per figure: the PNG the plotting library wrote itself
@@ -31,6 +31,11 @@ point is right when its centre lies within POINT_PX and each error bar end withi
 the truth (a bar the truth has inside the marker may be missing); a figure is right when every
 point is. Points under a legend box are left out on both sides (a legend may hide them). The
 share of points read right is reported too and can be checked (`min_points_right`).
+line: every figure (with or without markers, any dash); lines are paired with the truth's by
+the pairing of least distance; a truth point is right when it lies within VALUE_PX of the
+polyline read (the vertices need not be the truth's points), a figure is right when every point
+is, the ends lie within VALUE_PX of the first and last points along x, and the number of lines
+is right. Points under a legend box are left out; the share of points right can be checked.
 
 With --gallery DIR, a few figures read from one input (--gallery-src, pdftoppm@150 by default)
 are kept for the site's "Plots from PNG" category: the PNG Lynceus read, the generator's truth
@@ -70,9 +75,10 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers")
+KINDS = ("hist1d", "hist_stacked", "markers", "line")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
-MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open")}
+MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
+         "line": ("plain", "markers")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -82,13 +88,15 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "outlined" if choices.get("outline") else "flat"
     if kind == "markers":
         return "open" if choices.get("open_markers") else "filled"
+    if kind == "line":
+        return "markers" if (choices.get("marker") or choices.get("markers")) else "plain"
     return choices.get("mode")
 
 
 def read_truth(bundle: Path, fig: dict, kind: str):
     """The truth data of a figure: JSON for histograms, the CSV table of points for markers
     (as tools/eval_extract.py reads it)."""
-    if kind != "markers":
+    if kind not in ("markers", "line"):
         return json.loads((bundle / fig["data"]).read_text())
     import csv
 
@@ -256,6 +264,91 @@ def score_markers(ext: dict | None, truth: list, spec: dict, px_per_pt: float, h
     return r
 
 
+def score_line(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """line: series paired with the truth's by the pairing of least distance; every truth
+    point inside the axis limits (and not under a legend) must lie within VALUE_PX of the
+    polyline read (distance in pixels, log10 on log axes), and the line's ends within VALUE_PX
+    of the first and last points along x. The vertices need not be the truth's points (a
+    bend too small to see is no vertex)."""
+    import itertools
+
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+
+    def inside(q):
+        return (min(xl) <= q["x"] <= max(xl) and min(yl) <= q["y"] <= max(yl)
+                and math.isfinite(tx(q["x"])) and math.isfinite(ty(q["y"])))
+
+    truth = [[q for q in t if inside(q) and not (hidden and hidden(q))] for t in truth]
+    truth = [t for t in truth if t]
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": sum(len(t) for t in truth), "flagged": False, "ok": False,
+         "series": len(truth), "series_got": 0, "pts": sum(len(t) for t in truth), "pts_ok": 0,
+         "vertices_ok": 0}
+    if not ext:
+        return r
+    panels = [p for p in ext["panels"] if p["series"] and p["series"][0].get("points")]
+    if not panels:
+        return r
+    p = panels[0]
+    # lines only (the frame's own strokes are no series)
+    got_s = [s for s in p["series"] if len(s.get("points") or []) >= 2]
+    r["found"] = True
+    r["series_got"] = len(got_s)
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], xl, xs) < LIM_OK and lim_err(p["y"]["lim"], yl, ys) < LIM_OK)
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    x_px = (bb[2] - bb[0]) * px_per_pt / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = (bb[3] - bb[1]) * px_per_pt / abs(ty(yl[1]) - ty(yl[0]))
+
+    def px(q):
+        return (tx(q["x"]) * x_px, ty(q["y"]) * y_px)
+
+    def seg_dist(a, b, c):
+        (ax, ay), (bx, by), (cx, cy) = a, b, c
+        dx, dy = bx - ax, by - ay
+        L = dx * dx + dy * dy
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((cx - ax) * dx + (cy - ay) * dy) / L))
+        return math.hypot(ax + t * dx - cx, ay + t * dy - cy)
+
+    lines = []
+    for s in got_s:
+        v = [px(q) for q in sorted(s["points"], key=lambda q: q["x"])
+             if q["x"] > 0 or xs != "log"]
+        v = [q for q in v if all(map(math.isfinite, q))]
+        lines.append(v)
+
+    def dist(t, v):
+        if len(v) < 2:
+            return math.inf
+        return min(seg_dist(v[i], v[i + 1], t) for i in range(len(v) - 1))
+
+    if not lines or len(lines) < len(truth):
+        return r
+    tpx = [[px(q) for q in t] for t in truth]
+    best = min(itertools.permutations(range(len(lines)), len(truth)),
+               key=lambda perm: sum(sum(min(dist(q, lines[i]), 50.0) for q in t) / len(t)
+                                    for t, i in zip(tpx, perm)))
+    worst, end_err, n_ok, n_v = 0.0, 0.0, 0, 0
+    for t, i in zip(tpx, best):
+        v = lines[i]
+        for q in t:
+            d = dist(q, v)
+            worst = max(worst, d)
+            n_ok += d <= VALUE_PX
+            n_v += min(math.hypot(q[0] - w[0], q[1] - w[1]) for w in v) <= VALUE_PX
+        if v:
+            end_err = max(end_err, abs(v[0][0] - t[0][0]), abs(v[-1][0] - t[-1][0]))
+    r["pts_ok"], r["vertices_ok"] = n_ok, n_v
+    r["n_got"] = sum(len(v) for v in lines)
+    r["count_ok"] = len(lines) == len(truth)
+    r["edge_px"] = round(end_err, 3) if math.isfinite(end_err) else None
+    r["value_px"] = round(worst, 3) if math.isfinite(worst) else None
+    r["ok"] = r["count_ok"] and worst <= VALUE_PX and end_err <= VALUE_PX
+    return r
+
+
 def out_name(kind: str, style: str) -> str:
     return f"raster-extract-{style}" if kind == "hist1d" else f"raster-extract-{kind}-{style}"
 
@@ -304,6 +397,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
     cumulative outline against the truth's (components bottom first), same tolerances."""
     if kind == "markers":
         return score_markers(ext, truth, spec, px_per_pt, hidden)
+    if kind == "line":
+        return score_line(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -417,7 +512,7 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
         **{k: result.get(k) for k in ("seed", "src", "ok", "flagged", "found", "count_ok", "axes_ok",
                                       "bins", "n_got", "edge_px", "value_px", "series", "series_got",
                                       "pts", "pts_ok")},
-        "extractor": "markers/errorbar" if kind == "markers" else f"{kind}/stairs",
+        "extractor": {"markers": "markers/errorbar", "line": "line/polyline"}.get(kind, f"{kind}/stairs"),
         "edge_tol_px": POINT_PX if kind == "markers" else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
@@ -463,11 +558,11 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind == "markers" else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind == "markers" and src == "vector":
+                if args.kind in ("markers", "line") and src == "vector":
                     hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
@@ -524,6 +619,10 @@ def main(argv=None) -> int:
         cov_s = "-" if src == "vector" or math.isnan(cov) else f"{cov:.0%}"
         lines.append(f"| {src} | {n} | {ok} ({ok / n:.0%}) | {ok_ax}/{len(ax)} | {cnt} | "
                      f"{med:.2f} / {p95:.2f} | {cov_s} | {flagged} |")
+    if args.kind == "line":
+        lines += ["", "Points right (truth point within %.1f px of the line read), all figures:" % VALUE_PX, ""]
+        lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
+                  for src, s in summary.items()]
     if args.kind == "markers":
         lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
