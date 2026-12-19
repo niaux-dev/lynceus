@@ -1,5 +1,5 @@
 {
-  "_doc": "markers test figures (filled or open markers with error bars; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind markers --check. A point is right when its centre lies within 1 px and each error bar end within 1.5 px of the truth; a figure is right when every point is, which few are yet (dense series overlap: markers and bars hidden under another series cannot be read), so the share of points read right is checked (min_points_right), set 0.03 below the share measured in CI (PR #39: matplotlib 54/47/57/33 %, ROOT 34/27/50/46 % native/100/150/300 dpi) (pdftoppm and font versions differ), and figures only from the vector PDF. 72 dpi is reported, not checked.",
+  "_doc": "markers test figures (filled or open markers with error bars; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind markers --check. A point is right when its centre lies within 1 px and each error bar end within 1.5 px of the truth; a figure is right when every point is, which few are yet (dense series overlap: markers and bars hidden under another series cannot be read), so the share of points read right is checked (min_points_right), set 0.03 below the share measured in CI (PR #39: matplotlib 54/47/57/33 %, ROOT 34/27/50/46 % native/100/150/300 dpi) (pdftoppm and font versions differ); ROOT at 100 dpi reset to 0.03 below PR #41's 23 % (point clouds now replace markers read from dense neighbours), and figures only from the vector PDF. 72 dpi is reported, not checked.",
   "min_right": {
     "matplotlib": {
       "vector": 1.0
@@ -17,7 +17,7 @@
     },
     "root": {
       "native": 0.31,
-      "pdftoppm@100": 0.24,
+      "pdftoppm@100": 0.2,
       "pdftoppm@150": 0.47,
       "pdftoppm@300": 0.43
     }

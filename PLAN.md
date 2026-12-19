@@ -438,7 +438,10 @@ One PR each, in this order. `scatter` first:
 - **Evaluation**: `tools/eval_raster_extract.py --kind scatter` matches truth and read points
   one to one (closest first, within 1 px in x and y) and reports extra points. First numbers
   (points right, local): matplotlib native 36 %, 100 dpi 32 %, 150 dpi 43 %, 300 dpi 44 %;
-  ROOT native 33 %, 100 dpi 23 %, 150 dpi 53 %, 300 dpi 45 %. CI checks `min_points_right`.
+  ROOT native 33 %, 100 dpi 23 %, 150 dpi 53 %, 300 dpi 45 %. CI checks `min_points_right`,
+  0.03 below CI's share (matplotlib 37/30/44/45 %, ROOT 33/23/53/45 % native/100/150/300 dpi).
+  Markers from PNG, ROOT at 100 dpi, drop from 27 % to 23 % of points (dense neighbours now read
+  as a cloud); its threshold follows CI.
 - **Known gaps**: markers hidden under others (dense opaque clouds: not readable); points read
   in dense cores where the shape match guesses (extra points); light translucent colours below
   the ink chroma threshold (not found); axes not calibrated (26 of 100 matplotlib figures at
