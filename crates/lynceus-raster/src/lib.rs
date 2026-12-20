@@ -26,6 +26,7 @@ pub mod cloud;
 pub mod curve;
 pub mod data;
 pub mod glyphs;
+pub mod heat;
 pub mod points;
 pub mod stack;
 
@@ -233,7 +234,11 @@ fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band>
     }
     out.extend(open.into_iter().map(|(b, _)| b));
     // a line drawn next to a filled area (a histogram bar on the frame) merges with it:
-    // keep the rows around the darkest one that are at least half as dark
+    // keep the rows around the darkest one that are at least half as dark (and of the line's
+    // colour: dark cells of a 2D histogram along a black frame line are as dark, not as
+    // colourless); a wide merge (lines at both ends of a run of dark cells) keeps every line
+    // in it, each around its own darkest rows
+    let mut split: Vec<Band> = Vec::new();
     for b in out.iter_mut() {
         if b.thick() <= 2 {
             continue;
@@ -241,24 +246,70 @@ fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band>
         let mean =
             |a: usize| (b.s0..b.s1).map(|s| px(a, s) as f64).sum::<f64>() / (b.s1 - b.s0) as f64;
         let rows: Vec<f64> = (b.a0..=b.a1).map(mean).collect();
-        let (pk, peak) = rows
-            .iter()
-            .enumerate()
-            .fold((0, 0.0), |m, (i, v)| if *v > m.1 { (i, *v) } else { m });
-        let (mut lo, mut hi) = (pk, pk);
-        while lo > 0 && rows[lo - 1] >= 0.5 * peak {
-            lo -= 1;
+        let peak = rows.iter().cloned().fold(0.0, f64::max);
+        let colour = |a: usize| {
+            let mut c = [0.0f64; 3];
+            for s in b.s0..b.s1 {
+                let (x, y) = if vertical { (a, s) } else { (s, a) };
+                let p = g.rgb[y * g.w + x];
+                for k in 0..3 {
+                    c[k] += p[k] as f64;
+                }
+            }
+            c.map(|v| v / (b.s1 - b.s0) as f64)
+        };
+        // the darkest rows: one (a narrow band), or every run of near-darkest ones
+        let seeds: Vec<usize> = if b.thick() <= 6 {
+            vec![
+                rows.iter()
+                    .enumerate()
+                    .fold((0, 0.0), |m, (i, v)| if *v > m.1 { (i, *v) } else { m })
+                    .0,
+            ]
+        } else {
+            (0..rows.len())
+                .filter(|&i| {
+                    rows[i] >= 0.9 * peak
+                        && rows[i] >= rows[i.saturating_sub(1)]
+                        && (i + 1 >= rows.len() || rows[i] >= rows[i + 1])
+                })
+                .collect()
+        };
+        let mut parts: Vec<(usize, usize)> = Vec::new();
+        for pk in seeds {
+            if parts.iter().any(|(lo, hi)| (*lo..=*hi).contains(&pk)) {
+                continue;
+            }
+            let pc = colour(b.a0 + pk);
+            let like = |i: usize| {
+                let c = colour(b.a0 + i);
+                (0..3).all(|k| (c[k] - pc[k]).abs() <= 0.08)
+            };
+            let (mut lo, mut hi) = (pk, pk);
+            while lo > 0 && rows[lo - 1] >= 0.5 * rows[pk] && like(lo - 1) {
+                lo -= 1;
+            }
+            while hi + 1 < rows.len() && rows[hi + 1] >= 0.5 * rows[pk] && like(hi + 1) {
+                hi += 1;
+            }
+            parts.push((lo, hi));
         }
-        while hi + 1 < rows.len() && rows[hi + 1] >= 0.5 * peak {
-            hi += 1;
+        let Some(&(lo, hi)) = parts.first() else {
+            continue;
+        };
+        for &(l, h) in &parts[1..] {
+            split.push(Band {
+                c: 0.0,
+                a0: b.a0 + l,
+                a1: b.a0 + h,
+                ..*b
+            });
         }
         let (a0, a1) = (b.a0 + lo, b.a0 + hi);
-        if (a0, a1) != (b.a0, b.a1) {
-            b.a0 = a0;
-            b.a1 = a1;
-            // centre again over the kept rows (the darkness-weighted centre below)
-        }
+        b.a0 = a0;
+        b.a1 = a1;
     }
+    out.extend(split);
     // sub-pixel centre: darkness-weighted over the band's rows (one pixel of margin on both
     // sides for the anti-aliased edges), sampled along the middle of the band
     for b in out.iter_mut() {
@@ -737,6 +788,10 @@ pub struct Found {
     pub curves: Vec<Vec<curve::Curve>>,
     /// Per frame, the translucent bands read inside it.
     pub bands: Vec<Vec<band::Band>>,
+    /// Colour bar strips (each next to its frame), with the ticks along them.
+    pub strips: Vec<(heat::Strip, Vec<PxTick>)>,
+    /// Per frame, the cells of a 2D histogram read inside it (frames with a colour bar).
+    pub cells: Vec<Vec<heat::Cell>>,
 }
 
 /// Analyse a decoded image.
@@ -746,8 +801,34 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
     // ticks 3 % of the pad long)
     let max_len = (g.w.min(g.h) / 10).max(6);
     let ticks: Vec<Vec<PxTick>> = frames.iter().map(|f| ticks(g, f, max_len)).collect();
+    // colour bars next to the frames, with the ticks along them
+    let strips: Vec<(heat::Strip, Vec<PxTick>)> = frames
+        .iter()
+        .enumerate()
+        .filter_map(|(i, f)| heat::strip(g, f, i))
+        .map(|st| {
+            let ts = crate::ticks(g, &st.as_frame(), max_len);
+            (st, ts)
+        })
+        .collect();
     // mask: frame lines, ticks and every frame's inside are not text
     let mut mask = vec![false; g.w * g.h];
+    for (st, ts) in &strips {
+        // the strip and its outline
+        let [l, r, t, b] = st.outline;
+        for y in t.0.saturating_sub(1)..=(b.1 + 1).min(g.h - 1) {
+            for x in l.0.saturating_sub(1)..=(r.1 + 1).min(g.w - 1) {
+                mask[y * g.w + x] = true;
+            }
+        }
+        for t in ts {
+            for y in t.px[1].saturating_sub(1)..=(t.px[3] + 1).min(g.h - 1) {
+                for x in t.px[0].saturating_sub(1)..=(t.px[2] + 1).min(g.w - 1) {
+                    mask[y * g.w + x] = true;
+                }
+            }
+        }
+    }
     for (f, ts) in frames.iter().zip(&ticks) {
         let x0 = f.left.a0.saturating_sub(1);
         let x1 = (f.right.a1 + 1).min(g.w - 1);
@@ -811,7 +892,21 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
     let mut points = Vec::new();
     let mut curves = Vec::new();
     let mut bands = Vec::new();
-    for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
+    let mut cells = Vec::new();
+    for (fi, (f, ts)) in frames.iter().zip(ticks.iter_mut()).enumerate() {
+        // a frame with a colour bar: a grid of coloured cells (2D histogram)
+        if strips.iter().any(|(st, _)| st.frame == fi) {
+            let cs = heat::cells(g, f, ts);
+            if cs.len() >= 4 {
+                cells.push(cs);
+                bands.push(vec![]);
+                stairs.push(vec![]);
+                points.push(vec![]);
+                curves.push(vec![]);
+                continue;
+            }
+        }
+        cells.push(vec![]);
         // translucent bands: read, then taken out of the image, so what is drawn over them
         // is read on a plain background
         let (bnds, without) = band::bands(g, f);
@@ -938,6 +1033,8 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         points,
         curves,
         bands,
+        strips,
+        cells,
     }
 }
 
@@ -967,7 +1064,7 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         dash_offset: 0.0,
     };
     let mut z = 0usize;
-    for (((((f, ts), stairs), pts), cvs), bnds) in found
+    for ((((((f, ts), stairs), pts), cvs), bnds), cells) in found
         .frames
         .iter()
         .zip(&found.ticks)
@@ -975,10 +1072,34 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         .zip(&found.points)
         .zip(&found.curves)
         .zip(&found.bands)
+        .zip(&found.cells)
     {
         let [x0, y0, x1, y1] = f.bbox();
         let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
         let lw = ((f.left.thick() + f.top.thick()) as f64 / 2.0 * s).max(0.1);
+        // the cells of a 2D histogram: filled rectangles
+        for c in cells {
+            let (a, b) = ([x(c.x0), y(c.y1)], [x(c.x1), y(c.y0)]);
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs: vec![
+                    Seg::M(a),
+                    Seg::L([b[0], a[1]]),
+                    Seg::L(b),
+                    Seg::L([a[0], b[1]]),
+                    Seg::Z,
+                ],
+                bbox: [a[0], a[1], b[0], b[1]],
+                fill: Some(Paint {
+                    color: c.colour.clone(),
+                    alpha: 1.0,
+                }),
+                stroke: None,
+                sigma: None,
+            });
+            z += 1;
+        }
         // the data read inside: stairs outlines, not clipped (cut to the frame, as drawn)
         for st in stairs {
             let pts: Vec<[f64; 2]> = st.vertices.iter().map(|v| [x(v[0]), y(v[1])]).collect();
@@ -1240,6 +1361,82 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                 clip: None,
                 segs: vec![Seg::M(a), Seg::L(b)],
                 bbox,
+                fill: None,
+                stroke: Some(stroke(0.6)),
+                sigma: None,
+            });
+            z += 1;
+        }
+    }
+    // colour bars: the strip as an image of one pixel column, its outline and its ticks
+    for (st, ts) in &found.strips {
+        let (px0, py0, px1, py1) = (
+            x(st.x0 as f64),
+            y(st.y1 as f64),
+            x(st.x1 as f64),
+            y(st.y0 as f64),
+        );
+        push(Primitive::Image {
+            z,
+            clip: None,
+            bbox: [px0, py0, px1, py1],
+            pixels: Some(lynceus_scene::ImagePixels {
+                width: 1,
+                height: st.rows.len() as u32,
+                rgb: st.rows.clone(),
+            }),
+        });
+        z += 1;
+        // the outline (where one is drawn: else the strip's own edges)
+        let [l, r, t, b] = st.outline;
+        let mid = |(a, b): (usize, usize)| (a + b + 1) as f64 / 2.0;
+        let (px0, py0, px1, py1) = (x(mid(l)), y(mid(b)), x(mid(r)), y(mid(t)));
+        push(Primitive::Path {
+            z,
+            clip: None,
+            segs: vec![
+                Seg::M([px0, py0]),
+                Seg::L([px1, py0]),
+                Seg::L([px1, py1]),
+                Seg::L([px0, py1]),
+                Seg::Z,
+            ],
+            bbox: [px0, py0, px1, py1],
+            fill: None,
+            stroke: Some(stroke(0.6)),
+            sigma: None,
+        });
+        z += 1;
+        for t in ts {
+            let l = t.len * s;
+            let (a, b) = match t.side {
+                0 => {
+                    let d = if t.outward { -l } else { l };
+                    ([x(t.pos), py0], [x(t.pos), round(py0 + d)])
+                }
+                2 => {
+                    let d = if t.outward { l } else { -l };
+                    ([x(t.pos), py1], [x(t.pos), round(py1 + d)])
+                }
+                1 => {
+                    let d = if t.outward { -l } else { l };
+                    ([px0, y(t.pos)], [round(px0 + d), y(t.pos)])
+                }
+                _ => {
+                    let d = if t.outward { l } else { -l };
+                    ([px1, y(t.pos)], [round(px1 + d), y(t.pos)])
+                }
+            };
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs: vec![Seg::M(a), Seg::L(b)],
+                bbox: [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[0].max(b[0]),
+                    a[1].max(b[1]),
+                ],
                 fill: None,
                 stroke: Some(stroke(0.6)),
                 sigma: None,

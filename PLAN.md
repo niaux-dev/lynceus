@@ -557,7 +557,34 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   drawn and the lines do not cross solidly (a guess); ROOT log axes with one labelled decade;
   legends over a side's labels; a line's markers read as error bars where it is steep.
 
-`hist2d` third.
+`hist2d` third (read by the unchanged `hist2d/cells`):
+
+- **Colour bar** (`lynceus-raster::heat`): the widest run of columns right of a frame whose
+  rows change colour along half the frame's height or more (8 colours or more) and match the
+  neighbouring column row by row; the grey outline around it (if drawn) and the ticks along
+  it are read like a frame's. The strip becomes an image of one pixel column (its colours
+  from the top) with its outline and ticks, so the layout finds the colour bar and its axis
+  as in a vector figure.
+- **Cells**: edges are the columns (rows) where the colour changes on many lines across,
+  away from the frame's sides and from ticks drawn inward over the cells, to a sub-pixel
+  position from the blend of the two colours (one boundary read on both sides of a blend
+  counts once); the frame's lines close the grid; where the edges keep one spacing, gaps of
+  several spacings (neighbouring cells of one colour) get the edges between. Each cell takes
+  the median colour of its middle; background-coloured cells (white) are not drawn (empty).
+  A frame with a colour bar is read for cells only.
+- **Frames**: a wide run of dark columns (dark cells along a black frame line) keeps every
+  line in it (each around its own darkest columns, of its own colour) instead of the darkest
+  only.
+- **Evaluation**: `tools/eval_raster_extract.py --kind hist2d` scores each truth bin: the
+  cell over its middle must have its edges within 1 px and the count inside its colour level
+  give or take one level; a bin with no cell must be empty. First numbers (bins right,
+  local): matplotlib native 73 %, 100 dpi 55 %, 150 dpi 76 %, 300 dpi 55 %; ROOT native 27 %,
+  100 dpi 11 %, 150 dpi 37 %, 300 dpi 12 %. Thresholds 0.03 below, provisional. Other kinds
+  from PNG at 150 dpi stay or improve (hist1d matplotlib 53 of 64, hist_stacked ROOT 30 of
+  100; raster axes ROOT 2 more right per input).
+- **Known gaps**: ROOT cells drawn over the frame lines (no frame found); dark ends of a
+  colour map whose levels differ by a unit (inferno, viridis near black); 100 and 300 dpi
+  (blends of the strip's levels); colour bars not to the right of the frame.
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 

@@ -68,7 +68,7 @@ pub fn inventory() -> Inventory {
         }
         // raster input (PNG): the stairs drawings of a histogram so far (not points mode),
         // stacks of flat fills, markers with error bars, lines, point clouds, profiles and
-        // ratio plots, translucent bands, lines against two y axes
+        // ratio plots, translucent bands, lines against two y axes, 2D histograms
         if matches!(
             k.kind,
             "hist1d"
@@ -80,6 +80,7 @@ pub fn inventory() -> Inventory {
                 | "ratio"
                 | "band"
                 | "twin_y"
+                | "hist2d"
         ) {
             k.raster = Status::Partial;
         }
@@ -139,7 +140,9 @@ impl Inventory {
              data points over a ratio panel (steps too small to see are split at the data points; \
              ROOT's ratio panels are mostly not read yet); `band` as translucent fills around \
              their curves, with data points over them (hatched bands not yet); `twin_y` as lines \
-             on the axis coloured like them, else by drawing order (crossings, legend order).\n\n\
+             on the axis coloured like them, else by drawing order (crossings, legend order); \
+             `hist2d` as a grid of coloured cells next to a colour bar strip (cells drawn over \
+             the frame lines not yet).\n\n\
              ## Plot extractors\n\n\
              | Kind | Shows | Vector (PDF, SVG) | Raster | Milestone | Extractors |\n|---|---|---|---|---|---|\n",
         );

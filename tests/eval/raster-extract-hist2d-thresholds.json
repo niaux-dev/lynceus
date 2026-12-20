@@ -1,0 +1,25 @@
+{
+  "_doc": "hist2d test figures (a grid of coloured cells with a colour bar, linear or log z; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind hist2d --check. Per truth bin, the cell read over its middle must have its edges within 1 px and the true count inside the colour level read for it, give or take one level; a bin with no cell must be empty. Figures are rarely all right, so the share of bins read right is checked (min_points_right), provisionally 0.03 below the local share (matplotlib 73/55/76/55 %, ROOT 27/11/37/12 % native/100/150/300 dpi), to be reset 0.03 below CI's share; min_right for the vector PDF (95 and 93 of 100 right under this scoring). 72 dpi is reported, not checked.",
+  "min_right": {
+    "matplotlib": {
+      "vector": 0.92
+    },
+    "root": {
+      "vector": 0.9
+    }
+  },
+  "min_points_right": {
+    "matplotlib": {
+      "native": 0.7,
+      "pdftoppm@100": 0.52,
+      "pdftoppm@150": 0.73,
+      "pdftoppm@300": 0.52
+    },
+    "root": {
+      "native": 0.24,
+      "pdftoppm@100": 0.08,
+      "pdftoppm@150": 0.34,
+      "pdftoppm@300": 0.09
+    }
+  }
+}
