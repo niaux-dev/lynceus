@@ -522,7 +522,7 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   hatched ROOT bands are not scored) checks both edges at every truth sample (1.5 px), the
   central line's points (1.5 px) and the data points as markers. First numbers (points right,
   local): matplotlib native 76 %, 100 dpi 61 %, 150 dpi 75 %, 300 dpi 57 %; ROOT native 44 %,
-  100 dpi 41 %, 150 dpi 75 %, 300 dpi 67 %. Thresholds 0.03 below, provisional. Other kinds
+  100 dpi 41 %, 150 dpi 75 %, 300 dpi 67 %. CI: matplotlib 66/58/75/59 %, ROOT 44/39/72/67 %; thresholds 0.03 below CI. Other kinds
   from PNG at 150 dpi stay or improve (markers 73/58 %, line 88/87 %, scatter 55/53 %,
   profile 56/57 %, ratio 70/29 % of points), hist1d ROOT 40 of 77 right (42 before).
 - **Known gaps**: hatched bands; 300 dpi (thick outlines, edges read inside); ROOT native PNGs
