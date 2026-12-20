@@ -597,3 +597,47 @@ fn twin_y_from_png_matches_vector_and_golden() {
         golden(&x, "twin_y", suffix, *seed, &what);
     }
 }
+
+/// hist2d fixtures: (dir, seed, golden suffix, least drawn vector cells read right from the
+/// PNG: a cell over the vector cell's middle, its value level within one of the vector's)
+const HIST2DS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 700), ("perdix-root", 3, "_root", 700)];
+
+#[test]
+fn hist2d_from_png_matches_vector_and_golden() {
+    for (dir, seed, suffix, least) in HIST2DS {
+        let what = format!("{dir} hist2d {seed} (png)");
+        let x = extract_png(dir, "hist2d", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let v = lynceus::extract_file(
+            bundle_at(dir, "hist2d", *seed).join("figures/fig01.pdf"),
+            "hist2d",
+            &Options::default(),
+        )
+        .unwrap();
+        let got = &x.panels[0].series[0].cells;
+        let mut near = 0;
+        let mut drawn = 0;
+        for c in v.panels[0].series[0].cells.iter().filter(|c| !c.empty) {
+            drawn += 1;
+            let (cx, cy) = (0.5 * (c.x_lo + c.x_hi), 0.5 * (c.y_lo + c.y_hi));
+            let Some(g) = got
+                .iter()
+                .find(|g| g.x_lo <= cx && cx <= g.x_hi && g.y_lo <= cy && cy <= g.y_hi)
+            else {
+                continue;
+            };
+            let step = c.z_range[1] - c.z_range[0];
+            near += usize::from(
+                !g.empty
+                    && g.z_range[0] <= c.z_range[1] + step
+                    && g.z_range[1] >= c.z_range[0] - step,
+            );
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} of {drawn} cells read right, want {least}"
+        );
+        golden(&x, "hist2d", suffix, *seed, &what);
+    }
+}

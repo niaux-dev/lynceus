@@ -84,14 +84,15 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band", "twin_y")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band", "twin_y", "hist2d")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
          "line": ("plain", "markers"), "scatter": ("filled", "cross"),
          "profile": ("filled", "open"), "ratio": ("plain", "grid"),
          # hatched bands (ROOT) are not read from PNG yet
          "band": ("filled", "edged"),
-         "twin_y": ("plain", "coloured")}
+         "twin_y": ("plain", "coloured"),
+         "hist2d": ("linear", "log")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -107,6 +108,8 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "cross" if choices.get("marker") in ("+", "x") else "filled"
     if kind == "ratio":
         return "grid" if choices.get("grid") else "plain"
+    if kind == "hist2d":
+        return "log" if choices.get("z_scale") == "log" else "linear"
     if kind == "twin_y":
         return "coloured" if choices.get("color_axes") else "plain"
     if kind == "band":
@@ -449,6 +452,65 @@ def score_twin(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidd
     return r
 
 
+def score_hist2d(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """hist2d: per truth bin, the cell read over its middle must have its edges within EDGE_PX
+    and the true count inside the colour level read for it, give or take one level (colours
+    quantise values; a pixel's colour can fall in the neighbouring level); a bin with no cell
+    read must be empty (or below the colour scale's floor)."""
+    xe, ye, counts = truth["x_edges"], truth["y_edges"], truth["counts"]
+    nx, ny = len(xe) - 1, len(ye) - 1
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": nx * ny, "flagged": False, "ok": False, "pts": nx * ny, "pts_ok": 0,
+         "series": 1, "series_got": 0}
+    panels = [p for p in (ext or {}).get("panels", []) if p["series"] and p["series"][0].get("cells")]
+    if not panels:
+        return r
+    p = panels[0]
+    cells = p["series"][0]["cells"]
+    r["found"], r["series_got"] = True, 1
+    r["count_ok"] = len(cells) == nx * ny
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], xl, xs) < LIM_OK and lim_err(p["y"]["lim"], yl, ys) < LIM_OK)
+    z = p.get("z")
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    x_px = (bb[2] - bb[0]) * px_per_pt / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = (bb[3] - bb[1]) * px_per_pt / abs(ty(yl[1]) - ty(yl[0]))
+    zt = t_of(z["scale"]) if z else None
+    floor = min(z["lim"]) if z else 0.0
+    worst_e, n_ok = 0.0, 0
+    for ix in range(nx):
+        for iy in range(ny):
+            w = counts[ix][iy]
+            cx, cy = 0.5 * (tx(xe[ix]) + tx(xe[ix + 1])), 0.5 * (ty(ye[iy]) + ty(ye[iy + 1]))
+            c = next((c for c in cells if tx(c["x_lo"]) <= cx <= tx(c["x_hi"]) and ty(c["y_lo"]) <= cy <= ty(c["y_hi"])), None)
+            if c is None:
+                n_ok += w <= 0 or w < floor
+                continue
+            e = max(abs(tx(c["x_lo"]) - tx(xe[ix])) * x_px, abs(tx(c["x_hi"]) - tx(xe[ix + 1])) * x_px,
+                    abs(ty(c["y_lo"]) - ty(ye[iy])) * y_px, abs(ty(c["y_hi"]) - ty(ye[iy + 1])) * y_px)
+            worst_e = max(worst_e, e)
+            if c.get("empty"):
+                ok_z = w <= 0 or w < floor
+            elif zt is None or (z["scale"] == "log" and w <= 0):
+                ok_z = False
+            else:
+                lo, hi = c["z_range"]
+                if z["scale"] == "log" and (lo <= 0 or hi <= 0):
+                    ok_z = False
+                else:
+                    step = zt(hi) - zt(lo)
+                    ok_z = zt(lo) - step - 1e-9 <= zt(w) <= zt(hi) + step + 1e-9
+            n_ok += e <= EDGE_PX and ok_z
+    r["pts_ok"] = r["covered"] = n_ok
+    r["edge_px"] = round(worst_e, 3)
+    r["value_px"] = 0.0
+    r["ok"] = n_ok == nx * ny
+    return r
+
+
 def score_scatter(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidden=None) -> dict:
     """scatter: clouds of points without order. Series paired with the truth's by the pairing
     of least mean nearest-neighbour distance; within a pair, truth and read points are matched
@@ -756,6 +818,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
         return score_band(ext, truth, spec, px_per_pt, hidden)
     if kind == "twin_y":
         return score_twin(ext, truth, spec, px_per_pt, hidden)
+    if kind == "hist2d":
+        return score_hist2d(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -871,7 +935,8 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
                                       "pts", "pts_ok")},
         "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
                       "scatter": "scatter/markers", "profile": "profile/errorbar",
-                      "ratio": "ratio/panels", "band": "band/fill", "twin_y": "twin_y/lines"}.get(kind, f"{kind}/stairs"),
+                      "ratio": "ratio/panels", "band": "band/fill", "twin_y": "twin_y/lines",
+                      "hist2d": "hist2d/cells"}.get(kind, f"{kind}/stairs"),
         "edge_tol_px": POINT_PX if kind in ("markers", "scatter", "profile") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
@@ -982,6 +1047,10 @@ def main(argv=None) -> int:
                      f"{med:.2f} / {p95:.2f} | {cov_s} | {flagged} |")
     if args.kind == "line":
         lines += ["", "Points right (truth point within %.1f px of the line read), all figures:" % VALUE_PX, ""]
+        lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
+                  for src, s in summary.items()]
+    if args.kind == "hist2d":
+        lines += ["", "Cells right (edges within %.1f px, count within the colour level read, give or take one level), all figures:" % EDGE_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
                   for src, s in summary.items()]
     if args.kind == "twin_y":

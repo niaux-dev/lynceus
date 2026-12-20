@@ -831,7 +831,7 @@ def _extract_table(k: dict, ex: dict | None) -> str:
 
 
 STYLES = [("matplotlib", "", "matplotlib"), ("root", "root", "ROOT")]  # (key, eval subdir, label)
-RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band", "twin_y"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
+RASTER_KINDS = ["hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band", "twin_y", "hist2d"]  # kinds read from PNG (tools/eval_raster_extract.py --kind)
 
 
 def _kind_card(k: dict, fx: list, runs: list) -> str:
