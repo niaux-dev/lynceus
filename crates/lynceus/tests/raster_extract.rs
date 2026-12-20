@@ -531,3 +531,69 @@ fn band_from_png_matches_vector_and_golden() {
         golden(&x, "band", suffix, *seed, &what);
     }
 }
+
+/// twin_y fixtures: (dir, seed, golden suffix, least vector points within VALUE_PX of the
+/// line read on the same y axis)
+const TWINS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 32), ("perdix-root", 3, "_root", 26)];
+
+#[test]
+fn twin_y_from_png_matches_vector_and_golden() {
+    for (dir, seed, suffix, least) in TWINS {
+        let what = format!("{dir} twin_y {seed} (png)");
+        let x = extract_png(dir, "twin_y", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let v = lynceus::extract_file(
+            bundle_at(dir, "twin_y", *seed).join("figures/fig01.pdf"),
+            "twin_y",
+            &Options::default(),
+        )
+        .unwrap();
+        let png = bundle_at(dir, "twin_y", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let p = &x.panels[0];
+        assert_eq!(p.series.len(), v.panels[0].series.len(), "{what}: series");
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let lx = matches!(p.x.scale, lynceus::layout_ir::Scale::Log);
+        let xp = (bb[2] - bb[0]) * px_per_pt / (t(lx, p.x.lim[1]) - t(lx, p.x.lim[0])).abs();
+        let y2 = p.y2.as_ref().expect("a second y axis");
+        let mut near = 0;
+        for vs in &v.panels[0].series {
+            let ax = if vs.y2 { y2 } else { &p.y };
+            let ly = matches!(ax.scale, lynceus::layout_ir::Scale::Log);
+            let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, ax.lim[1]) - t(ly, ax.lim[0])).abs();
+            let px = |x: f64, y: f64| [t(lx, x) * xp, t(ly, y) * yp];
+            let lines: Vec<Vec<[f64; 2]>> = p
+                .series
+                .iter()
+                .filter(|s| s.y2 == vs.y2)
+                .map(|s| s.points.iter().map(|q| px(q.x, q.y)).collect())
+                .collect();
+            for q in &vs.points {
+                let c = px(q.x, q.y);
+                let d = lines
+                    .iter()
+                    .flat_map(|l| l.windows(2).map(|w| (w[0], w[1])))
+                    .map(|(a, b)| {
+                        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                        let l = dx * dx + dy * dy;
+                        let u = if l == 0.0 {
+                            0.0
+                        } else {
+                            (((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / l).clamp(0.0, 1.0)
+                        };
+                        (a[0] + u * dx - c[0]).hypot(a[1] + u * dy - c[1])
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                near += usize::from(d <= VALUE_PX);
+            }
+        }
+        assert!(near >= *least, "{what}: {near} points near, want {least}");
+        golden(&x, "twin_y", suffix, *seed, &what);
+    }
+}

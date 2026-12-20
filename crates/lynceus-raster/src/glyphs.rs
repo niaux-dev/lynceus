@@ -269,9 +269,22 @@ const MAX_SCORE: f64 = 0.11;
 
 /// Group components into lines and read them.
 pub fn read_lines(g: &Gray, mask: &[bool]) -> Vec<Line> {
+    // single pixels are specks, unless solid with an antialiased halo (a small font's dot)
+    let solid_dot = |c: &Comp| {
+        let (x, y) = c.px[0];
+        let mut halo = 0.0;
+        for yy in y.saturating_sub(1)..=(y + 1).min(g.h - 1) {
+            for xx in x.saturating_sub(1)..=(x + 1).min(g.w - 1) {
+                if (xx, yy) != (x, y) {
+                    halo += g.d[yy * g.w + xx];
+                }
+            }
+        }
+        g.d[y * g.w + x] > 0.8 && halo >= 0.3
+    };
     let mut comps: Vec<Comp> = components(g, mask)
         .into_iter()
-        .filter(|c| c.px.len() >= 2)
+        .filter(|c| c.px.len() >= 2 || solid_dot(c))
         .collect();
     comps = merge_broken(comps);
     comps.sort_by_key(|c| (c.x0, c.y0));

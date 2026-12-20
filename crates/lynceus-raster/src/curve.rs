@@ -574,3 +574,203 @@ fn legend_sample(g: &Gray, p: &[(usize, Run)], width: f64, right_edge: usize) ->
     }
     dark >= 6
 }
+
+/// Put the lines in drawing order, the one drawn first first: where two lines cross, the
+/// pixels at the crossing show the colour of the one drawn on top (two y axes: the series of
+/// the second axis is drawn over the first's). Lines that never meet keep their order.
+pub fn drawing_order(g: &Gray, f: &PxFrame, cvs: &mut [Curve]) {
+    let n = cvs.len();
+    if n < 2 {
+        return;
+    }
+    let dark = |c: &str| -> [f32; 3] {
+        let v = |i: usize| {
+            u8::from_str_radix(c.get(1 + 2 * i..3 + 2 * i).unwrap_or("00"), 16).unwrap_or(0) as f32
+                / 255.0
+        };
+        [1.0 - v(0), 1.0 - v(1), 1.0 - v(2)]
+    };
+    // a pixel (darkness q) as colour c over white at some coverage: the residual
+    let resid = |q: [f32; 3], c: [f32; 3]| -> f32 {
+        let n2: f32 = c.iter().map(|v| v * v).sum::<f32>().max(1e-6);
+        let a = ((q[0] * c[0] + q[1] * c[1] + q[2] * c[2]) / n2).clamp(0.0, 1.0);
+        (0..3)
+            .map(|i| (q[i] - a * c[i]).powi(2))
+            .sum::<f32>()
+            .sqrt()
+    };
+    // above[i][j]: crossing pixels where line i shows over line j
+    let mut above = vec![vec![0usize; n]; n];
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let (a, b) = (&cvs[i], &cvs[j]);
+            let (ca, cb) = (dark(&a.colour), dark(&b.colour));
+            let r = (a.width.min(b.width) / 2.0).max(0.5);
+            // a line is there on both sides of the crossing (not a gap of its dashes, where
+            // the other line would show though drawn below)
+            let present = |p: [f64; 2], d: [f64; 2], c: [f32; 3], off: f64| {
+                [-1.0, 1.0].iter().all(|sg| {
+                    let (x, y) = (p[0] + sg * off * d[0], p[1] + sg * off * d[1]);
+                    let (x, y) = (x.round(), y.round());
+                    if x < 0.0 || y < 0.0 || x >= g.w as f64 || y >= g.h as f64 {
+                        return false;
+                    }
+                    let (x, y) = (x as usize, y as usize);
+                    let px = g.rgb[y * g.w + x];
+                    g.at(x, y) >= 0.3 && resid([1.0 - px[0], 1.0 - px[1], 1.0 - px[2]], c) < 0.12
+                })
+            };
+            for (p, da, db) in crossings(&a.vertices, &b.vertices) {
+                if !present(p, da, ca, b.width / 2.0 + 1.5)
+                    || !present(p, db, cb, a.width / 2.0 + 1.5)
+                {
+                    continue;
+                }
+                let (x0, x1) = (
+                    (p[0] - r).floor().max(0.0) as usize,
+                    (p[0] + r).ceil() as usize,
+                );
+                let (y0, y1) = (
+                    (p[1] - r).floor().max(0.0) as usize,
+                    (p[1] + r).ceil() as usize,
+                );
+                for y in y0..=y1.min(g.h - 1) {
+                    for x in x0..=x1.min(g.w - 1) {
+                        let (dx, dy) = (x as f64 - p[0], y as f64 - p[1]);
+                        if dx * dx + dy * dy > r * r || g.at(x, y) < 0.3 {
+                            continue;
+                        }
+                        let c = g.rgb[y * g.w + x];
+                        let q = [1.0 - c[0], 1.0 - c[1], 1.0 - c[2]];
+                        let (ra, rb) = (resid(q, ca), resid(q, cb));
+                        if ra.min(rb) > 0.12 {
+                            continue;
+                        }
+                        if ra + 0.05 < rb {
+                            above[i][j] += 1;
+                        } else if rb + 0.05 < ra {
+                            above[j][i] += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // no crossing tells: the legend's order (its first entry drawn first), where every line
+    // has a handle in one column of the legend
+    if (0..n).all(|i| (0..n).all(|j| above[i][j] <= 2 * above[j][i] + 1)) {
+        let hs: Vec<Option<[f64; 3]>> = cvs.iter().map(|c| handle(g, f, c, &resid)).collect();
+        if hs.iter().all(|h| h.is_some()) {
+            let hs: Vec<[f64; 3]> = hs.into_iter().flatten().collect();
+            let column = hs.iter().all(|h| (h[0] - hs[0][0]).abs() <= 4.0);
+            let apart = (0..n).all(|i| (0..i).all(|j| (hs[i][2] - hs[j][2]).abs() >= 4.0));
+            if column && apart {
+                let mut idx: Vec<usize> = (0..n).collect();
+                idx.sort_by(|&i, &j| hs[i][2].total_cmp(&hs[j][2]));
+                let sorted: Vec<Curve> = idx.iter().map(|&i| cvs[i].clone()).collect();
+                cvs.clone_from_slice(&sorted);
+                return;
+            }
+        }
+    }
+    // wins over the others: drawn later
+    let wins: Vec<usize> = (0..n)
+        .map(|i| {
+            (0..n)
+                .filter(|&j| above[i][j] > 2 * above[j][i] + 1)
+                .count()
+        })
+        .collect();
+    let mut idx: Vec<usize> = (0..n).collect();
+    idx.sort_by_key(|&i| wins[i]);
+    let sorted: Vec<Curve> = idx.iter().map(|&i| cvs[i].clone()).collect();
+    cvs.clone_from_slice(&sorted);
+}
+
+/// Where two polylines cross (pixels), with the unit directions of the two there.
+fn crossings(a: &[[f64; 2]], b: &[[f64; 2]]) -> Vec<([f64; 2], [f64; 2], [f64; 2])> {
+    let unit = |v: [f64; 2]| {
+        let n = v[0].hypot(v[1]).max(1e-9);
+        [v[0] / n, v[1] / n]
+    };
+    let mut out = Vec::new();
+    for s in a.windows(2) {
+        for t in b.windows(2) {
+            let (p, r) = (s[0], [s[1][0] - s[0][0], s[1][1] - s[0][1]]);
+            let (q, u) = (t[0], [t[1][0] - t[0][0], t[1][1] - t[0][1]]);
+            let den = r[0] * u[1] - r[1] * u[0];
+            if den.abs() < 1e-9 {
+                continue;
+            }
+            let w = [q[0] - p[0], q[1] - p[1]];
+            let ta = (w[0] * u[1] - w[1] * u[0]) / den;
+            let tb = (w[0] * r[1] - w[1] * r[0]) / den;
+            if (0.0..=1.0).contains(&ta) && (0.0..=1.0).contains(&tb) {
+                out.push(([p[0] + ta * r[0], p[1] + ta * r[1]], unit(r), unit(u)));
+            }
+        }
+    }
+    out
+}
+
+/// A line's legend handle inside the frame: the row holding most pixels of its colour away
+/// from the line itself (12 or more, spread over at least 12 px); [x0, x1, row].
+fn handle(
+    g: &Gray,
+    f: &PxFrame,
+    c: &Curve,
+    resid: &dyn Fn([f32; 3], [f32; 3]) -> f32,
+) -> Option<[f64; 3]> {
+    let v = |i: usize| {
+        u8::from_str_radix(c.colour.get(1 + 2 * i..3 + 2 * i).unwrap_or("00"), 16).unwrap_or(0)
+            as f32
+            / 255.0
+    };
+    let col = [1.0 - v(0), 1.0 - v(1), 1.0 - v(2)];
+    let [x0, y0, x1, y1] = f.bbox();
+    let (x0, x1) = (
+        x0.ceil() as usize + 2,
+        (x1.floor() as usize).saturating_sub(2),
+    );
+    let (y0, y1) = (
+        y0.ceil() as usize + 2,
+        (y1.floor() as usize).saturating_sub(2),
+    );
+    let y_at = |x: f64| -> Option<f64> {
+        let k = c
+            .vertices
+            .windows(2)
+            .position(|w| w[0][0] <= x && x <= w[1][0])?;
+        let (a, b) = (c.vertices[k], c.vertices[k + 1]);
+        let t = if b[0] > a[0] {
+            (x - a[0]) / (b[0] - a[0])
+        } else {
+            0.0
+        };
+        Some(a[1] + t * (b[1] - a[1]))
+    };
+    let mut best: Option<(usize, [f64; 3])> = None;
+    for y in y0..y1.min(g.h) {
+        let (mut n, mut lo, mut hi) = (0usize, usize::MAX, 0usize);
+        for x in x0..x1.min(g.w) {
+            if g.at(x, y) < 0.3 {
+                continue;
+            }
+            let p = g.rgb[y * g.w + x];
+            if resid([1.0 - p[0], 1.0 - p[1], 1.0 - p[2]], col) >= 0.12 {
+                continue;
+            }
+            // away from the line (its width and a marker's half)
+            if y_at(x as f64).is_some_and(|ly| (ly - y as f64).abs() < c.width + 8.0) {
+                continue;
+            }
+            n += 1;
+            lo = lo.min(x);
+            hi = hi.max(x);
+        }
+        if n >= 12 && hi - lo >= 12 && best.is_none_or(|(b, _)| n > b) {
+            best = Some((n, [lo as f64, hi as f64, y as f64]));
+        }
+    }
+    best.map(|b| b.1)
+}

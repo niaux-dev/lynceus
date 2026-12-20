@@ -84,13 +84,14 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band", "twin_y")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
          "line": ("plain", "markers"), "scatter": ("filled", "cross"),
          "profile": ("filled", "open"), "ratio": ("plain", "grid"),
          # hatched bands (ROOT) are not read from PNG yet
-         "band": ("filled", "edged")}
+         "band": ("filled", "edged"),
+         "twin_y": ("plain", "coloured")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -106,6 +107,8 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "cross" if choices.get("marker") in ("+", "x") else "filled"
     if kind == "ratio":
         return "grid" if choices.get("grid") else "plain"
+    if kind == "twin_y":
+        return "coloured" if choices.get("color_axes") else "plain"
     if kind == "band":
         return "hatched" if choices.get("hatched") else "edged" if choices.get("band_edges") else "filled"
     return choices.get("mode")
@@ -138,6 +141,14 @@ def read_truth(bundle: Path, fig: dict, kind: str):
             out["data"] = [{"x": float(r["x"]), "y": float(r["points"]), "yerr": float(r["points:err"])}
                            for r in rows if r["points"] not in ("", None)]
         return out
+    if kind == "twin_y":
+        # the series of the left y axis, then the one of the right (second) y axis
+        import csv
+
+        with open(bundle / fig["data"], newline="") as f:
+            rows = list(csv.DictReader(f))
+        return [[{"x": float(r["x"]), "y": float(r[c])} for r in rows if r[c] not in ("", None)]
+                for c in ("left", "right")]
     if kind == "scatter":
         d = json.loads((bundle / fig["data"]).read_text())
         names = [k[:-2] for k in d if k.endswith(":x")]
@@ -402,6 +413,39 @@ def score_line(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidd
     r["edge_px"] = round(end_err, 3) if math.isfinite(end_err) else None
     r["value_px"] = round(worst, 3) if math.isfinite(worst) else None
     r["ok"] = r["count_ok"] and worst <= VALUE_PX and end_err <= VALUE_PX
+    return r
+
+
+def twin_specs(spec: dict) -> list[dict]:
+    """twin_y: the spec seen from the left and from the right (second) y axis."""
+    return [spec, dict(spec, y=spec["extra"]["y2"])]
+
+
+def score_twin(ext: dict | None, truth: list, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """twin_y: each truth series scored as a line (score_line) against the series read on its
+    own y axis: the left one against the series read on the left axis, the right one against
+    those read on the right axis (a series put on the wrong axis is not right)."""
+    hid = hidden or [None, None]
+    panels = [p for p in (ext or {}).get("panels", []) if p["series"] and p["series"][0].get("points")]
+    subs = []
+    for side, (t, sp) in enumerate(zip(truth, twin_specs(spec))):
+        sub = None
+        if panels:
+            p = panels[0]
+            ser = [s for s in p["series"] if bool(s.get("y2")) == bool(side)]
+            y = p["y"] if side == 0 else p.get("y2")
+            if ser and y:
+                sub = {"panels": [dict(p, y=y, series=ser)]}
+        subs.append(score_line(sub, [t], sp, px_per_pt, hid[side]))
+    r = {k: sum(x[k] for x in subs) for k in ("covered", "bins", "series", "series_got", "pts", "pts_ok", "vertices_ok")}
+    r.update({k: all(x[k] for x in subs) for k in ("count_ok", "axes_ok", "ok")})
+    r["found"] = any(x["found"] for x in subs)
+    r["flagged"] = False
+    r["side_ok"] = [x["ok"] for x in subs]
+    r["side_pts"] = [[x["pts_ok"], x["pts"]] for x in subs]
+    for k in ("edge_px", "value_px"):
+        v = [x[k] for x in subs]
+        r[k] = None if None in v else max(v)
     return r
 
 
@@ -710,6 +754,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
         return score_ratio(ext, truth, spec, px_per_pt, hidden)
     if kind == "band":
         return score_band(ext, truth, spec, px_per_pt, hidden)
+    if kind == "twin_y":
+        return score_twin(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -825,7 +871,7 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
                                       "pts", "pts_ok")},
         "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
                       "scatter": "scatter/markers", "profile": "profile/errorbar",
-                      "ratio": "ratio/panels", "band": "band/fill"}.get(kind, f"{kind}/stairs"),
+                      "ratio": "ratio/panels", "band": "band/fill", "twin_y": "twin_y/lines"}.get(kind, f"{kind}/stairs"),
         "edge_tol_px": POINT_PX if kind in ("markers", "scatter", "profile") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
@@ -871,12 +917,13 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band") else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band", "twin_y") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band") and src == "vector":
-                    hidden = under_legend(spec, ext, boxes)
+                if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band", "twin_y") and src == "vector":
+                    hidden = ([under_legend(sp, ext, boxes) for sp in twin_specs(spec)]
+                              if args.kind == "twin_y" else under_legend(spec, ext, boxes))
                 if src == "vector":
                     ppt = 1.0
                 else:
@@ -937,6 +984,15 @@ def main(argv=None) -> int:
         lines += ["", "Points right (truth point within %.1f px of the line read), all figures:" % VALUE_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
                   for src, s in summary.items()]
+    if args.kind == "twin_y":
+        lines += ["", "Series right (left axis / right axis) and points right (within %.1f px of the line read on its own axis), all figures:" % VALUE_PX, ""]
+        for src in order:
+            rs = agg.get(src, [])
+            if rs:
+                lines.append(f"- {src}: " + " / ".join(f"{sum(r['side_ok'][k] for r in rs)}" for k in range(2))
+                             + f" of {len(rs)}; points " + " / ".join(
+                                 f"{sum(r['side_pts'][k][0] for r in rs)} of {sum(r['side_pts'][k][1] for r in rs)}" for k in range(2))
+                             + f" ({sum(r['pts_ok'] for r in rs) / max(sum(r['pts'] for r in rs), 1):.0%})")
     if args.kind == "scatter":
         lines += ["", "Points right (matched one to one, within %.1f px in x and y), and extra points read, all figures:" % POINT_PX, ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%}), "

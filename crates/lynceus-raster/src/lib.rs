@@ -163,8 +163,8 @@ fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band>
                     while s < n_along && px(a, s) > INK {
                         s += 1;
                     }
-                    // grey ink: a coloured line crossing (data drawn over the frame line)
-                    // of up to 3 px does not end the line
+                    // grey ink: a coloured line or marker crossing (data drawn over the
+                    // frame line) of up to 16 px does not end the line
                     if !grey_only {
                         break;
                     }
@@ -173,10 +173,10 @@ fn bands(g: &Gray, vertical: bool, min_len: usize, grey_only: bool) -> Vec<Band>
                         g.chroma(x, y) > data::MIN_CHROMA
                     };
                     let mut e = s;
-                    while e < n_along && e - s < 4 && col(e) {
+                    while e < n_along && e - s < 17 && col(e) {
                         e += 1;
                     }
-                    if e > s && e - s <= 3 && e < n_along && px(a, e) > INK {
+                    if e > s && e - s <= 16 && e < n_along && px(a, e) > INK {
                         s = e;
                     } else {
                         break;
@@ -353,6 +353,35 @@ fn frames(g: &Gray) -> Vec<PxFrame> {
         .into_iter()
         .map(|b| filled_on(g, b))
         .collect();
+    // a side under a legend box drawn over it: the side's line goes on above the box (its
+    // upper end at the box's bottom edge, the box's top edge crossing the side too)
+    let crossing = |h: &Band, v: &Band| h.s0 + 2 < v.a0 && v.a1 + 2 < h.s1;
+    let mut more: Vec<Band> = Vec::new();
+    for v in &vb {
+        let Some(low) = hb
+            .iter()
+            .find(|h| crossing(h, v) && (h.c - v.s0 as f64).abs() <= 3.0)
+        else {
+            continue;
+        };
+        let Some(high) = hb.iter().find(|h| {
+            crossing(h, v)
+                && h.c + 10.0 < low.c
+                && (h.s0 as i64 - low.s0 as i64).abs() <= 3
+                && (h.s1 as i64 - low.s1 as i64).abs() <= 3
+        }) else {
+            continue;
+        };
+        let x = ((v.a0 + v.a1) / 2).min(g.w - 1);
+        let mut y = high.a0;
+        while y > 0 && g.at(x, y - 1) > INK {
+            y -= 1;
+        }
+        if y + 2 < high.a0 {
+            more.push(Band { s0: y, ..*v });
+        }
+    }
+    let vb: Vec<Band> = vb.into_iter().chain(more).collect();
     let near = |a: usize, b: f64| (a as f64 - b).abs() <= 4.0;
     let covers = |b: &Band, lo: f64, hi: f64| {
         near(b.s0, lo) || (b.s0 as f64) < lo
@@ -385,14 +414,66 @@ fn frames(g: &Gray) -> Vec<PxFrame> {
             }
         }
     }
+    // a frame open at the top (two y axes drawn as their own axes, the box not closed): two
+    // tall sides of the same extent standing on one bottom line; the top runs between their
+    // upper ends
+    let closed = out.len();
+    {
+        for (i, l) in vb.iter().enumerate() {
+            for r in vb.iter().skip(i + 1) {
+                if r.c - l.c < g.w as f64 / 3.0
+                    || !near(l.s0, r.s0 as f64)
+                    || !near(l.s1, r.s1 as f64)
+                    || ((l.s1 - l.s0) as f64) < g.h as f64 / 3.0
+                {
+                    continue;
+                }
+                // a closed frame on these sides has its top already
+                let has =
+                    |f: &PxFrame| (f.left.c - l.c).abs() < 1.0 && (f.right.c - r.c).abs() < 1.0;
+                if out[..closed].iter().any(has) {
+                    continue;
+                }
+                let top = l.s0.min(r.s0);
+                for b in &hb {
+                    if covers(b, l.c, r.c) && near(l.s1, b.c) && b.c - top as f64 > 20.0 {
+                        let t = Band {
+                            c: top as f64 + 0.5,
+                            a0: top,
+                            a1: top,
+                            s0: l.a0,
+                            s1: r.a1 + 1,
+                        };
+                        out.push(PxFrame {
+                            left: *l,
+                            right: *r,
+                            top: t,
+                            bottom: *b,
+                        });
+                    }
+                }
+            }
+        }
+    }
     // keep the outermost; then drop any whose sides cross another frame's inside
     let inside = |a: [f64; 4], b: [f64; 4]| {
         a[0] >= b[0] - 1.0 && a[1] >= b[1] - 1.0 && a[2] <= b[2] + 1.0 && a[3] <= b[3] + 1.0
     };
     let boxes: Vec<[f64; 4]> = out.iter().map(|f| f.bbox()).collect();
+    // a smaller box overlapping a larger one (a legend box sticking out over a side) is no
+    // frame either
+    let area = |b: [f64; 4]| (b[2] - b[0]) * (b[3] - b[1]);
+    let overlaps = |a: [f64; 4], b: [f64; 4]| {
+        a[0] < b[2] - 1.0 && b[0] < a[2] - 1.0 && a[1] < b[3] - 1.0 && b[1] < a[3] - 1.0
+    };
     let keep: Vec<bool> = (0..out.len())
         .map(|i| {
-            !(0..out.len()).any(|j| j != i && inside(boxes[i], boxes[j]) && boxes[i] != boxes[j])
+            !(0..out.len()).any(|j| {
+                j != i
+                    && boxes[i] != boxes[j]
+                    && (inside(boxes[i], boxes[j])
+                        || (overlaps(boxes[i], boxes[j]) && area(boxes[i]) < 0.5 * area(boxes[j])))
+            })
         })
         .collect();
     let mut res: Vec<PxFrame> = Vec::new();
@@ -701,7 +782,20 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
             }
         }
     }
-    let labels = glyphs::read_lines(g, &mask);
+    // coloured tick labels (an axis coloured like its series) read by their strongest channel:
+    // a light orange or blue is as solid as black there
+    let tg = Gray {
+        w: g.w,
+        h: g.h,
+        d: g.d
+            .iter()
+            .zip(&g.rgb)
+            .map(|(d, c)| d.max(1.0 - c[0].min(c[1]).min(c[2])))
+            .collect(),
+        rgb: g.rgb.clone(),
+        ppm: g.ppm,
+    };
+    let labels = glyphs::read_lines(&tg, &mask);
     let mut ticks = ticks;
     for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
         corner_ticks(f, ts, &labels);
@@ -760,7 +854,8 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         // an ink draws a line (a chain across much of the frame that bends gradually), or
         // markers or stairs: markers when most of them carry error bars and they are about as
         // wide as tall (else they are corners and steps of the stairs)
-        let cvs = curve::curves(g, f);
+        let mut cvs = curve::curves(g, f);
+        curve::drawing_order(g, f, &mut cvs);
         let mut pts: Vec<points::Series> = points::points(
             g,
             f,
@@ -1152,7 +1247,20 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
             z += 1;
         }
     }
+    // tick labels coloured like a series (twin y axes): the colour of that series, else black
+    let colours: Vec<String> = found
+        .stairs
+        .iter()
+        .flatten()
+        .map(|st| st.colour.clone())
+        .chain(found.points.iter().flatten().map(|p| p.colour.clone()))
+        .chain(found.curves.iter().flatten().map(|c| c.colour.clone()))
+        .collect();
     for line in &found.labels {
+        let paint = text_colour(g, line, &colours).map_or(black.clone(), |c| Paint {
+            color: c,
+            alpha: 1.0,
+        });
         for c in &line.chars {
             push(Primitive::Glyph {
                 z,
@@ -1162,7 +1270,7 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                 size: round(c.size_px * s),
                 advance: Some(round(c.advance_px * s)),
                 angle: 0.0,
-                paint: black.clone(),
+                paint: paint.clone(),
             });
             z += 1;
         }
@@ -1178,4 +1286,71 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         clips: vec![],
         primitives: prims,
     }
+}
+
+/// The series colour a line of text is drawn in, if any: its ink pixels read as blends of
+/// that colour with white (each pixel `a·C + (1-a)·white`) fit it clearly better than black.
+fn text_colour(g: &Gray, line: &glyphs::Line, colours: &[String]) -> Option<String> {
+    let c0 = line.chars.first()?;
+    let (x0, x1) = (
+        c0.x0.floor().max(0.0) as usize,
+        line.right().ceil() as usize,
+    );
+    let size = line.chars.iter().map(|c| c.size_px).fold(0.0, f64::max);
+    let y1 = line
+        .chars
+        .iter()
+        .map(|c| c.baseline)
+        .fold(0.0, f64::max)
+        .ceil() as usize;
+    let y0 = (y1 as f64 - 0.9 * size).max(0.0) as usize;
+    let mut ink: Vec<[f32; 3]> = Vec::new();
+    for y in y0..=y1.min(g.h - 1) {
+        for x in x0..=x1.min(g.w - 1) {
+            if g.at(x, y) > 0.25 {
+                let p = g.rgb[y * g.w + x];
+                ink.push([1.0 - p[0], 1.0 - p[1], 1.0 - p[2]]);
+            }
+        }
+    }
+    if ink.len() < 6 {
+        return None;
+    }
+    // mean residual of the pixels against blends of white with c (darkness vectors)
+    let fit = |c: [f32; 3]| -> f32 {
+        let n2: f32 = c.iter().map(|v| v * v).sum();
+        if n2 < 1e-6 {
+            return f32::INFINITY;
+        }
+        let mut sum = 0.0;
+        for q in &ink {
+            let a = (q[0] * c[0] + q[1] * c[1] + q[2] * c[2]) / n2;
+            let a = a.clamp(0.0, 1.0);
+            sum += (0..3)
+                .map(|i| (q[i] - a * c[i]).powi(2))
+                .sum::<f32>()
+                .sqrt();
+        }
+        sum / ink.len() as f32
+    };
+    let black = fit([1.0, 1.0, 1.0]);
+    let mut best: Option<(f32, &String)> = None;
+    for c in colours {
+        let v = |i: usize| {
+            u8::from_str_radix(c.get(1 + 2 * i..3 + 2 * i).unwrap_or("00"), 16).unwrap_or(0) as f32
+                / 255.0
+        };
+        let d = [1.0 - v(0), 1.0 - v(1), 1.0 - v(2)];
+        // a colourless series is told from black text by nothing
+        let chroma = d.iter().cloned().fold(0.0, f32::max) - d.iter().cloned().fold(1.0, f32::min);
+        if chroma < 0.15 {
+            continue;
+        }
+        let r = fit(d);
+        if best.is_none_or(|(b, _)| r < b) {
+            best = Some((r, c));
+        }
+    }
+    let (r, c) = best?;
+    (r < 0.6 * black && r < 0.08).then(|| c.clone())
 }

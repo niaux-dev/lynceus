@@ -1,0 +1,25 @@
+{
+  "_doc": "twin_y test figures (two line series with markers, one against the left and one against the right y axis, axes coloured like their series or not; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind twin_y --check. Each truth series is scored as a line (points within 1.5 px of the line read, its ends within 1.5 px) against the series read on its own y axis; a figure is right when both are. Few are yet, so the share of points read right is checked (min_points_right), provisionally 0.03 below the local share (matplotlib 65/55/67/50 %, ROOT 37/30/55/46 % native/100/150/300 dpi), to be reset 0.03 below CI's share; figures from the vector PDF all right. 72 dpi is reported, not checked.",
+  "min_right": {
+    "matplotlib": {
+      "vector": 0.97
+    },
+    "root": {
+      "vector": 0.97
+    }
+  },
+  "min_points_right": {
+    "matplotlib": {
+      "native": 0.62,
+      "pdftoppm@100": 0.52,
+      "pdftoppm@150": 0.64,
+      "pdftoppm@300": 0.47
+    },
+    "root": {
+      "native": 0.34,
+      "pdftoppm@100": 0.27,
+      "pdftoppm@150": 0.52,
+      "pdftoppm@300": 0.43
+    }
+  }
+}

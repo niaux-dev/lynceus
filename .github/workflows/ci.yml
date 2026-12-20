@@ -139,6 +139,13 @@ jobs:
           python tools/eval_raster_extract.py --kind band --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-band-thresholds.json || rc=1
           python tools/eval_raster_extract.py --kind band --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-band-thresholds.json || rc=1
           exit $rc
+      - name: twin_y data from PNG
+        if: ${{ !cancelled() }}
+        run: |
+          rc=0
+          python tools/eval_raster_extract.py --kind twin_y --style matplotlib --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/matplotlib --check tests/eval/raster-extract-twin_y-thresholds.json || rc=1
+          python tools/eval_raster_extract.py --kind twin_y --style root --seeds 1-100 --out eval/raster-extract/ --gallery eval/raster-extract/gallery/root --check tests/eval/raster-extract-twin_y-thresholds.json || rc=1
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
