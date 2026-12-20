@@ -276,6 +276,11 @@ pub fn read_lines(g: &Gray, mask: &[bool]) -> Vec<Line> {
     comps = merge_broken(comps);
     comps.sort_by_key(|c| (c.x0, c.y0));
     let n = comps.len();
+    // components much taller than most (words of a rotated axis title run together) join no
+    // line: next to one, digits would look like dots
+    let mut hs: Vec<usize> = comps.iter().map(|c| c.h()).filter(|h| *h >= 4).collect();
+    hs.sort_unstable();
+    let tall = hs.get(hs.len() / 2).map_or(usize::MAX, |m| (5 * m) / 2);
     // union components that sit next to each other on a line: vertical overlap, small gap
     let mut parent: Vec<usize> = (0..n).collect();
     fn find(p: &mut [usize], i: usize) -> usize {
@@ -289,6 +294,9 @@ pub fn read_lines(g: &Gray, mask: &[bool]) -> Vec<Line> {
     for i in 0..n {
         for j in (i + 1)..n {
             let (a, b) = (&comps[i], &comps[j]);
+            if a.h() > tall || b.h() > tall {
+                continue;
+            }
             let hmax = a.h().max(b.h()) as f64;
             if b.x0 as f64 > a.x1 as f64 + 0.6 * hmax + 1.0 {
                 continue;
@@ -304,7 +312,18 @@ pub fn read_lines(g: &Gray, mask: &[bool]) -> Vec<Line> {
             let flat = |c: &Comp| c.w() as f64 >= 1.5 * c.h() as f64 || c.h() as f64 <= 0.3 * hmax;
             let alike = hmin >= 0.4 * hmax || flat(a) || flat(b);
             let reach = if flat(a) || flat(b) { hmax } else { hmin };
-            if alike && gap <= 0.45 * reach + 1.5 && gap >= -(a.w().min(b.w()) as f64) {
+            // a multiplication sign (between a mantissa and "10"): square, shorter than its
+            // neighbour and inside its height, set apart by a space each side
+            let times = |c: &Comp, o: &Comp| {
+                let (w, h) = (c.w() as f64, c.h() as f64);
+                (0.7 * h..=1.4 * h).contains(&w)
+                    && h >= 0.45 * o.h() as f64
+                    && h <= 0.85 * o.h() as f64
+                    && c.y0 > o.y0
+                    && c.y1 < o.y1
+            };
+            let wide = (times(a, b) || times(b, a)) && gap <= 0.8 * hmax + 1.5;
+            if alike && (gap <= 0.45 * reach + 1.5 || wide) && gap >= -(a.w().min(b.w()) as f64) {
                 let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
                 parent[ri.max(rj)] = ri.min(rj);
             }
@@ -477,6 +496,7 @@ fn read_line(g: &Gray, cs: &[&Comp]) -> Option<Line> {
     // classify components; exponent ones are kept apart for a second pass
     enum K {
         Digit(char, f64),
+        Times,
         Dot,
         Minus,
         Sup,
@@ -488,7 +508,9 @@ fn read_line(g: &Gray, cs: &[&Comp]) -> Option<Line> {
         let (h, w) = (c.h() as f64, c.w() as f64);
         let bottom = c.y1 as f64 + 1.0;
         let mid = (c.y0 as f64 + bottom) / 2.0;
-        if h >= 0.8 * maxh && (bottom - baseline).abs() <= 1.5 {
+        if is_times(g, c, top, baseline, maxh) {
+            kinds.push(K::Times);
+        } else if h >= 0.8 * maxh && (bottom - baseline).abs() <= 1.5 {
             let (ch, s) = read_digit(g, c.x0 as f64, c.y0 as f64, c.x1 as f64 + 1.0, bottom);
             if s > MAX_SCORE && w > 0.8 * h {
                 // digits touching each other (small text): split into equal-width pieces
@@ -592,6 +614,7 @@ fn read_line(g: &Gray, cs: &[&Comp]) -> Option<Line> {
         .filter_map(|(c, k)| {
             let (text, score) = match k {
                 K::Digit(ch, s) => (*ch, *s),
+                K::Times => ('×', 0.0),
                 K::Dot => ('.', 0.0),
                 K::Minus => ('−', 0.0),
                 K::Sup | K::Split => return None,
@@ -634,6 +657,42 @@ fn read_line(g: &Gray, cs: &[&Comp]) -> Option<Line> {
         chars,
         digit_h: maxh,
     })
+}
+
+/// A multiplication sign ("6×10¹", log axes labelled between decades): about as wide as
+/// tall, shorter than a digit and off both the baseline and the digits' top, with ink at its
+/// centre and towards its four corners but not at the middles of its sides.
+fn is_times(g: &Gray, c: &Comp, top: f64, baseline: f64, maxh: f64) -> bool {
+    let (w, h) = (c.w() as f64, c.h() as f64);
+    let bottom = c.y1 as f64 + 1.0;
+    if !(0.35 * maxh..=0.8 * maxh).contains(&h)
+        || !(0.7 * h..=1.4 * h).contains(&w)
+        || bottom > baseline - 1.0
+        || (c.y0 as f64) < top + 1.0
+        || h < 5.0
+    {
+        return false;
+    }
+    let at = |fx: f64, fy: f64| {
+        let x = (c.x0 as f64 + fx * (w - 1.0)).round() as usize;
+        let y = (c.y0 as f64 + fy * (h - 1.0)).round() as usize;
+        // darkest in a 3×3 neighbourhood
+        let mut d = 0.0f32;
+        for yy in y.saturating_sub(1)..=(y + 1).min(g.h - 1) {
+            for xx in x.saturating_sub(1)..=(x + 1).min(g.w - 1) {
+                d = d.max(g.at(xx, yy));
+            }
+        }
+        d
+    };
+    let ink = 0.35;
+    at(0.5, 0.5) > ink
+        && [(0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)]
+            .iter()
+            .all(|(x, y)| at(*x, *y) > ink)
+        && [(0.5, 0.0), (0.0, 0.5), (1.0, 0.5), (0.5, 1.0)]
+            .iter()
+            .all(|(x, y)| at(*x, *y) < ink)
 }
 
 /// Pixels per inch from the tick labels, assuming 10 pt digits (a common default).

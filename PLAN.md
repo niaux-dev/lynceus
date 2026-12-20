@@ -492,6 +492,45 @@ One PR each, in this order. `scatter` first:
   markers); empty bins outside the fill; the prediction's bins right in few figures (22 of 100
   matplotlib at 150 dpi).
 
+## 7f. Next kinds from PNG: band, twin_y, hist2d (Andi, 2026-12-20)
+
+One PR each, in this order. `band` first (read by the unchanged `band/fill`):
+
+- **Band reader** (`lynceus-raster::band`, before the stack and the other readers): the
+  background is the most common colourless colour; each coloured ink is refined to its most
+  saturated pixels and its alpha read from the fill level (0.08 to 0.7: a band is translucent).
+  The fill colour is the ink over the background at that alpha; pixels are told apart as fill,
+  fill over a grey grid line, a grey line over the fill, a line or marker of the same ink over
+  the fill, the ink itself, and the fill's antialiased edge. The band is tracked column by
+  column from its best column (runs of fill joined through lines and markers drawn over it,
+  up to four tries taking away what was tracked). It must span 30 % of the frame, be 5 px high
+  at the median, stand off the floor, and either change smoothly from column to column or be
+  one connected piece (translucent marker clouds are neither). Edges are read to sub-pixel
+  from the antialiased edge pixels where the neighbour is the background, another band or the
+  frame, and interpolated where a line or marker covers them; an outline in the band's colour
+  moves both edges out by its inner half. Legend patches (flat boxes of the fill away from the
+  band) become legend handles. The band is then taken out of the image, so lines and markers
+  over it are read on the background (a band's colour is not a series).
+- **Scene**: one filled polygon per band (top edge left to right, bottom edge back), with its
+  fill colour, alpha and reading uncertainty. `band/fill` (raster input) allows 1 in 5 of the
+  central line's vertices outside the band and a tolerance of 3σ.
+- **On the way**: tick labels like 6×10^1 (the × sign read), axis titles no longer join the
+  tick labels (components taller than 2.5 times the digits), straight dashed lines read as
+  lines (a slow steady slope is no step), dash pieces not taken as markers, data point
+  legend handles taken only from marker series.
+- **Evaluation**: `tools/eval_raster_extract.py --kind band` (filled and outlined bands;
+  hatched ROOT bands are not scored) checks both edges at every truth sample (1.5 px), the
+  central line's points (1.5 px) and the data points as markers. First numbers (points right,
+  local): matplotlib native 76 %, 100 dpi 61 %, 150 dpi 75 %, 300 dpi 57 %; ROOT native 44 %,
+  100 dpi 41 %, 150 dpi 75 %, 300 dpi 67 %. Thresholds 0.03 below, provisional. Other kinds
+  from PNG at 150 dpi stay or improve (markers 73/58 %, line 88/87 %, scatter 55/53 %,
+  profile 56/57 %, ratio 70/29 % of points), hist1d ROOT 40 of 77 right (42 before).
+- **Known gaps**: hatched bands; 300 dpi (thick outlines, edges read inside); ROOT native PNGs
+  (axes); data points hidden by the central line; ROOT labels like 10^2 with a touching
+  exponent.
+
+`twin_y` second, `hist2d` third.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

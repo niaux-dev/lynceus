@@ -51,6 +51,8 @@ struct Area {
     z: Vec<usize>,
     fill: String,
     edges: Vec<[f64; 3]>,
+    /// 1σ position uncertainty (raster input), 0 for vector input.
+    sig: f64,
 }
 
 /// A central curve: its primitives, stroke colour and dash, and vertices.
@@ -60,6 +62,7 @@ struct Curve {
     dash: Vec<f64>,
     width: f64,
     pts: Vec<[f64; 2]>,
+    sig: f64,
 }
 
 /// Lower and upper edge of a polygon at each of its x positions.
@@ -83,12 +86,39 @@ fn envelope(v: &[[f64; 2]]) -> Vec<[f64; 3]> {
 /// at an x the band does not have; else (other colour, mean distance from the middle in
 /// band widths), smaller is better.
 fn fit(a: &Area, c: &Curve) -> Option<(bool, f64)> {
+    // vector input: vertices at the band's x positions; raster input: the band interpolated
+    // between its vertices, within the reading uncertainty
+    let sig = a.sig.max(c.sig);
+    let tol = 0.05 + 3.0 * sig;
     let mut off = 0.0;
+    // raster input: a fifth of the vertices may leave the band (where a legend hides both)
+    let mut left = 0usize;
+    let allowed = if sig > 0.0 { c.pts.len() / 5 } else { 0 };
     for p in &c.pts {
-        let e = a.edges.iter().find(|e| (e[0] - p[0]).abs() < 0.05)?;
-        let tol = 0.05;
+        let e = match a.edges.iter().find(|e| (e[0] - p[0]).abs() < 0.05) {
+            Some(e) => *e,
+            None if sig > 0.0 => {
+                let i = a.edges.partition_point(|e| e[0] < p[0]);
+                if i == 0 || i == a.edges.len() {
+                    let e = a.edges[if i == 0 { 0 } else { a.edges.len() - 1 }];
+                    if (e[0] - p[0]).abs() > tol {
+                        return None;
+                    }
+                    e
+                } else {
+                    let (l, r) = (a.edges[i - 1], a.edges[i]);
+                    let f = (p[0] - l[0]) / (r[0] - l[0]);
+                    [p[0], l[1] + f * (r[1] - l[1]), l[2] + f * (r[2] - l[2])]
+                }
+            }
+            None => return None,
+        };
         if p[1] < e[1] - tol || p[1] > e[2] + tol {
-            return None;
+            left += 1;
+            if left > allowed {
+                return None;
+            }
+            continue;
         }
         let w = (e[2] - e[1]).max(1e-6);
         off += (p[1] - 0.5 * (e[1] + e[2])).abs() / w;
@@ -117,13 +147,19 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .iter()
         .filter(|z| !gone.contains(z))
         .map(|z| {
-            let Primitive::Path { fill: Some(f), .. } = prim(*z) else {
+            let Primitive::Path {
+                fill: Some(f),
+                sigma,
+                ..
+            } = prim(*z)
+            else {
                 unreachable!()
             };
             Area {
                 z: vec![*z],
                 fill: f.color.clone(),
                 edges: envelope(&straight_vertices(prim(*z)).expect("checked")),
+                sig: sigma.map_or(0.0, |s| s[0].max(s[1])),
             }
         })
         .collect();
@@ -156,7 +192,9 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
         .into_iter()
         .map(|((colour, _, _), zs)| {
             let Primitive::Path {
-                stroke: Some(s), ..
+                stroke: Some(s),
+                sigma,
+                ..
             } = prim(zs[0])
             else {
                 unreachable!()
@@ -173,6 +211,7 @@ fn read(scene: &Scene, frame: &Frame, map: &Mapper) -> Read {
                 dash: s.dash.clone(),
                 width: s.width,
                 pts,
+                sig: sigma.map_or(0.0, |s| s[0].max(s[1])),
             }
         })
         .collect();

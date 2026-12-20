@@ -69,7 +69,9 @@ impl Series {
 const INK: f32 = 0.5;
 
 /// Markers of every coloured ink in a frame that draws some.
-pub fn points(g: &Gray, f: &PxFrame) -> Vec<Series> {
+/// `extra`: legend handles of what was read before (a band's patch), whose rows hold text.
+/// `lines`: colours of the lines read (their dashes are no markers, nor legend handles).
+pub fn points(g: &Gray, f: &PxFrame, extra: &[[f64; 4]], lines: &[String]) -> Vec<Series> {
     let r = region(g, f);
     if r[2] <= r[0] + 10 || r[3] <= r[1] + 10 {
         return vec![];
@@ -88,10 +90,28 @@ pub fn points(g: &Gray, f: &PxFrame) -> Vec<Series> {
             out.push(s);
         }
     }
-    let handles: Vec<[f64; 4]> = out.iter().flat_map(|s| s.handles.clone()).collect();
+    // (handles of inks that draw markers: the dashes of a dashed line next to black markers
+    // are no legend handles)
+    let handles: Vec<[f64; 4]> = out
+        .iter()
+        .filter(|s| s.markers() && !lines.iter().any(|l| crate::data::near_hex(l, &s.colour)))
+        .flat_map(|s| s.handles.clone())
+        .chain(extra.iter().copied())
+        .collect();
     if let Some(ink) = dark_ink(g, inner, bg)
         && let Some(s) = read_ink(g, &dark_cover(g, r, bg, ink), bg, inner, ink)
-        && let Some(mut s) = no_lines(s, inner, &handles)
+        && let Some(mut s) = {
+            // its own handles, where they stand in a legend's column with the others
+            let mut hs = handles.clone();
+            hs.extend(s.handles.iter().filter(|o| {
+                handles.iter().any(|h| {
+                    let w = (h[2] - h[0]).max(o[2] - o[0]);
+                    (0.5 * (h[0] + h[2] - o[0] - o[2])).abs() <= 0.5 * w + 1.0
+                        && (0.5 * (h[1] + h[3] - o[1] - o[3])).abs() <= 4.0 * (h[3] - h[1]).max(3.0)
+                })
+            }));
+            no_lines(s, inner, &hs)
+        }
     {
         s.dark = true;
         out.push(s);
@@ -103,15 +123,35 @@ pub fn points(g: &Gray, f: &PxFrame) -> Vec<Series> {
 /// legend entry (right of another ink's legend handle, in its row) are no markers; None if
 /// fewer than three marks are left.
 fn no_lines(mut s: Series, inner: [usize; 4], handles: &[[f64; 4]]) -> Option<Series> {
+    let cy = |h: &[f64; 4]| 0.5 * (h[1] + h[3]);
+    // (a patch is wider than its text is tall)
+    let hv = |h: &[f64; 4]| (h[3] - h[1]).max(3.0);
+    // the next entry's handle, under or over a handle
+    let column = |m: &Mark, h: &[f64; 4]| {
+        (m.centre[0] - 0.5 * (h[0] + h[2])).abs() <= 0.5 * (h[2] - h[0]) + 1.0
+            && (m.centre[1] - cy(h)).abs() <= 4.0 * hv(h)
+    };
+    let mut hs = handles.to_vec();
+    hs.extend(
+        s.marks
+            .iter()
+            .filter(|m| handles.iter().any(|h| column(m, h)))
+            .map(|m| m.bbox),
+    );
     s.marks.retain(|m| {
-        let edge = m.bbox[0] < inner[0] as f64
+        // frame corners and ticks run into the frame (a data point cut by it carries bars)
+        let edge = (m.bbox[0] < inner[0] as f64
             || m.bbox[1] < inner[1] as f64
             || m.bbox[2] > inner[2] as f64 + 1.0
-            || m.bbox[3] > inner[3] as f64 + 1.0;
-        let text = handles.iter().any(|h| {
-            let hs = (h[2] - h[0]).max(h[3] - h[1]).max(3.0);
-            let cy = 0.5 * (h[1] + h[3]);
-            (m.centre[1] - cy).abs() <= hs && m.centre[0] > h[2] && m.centre[0] < h[2] + 30.0 * hs
+            || m.bbox[3] > inner[3] as f64 + 1.0)
+            && m.ybar.is_none()
+            && m.xbar.is_none();
+        let text = hs.iter().any(|h| {
+            let w = (h[2] - h[0]).max(h[3] - h[1]).max(3.0);
+            let row = (m.centre[1] - cy(h)).abs() <= hv(h)
+                && m.centre[0] > h[2]
+                && m.centre[0] < h[2] + 30.0 * w;
+            row || column(m, h) || *h == m.bbox
         });
         !edge && !text
     });

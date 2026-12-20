@@ -46,8 +46,10 @@ See [PLAN.md](PLAN.md) for the plan.
   `profile/errorbar`. Ratio plots (a filled prediction under black data points, over a
   ratio panel) are read by `ratio/panels`; steps of the prediction too small to see are split
   at the data points (each sits in the middle of its bin). ROOT's ratio panels are mostly not
-  read from PNG yet. Axis titles, legend labels and the other plot kinds are not read from
-  PNG yet.
+  read from PNG yet. Bands (a translucent fill between two edges, with or without an
+  outline, a central line and data points over it) become one filled polygon each, read by
+  `band/fill`; hatched bands are not read yet. Axis titles, legend labels and the other plot
+  kinds are not read from PNG yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
   `lynceus.extract_item`). Its record says stage `extracted`, the method (`direct`, with the
@@ -72,7 +74,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
-| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars (profiles too, black ones in ratio plots); lines; point clouds |
+| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars (profiles too, black ones in ratio plots); lines; point clouds; translucent bands |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -177,6 +179,11 @@ ratio data from PNG (`--kind ratio`): the prediction histogram is scored as hist
 within 1 px, values within 1.5 px), the data and ratio points as markers on their own panels;
 CI checks the share of data and ratio points read right
 (`tests/eval/raster-extract-ratio-thresholds.json`).
+
+band data from PNG (`--kind band`, filled and outlined bands; hatched ones are not scored):
+both edges of the band at every truth sample within 1.5 px, the central line's points within
+1.5 px of the line read, the data points as markers; CI checks the share of all three read
+right (`tests/eval/raster-extract-band-thresholds.json`).
 
 `--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
 two more with log axes or non-equal bins the first ones do not show (`--gallery-axes`), and the

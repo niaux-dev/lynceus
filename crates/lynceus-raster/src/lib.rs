@@ -21,6 +21,7 @@
 
 use lynceus_scene::{Paint, Primitive, Scene, Seg, Source, Stroke, round};
 
+pub mod band;
 pub mod cloud;
 pub mod curve;
 pub mod data;
@@ -653,6 +654,8 @@ pub struct Found {
     pub points: Vec<Vec<points::Series>>,
     /// Per frame, the lines read inside it, per ink.
     pub curves: Vec<Vec<curve::Curve>>,
+    /// Per frame, the translucent bands read inside it.
+    pub bands: Vec<Vec<band::Band>>,
 }
 
 /// Analyse a decoded image.
@@ -713,7 +716,15 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
     let mut stairs = Vec::new();
     let mut points = Vec::new();
     let mut curves = Vec::new();
+    let mut bands = Vec::new();
     for (f, ts) in frames.iter().zip(ticks.iter_mut()) {
+        // translucent bands: read, then taken out of the image, so what is drawn over them
+        // is read on a plain background
+        let (bnds, without) = band::bands(g, f);
+        let banded = !bnds.is_empty();
+        let patches: Vec<[f64; 4]> = bnds.iter().flat_map(|b| b.handles.clone()).collect();
+        bands.push(bnds);
+        let g = without.as_ref().unwrap_or(g);
         // black data points drawn over fills (a ratio plot's main panel)
         let dark: Vec<points::Series> = points::dark_points(g, f)
             .into_iter()
@@ -731,13 +742,14 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
             .collect();
         // a stack of two or more fills as it is; one fill only under black markers, read
         // between them
-        if let Some(st) = stack::stack(g, f, &[]) {
+        if !banded && let Some(st) = stack::stack(g, f, &[]) {
             stairs.push(st);
             points.push(vec![]);
             curves.push(vec![]);
             continue;
         }
-        if !hide.is_empty()
+        if !banded
+            && !hide.is_empty()
             && let Some(st) = stack::stack(g, f, &hide)
         {
             stairs.push(st);
@@ -749,13 +761,26 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         // markers or stairs: markers when most of them carry error bars and they are about as
         // wide as tall (else they are corners and steps of the stairs)
         let cvs = curve::curves(g, f);
-        let mut pts: Vec<points::Series> = points::points(g, f)
-            .into_iter()
-            .filter(|p| p.markers() && !cvs.iter().any(|c| c.colour == p.colour))
-            .collect();
+        let mut pts: Vec<points::Series> = points::points(
+            g,
+            f,
+            &patches,
+            &cvs.iter().map(|c| c.colour.clone()).collect::<Vec<_>>(),
+        )
+        .into_iter()
+        .filter(|p| {
+            p.markers()
+                    && !cvs.iter().any(|c| c.colour == p.colour)
+                    // (a band's dashed curve that was not read as a line)
+                    && !(banded && bands.last().is_some_and(|bs: &Vec<band::Band>| {
+                        bs.iter().any(|b| data::near_hex(&b.colour, &p.colour))
+                    }))
+        })
+        .collect();
         // black markers only where no coloured line or markers are drawn (a ratio panel: in
         // other plots black blobs are the letters of a legend whose handles are lines)
-        if !cvs.is_empty() || pts.iter().any(|p| !p.dark) {
+        // (bands carry black data points over them)
+        if !banded && (!cvs.is_empty() || pts.iter().any(|p| !p.dark)) {
             pts.retain(|p| !p.dark);
         }
         // inks of many small blobs: point clouds (scatter plots), also where the markers
@@ -817,6 +842,7 @@ pub fn analyse(g: &Gray, opts: &RasterOptions) -> Found {
         stairs,
         points,
         curves,
+        bands,
     }
 }
 
@@ -846,13 +872,14 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
         dash_offset: 0.0,
     };
     let mut z = 0usize;
-    for ((((f, ts), stairs), pts), cvs) in found
+    for (((((f, ts), stairs), pts), cvs), bnds) in found
         .frames
         .iter()
         .zip(&found.ticks)
         .zip(&found.stairs)
         .zip(&found.points)
         .zip(&found.curves)
+        .zip(&found.bands)
     {
         let [x0, y0, x1, y1] = f.bbox();
         let (px0, py0, px1, py1) = (x(x0), y(y1), x(x1), y(y0));
@@ -902,6 +929,50 @@ pub fn to_scene(g: &Gray, found: &Found, sha256: String) -> Scene {
                     dash_offset: 0.0,
                 }),
                 sigma: Some([round(st.sigma[0] * s), round(st.sigma[1] * s)]),
+            });
+            z += 1;
+        }
+        // bands: one filled polygon each, along the upper edge and back along the lower one
+        for b in bnds {
+            let v: Vec<[f64; 2]> = b
+                .cols
+                .iter()
+                .map(|c| [x(c[0]), y(c[1])])
+                .chain(b.cols.iter().rev().map(|c| [x(c[0]), y(c[2])]))
+                .collect();
+            let bbox = v.iter().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            );
+            let mut segs: Vec<Seg> = v
+                .iter()
+                .enumerate()
+                .map(|(i, p)| if i == 0 { Seg::M(*p) } else { Seg::L(*p) })
+                .collect();
+            segs.push(Seg::Z);
+            push(Primitive::Path {
+                z,
+                clip: None,
+                segs,
+                bbox,
+                fill: Some(Paint {
+                    color: b.colour.clone(),
+                    alpha: round(b.alpha),
+                }),
+                stroke: None,
+                sigma: Some([round(b.sigma[0] * s), round(b.sigma[1] * s)]),
             });
             z += 1;
         }
