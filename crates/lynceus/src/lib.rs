@@ -70,11 +70,14 @@ pub fn sha256(bytes: &[u8]) -> String {
     format!("sha256:{hex}")
 }
 
-/// Read a figure into a [`Scene`]: a PDF page, or a PNG (raster input resolves the axes only
-/// so far: frame, ticks and tick labels; see `lynceus-raster`).
+/// Read a figure into a [`Scene`]: a PDF page, or a PNG (see `lynceus-raster`). Text drawn
+/// with a stroke font (CERNLIB HIGZ/PAW writes text as stroked lines) comes back as glyphs
+/// (see `lynceus_layout::strokefont`).
 pub fn scene(bytes: &[u8], opts: &Options) -> Result<Scene, Error> {
     if bytes.starts_with(b"%PDF") {
-        Ok(lynceus_pdf::read_pdf(bytes, opts.page, sha256(bytes))?)
+        // text drawn with a stroke font (PAW/HIGZ) becomes glyphs
+        let scene = lynceus_pdf::read_pdf(bytes, opts.page, sha256(bytes))?;
+        Ok(lynceus_layout::strokefont::recognise(&scene))
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         let o = lynceus_raster::RasterOptions::default();
         Ok(lynceus_raster::read_png(bytes, &o, sha256(bytes))?)

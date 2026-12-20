@@ -1,0 +1,45 @@
+{
+  "id": "fig01",
+  "kind": "bar",
+  "x": null,
+  "y": null,
+  "series": [
+    {
+      "name": "simulation",
+      "generator": {
+        "distribution": "log-uniform per category x log-normal per group",
+        "range": [
+          0.1,
+          30.0
+        ],
+        "spread": 0.10048512533372422
+      }
+    },
+    {
+      "name": "2026",
+      "generator": {
+        "distribution": "log-uniform per category x log-normal per group",
+        "range": [
+          0.1,
+          30.0
+        ],
+        "spread": 0.10048512533372422
+      }
+    }
+  ],
+  "legend_loc": "best",
+  "figsize": [
+    4.0,
+    3.5
+  ],
+  "title": null,
+  "extra": {
+    "category_name": "sector",
+    "quantity": "hit rate",
+    "unit": "MHz/cm2",
+    "value_label": "rate [MHz/cm2]",
+    "mode": "stacked",
+    "orientation": "horizontal",
+    "log_scale": false
+  }
+}

@@ -1,0 +1,150 @@
+macro perdix_line
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 11.43
+ set ysiz 8.89
+ set xmgl 2.156254
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.6234208
+ set ylab 1.2892458
+ set ndvx 505
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ opt logx
+ opt liny
+ null 0.1 10 0.36764336 8.248519
+ vector/create x1(18) r
+ vector/input x1(1:8) 0.1 0.131113 0.171907 0.225393 0.295521 0.387468 0.508022 0.666085
+ vector/input x1(9:16) 0.873326 1.14505 1.50131 1.96842 2.58086 3.38386 4.43669 5.81709
+ vector/input x1(17:18) 7.62699 10
+ vector/create y2(18) r
+ vector/input y2(1:8) 5.38641 4.12506 3.60917 2.90734 2.88655 1.75682 2.52385 1.58102
+ vector/input y2(9:16) 1.48379 1.17843 1.71455 1.69348 1.75371 1.22262 2.10746 1.31748
+ vector/input y2(17:18) 0.911152 1.63761
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 2
+ igset mtyp 20
+ igset mscf 2.2222223
+ graph 18 x1 y2 'LP'
+ vector/create y3(18) r
+ vector/input y3(1:8) 1.51133 2.23033 2.79549 4.09959 3.88781 4.23195 5.03665 5.50816
+ vector/input y3(9:16) 5.36604 4.90399 5.45521 5.38535 5.07621 5.57681 5.56206 5.81212
+ vector/input y3(17:18) 5.75135 5.95232
+ igset plci 4
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 4
+ igset mtyp 21
+ igset mscf 2.2222223
+ graph 18 x1 y3 'LP'
+ vector/create y4(18) r
+ vector/input y4(1:8) 2.49827 2.16288 2.70582 2.81194 2.45277 3.00228 3.45686 3.25142
+ vector/input y4(9:16) 3.61309 3.98101 4.27988 4.75239 5.19615 5.19256 5.72188 5.71036
+ vector/input y4(17:18) 5.80425 5.64639
+ igset plci 3
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 3
+ igset mtyp 22
+ igset mscf 2.2222223
+ graph 18 x1 y4 'LP'
+ vector/create y5(18) r
+ vector/input y5(1:8) 2.90608 2.76669 2.95561 3.52715 3.40316 3.4067 3.44764 3.91914
+ vector/input y5(9:16) 3.89629 5.58484 5.27598 6.12002 6.57297 7.09912 7.70501 6.91342
+ vector/input y5(17:18) 7.0502 6.7813
+ igset plci 6
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 6
+ igset mtyp 23
+ igset mscf 2.2222223
+ graph 18 x1 y5 'LP'
+ igset ltyp 1
+ igset lwid 1
+ igset plci 1
+ set asiz 0.343804
+ atitle 'Phi (1e15 neq/cm2)' 'sigma(pT)/pT (percent)'
+ set asiz 0.38805556
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 4.2823057 10.53 5.184252 7.8230295
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ dline 4.398722 5.2524443 7.434974 7.434974
+ igset ltyp 1
+ igset lwid 1
+ vector/create k6(1) r
+ vector/input k6(1:1) 4.8255835
+ vector/create k7(1) r
+ vector/input k7(1:1) 7.434974
+ igset pmci 2
+ igset mtyp 20
+ igset mscf 2.2222223
+ pm 1 k6 k7
+ itx 5.4852777 7.434974 'Layout B'
+ igset plci 4
+ igset ltyp 1
+ igset lwid 1
+ dline 4.398722 5.2524443 6.814085 6.814085
+ igset ltyp 1
+ igset lwid 1
+ vector/create k8(1) r
+ vector/input k8(1:1) 4.8255835
+ vector/create k9(1) r
+ vector/input k9(1:1) 6.814085
+ igset pmci 4
+ igset mtyp 21
+ igset mscf 2.2222223
+ pm 1 k8 k9
+ itx 5.4852777 6.814085 'Layout D'
+ igset plci 3
+ igset ltyp 1
+ igset lwid 1
+ dline 4.398722 5.2524443 6.1931963 6.1931963
+ igset ltyp 1
+ igset lwid 1
+ vector/create k10(1) r
+ vector/input k10(1:1) 4.8255835
+ vector/create k11(1) r
+ vector/input k11(1:1) 6.1931963
+ igset pmci 3
+ igset mtyp 22
+ igset mscf 2.2222223
+ pm 1 k10 k11
+ itx 5.4852777 6.1931963 'test beam'
+ igset plci 6
+ igset ltyp 1
+ igset lwid 1
+ dline 4.398722 5.2524443 5.572307 5.572307
+ igset ltyp 1
+ igset lwid 1
+ vector/create k12(1) r
+ vector/input k12(1:1) 4.8255835
+ vector/create k13(1) r
+ vector/input k13(1:1) 5.572307
+ igset pmci 6
+ igset mtyp 23
+ igset mscf 2.2222223
+ pm 1 k12 k13
+ itx 5.4852777 5.572307 'single electrons'
+ close 66
+return

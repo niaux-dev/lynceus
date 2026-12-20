@@ -153,6 +153,39 @@ jobs:
           path: eval/
           retention-days: 30
 
+  eval-paw:
+    # Figures drawn by PAW (CERNLIB): real PAW in the jeffersonlab/cernlib Docker image (Perdix
+    # runs it, with Xvfb and Ghostscript on the host). PAW writes its text as stroked lines.
+    name: evaluation on PAW-drawn test figures
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+      PERDIX_REQUIRE_PAW: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Xvfb, X bitmap fonts and Ghostscript on the host (PAW runs in Docker)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xfonts-base xfonts-75dpi ghostscript
+      - run: pip install .
+      - name: Install the test-figure generator (testing only)
+        run: pip install "perdix @ git+https://github.com/niaux-dev/perdix@$(cat tests/eval/perdix-commit.txt)"
+      - name: Axis recovery, PAW-drawn figures
+        run: >
+          python tools/eval_axes.py --style paw --seeds 1-50 --out eval-paw/
+          --check tests/eval/axes-thresholds-paw.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: eval-paw
+          path: eval-paw/
+          retention-days: 30
+
   pages:
     name: site (GitHub Pages)
     needs: [rust, python, eval]

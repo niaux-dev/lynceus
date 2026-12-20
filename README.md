@@ -115,7 +115,9 @@ The test figures, and the numbers they were drawn from, are generated with
 used only in the tests and the evaluation; Lynceus itself does not depend on it or know who drew
 a figure. The fixtures in `tests/fixtures/perdix` (drawn by matplotlib) and
 `tests/fixtures/perdix-root` (the same figures drawn by ROOT) are committed, so the tests need no
-Perdix or ROOT install. Every extractor must read both. `tests/fixtures/perdix-axes` and
+Perdix or ROOT install. `tests/fixtures/perdix-paw` holds the same kinds drawn by PAW (CERNLIB),
+whose text is stroked lines in the HIGZ software font, read back by the stroke reader. Every
+extractor must read matplotlib, ROOT and PAW figures. `tests/fixtures/perdix-axes` and
 `tests/fixtures/perdix-axes-root` add figures with log axes and variable or log-spaced bins. Their truth is Perdix's Mneme item of
 each figure (`mneme/fig01.mneme.json`, or `.parquet` when large), and the extraction goldens are
 Mneme items too (`tests/golden/extract_*.mneme.*`, refreshed with `LYNCEUS_UPDATE_GOLDEN=1 cargo test`):
@@ -130,6 +132,7 @@ python tools/eval_axes.py --seeds 1-50 --out eval/      # axis recovery per plot
 python tools/eval_extract.py --seeds 1-100 --out eval/ --gallery eval/gallery  # data recovery per extractor
 python tools/eval_axes.py --style root --seeds 1-50 --out eval/root/ --kinds line,markers,hist1d  # ROOT-drawn
 python tools/eval_extract.py --style root --seeds 1-100 --out eval/root/ --gallery eval/root/gallery
+python tools/eval_axes.py --style paw --seeds 1-50 --out eval-paw/  # PAW-drawn (needs Docker + Xvfb)
 python tools/build_site.py --out _site/ --eval eval/
 ```
 

@@ -1,0 +1,88 @@
+macro perdix_hist_stacked
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 15.24
+ set ysiz 8.89
+ set xmgl 2.6840098
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 2.1511765
+ set ylab 1.2892458
+ set ndvx 510
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ histogram/create/1dhisto 101 'QCD multijet' 20 0 60
+ vector/create c1(20) r
+ vector/input c1(1:8) 75 172 412 811 1515 2473 3695 4689
+ vector/input c1(9:16) 5537 5507 5165 4338 3122 2150 1258 631
+ vector/input c1(17:20) 284 120 44 21
+ histogram/put_vect/contents 101 c1
+ histogram/create/1dhisto 102 'Z+jets' 20 0 60
+ vector/create c2(20) r
+ vector/input c2(1:8) 0 0 0 26 2550 8761 8402 4940
+ vector/input c2(9:16) 2597 1264 684 342 186 106 35 22
+ vector/input c2(17:20) 14 2 4 1
+ histogram/put_vect/contents 102 c2
+ histogram/copy 101 201
+ histogram/operations/add 201 102 202
+ histogram/set/minimum 201 0
+ histogram/set/maximum 201 15122.25
+ histogram/set/minimum 202 0
+ histogram/set/maximum 202 15122.25
+ opt linx
+ opt liny
+ set hwid 1
+ set htyp 0
+ set hcol 1004
+ histogram/plot 202
+ set htyp 0
+ set hcol 1002
+ histogram/plot 201 S
+ set htyp 0
+ set hcol 1
+ set hwid 1
+ atitle 'Q (ke)' 'Entries / 3 ke'
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 9.334084 14.34 6.4260297 7.8230295
+ vector/create k3(5) r
+ vector/input k3(1:5) 9.4505 10.304222 10.304222 9.4505 9.4505
+ vector/create k4(5) r
+ vector/input k4(1:5) 7.2991543 7.2991543 7.5707936 7.5707936 7.2991543
+ igset faci 4
+ igset fais 1
+ igset fasi 0
+ fa 5 k3 k4
+ igset fais 0
+ igset plci 1
+ pline 5 k3 k4
+ itx 10.537056 7.434974 'Z+jets'
+ vector/create k5(5) r
+ vector/input k5(1:5) 9.4505 10.304222 10.304222 9.4505 9.4505
+ vector/create k6(5) r
+ vector/input k6(1:5) 6.6782656 6.6782656 6.9499044 6.9499044 6.6782656
+ igset faci 2
+ igset fais 1
+ igset fasi 0
+ fa 5 k5 k6
+ igset fais 0
+ igset plci 1
+ pline 5 k5 k6
+ itx 10.537056 6.814085 'QCD multijet'
+ close 66
+return

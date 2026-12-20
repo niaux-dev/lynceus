@@ -560,6 +560,31 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
 
 `hist2d` third.
 
+## 7g. PAW figures, vector first (Andi, 2026-12-20)
+
+Perdix draws every kind with real PAW (CERNLIB, `paw` style). PAW writes text in the HIGZ
+software font as stroked polylines: the PDF holds no glyphs, so nothing had axes (0 of 150
+PAW figures right before). Steps: L1 text + axes (this), L2 line/markers/hist1d, L3 hatching
+(stacked/bar/band), L4 the rest, then PAW PNG.
+
+- **Stroke reader** (`lynceus-layout::strokefont`, run on every PDF scene): templates of the
+  font's characters (`stroke_font.txt`, 94 characters incl. Greek, made by
+  `tools/gen_stroke_font.py` from PAW itself) are fitted (scale + offset, upright or turned
+  90 degrees) to runs of consecutive short unclipped stroke paths; a DP picks the best cover;
+  straight or tiny shapes (`-`, `/`, `l`, `.`) only next to a placed character at the known
+  pen position; look-alikes (0/O, I/l, o/O) settled by neighbours; lone marker-like shapes
+  stay paths. Runs get one size and baseline, spaces from pen gaps (never between digits:
+  tick labels are written one by one), raised exponents lowered to a usual raise, text drawn
+  twice (superimposed plots redraw axes) kept once.
+- **Layout**: a clip to the whole page is no axes frame (PAW clips every ZONE to the page);
+  number labels may sit up to 1.2 label heights out where the near reach finds fewer than two
+  (PAW log axes); identical glyphs drawn twice count once; a y title much smaller than its
+  labels may stand as far out as the labels are big (ratio panels).
+- **Eval**: `eval_axes.py --style paw` compares titles with what PAW drew
+  (`style_choices.labels_drawn`), limits to 2.5e-3 of the span (0.25 pt steps). 750 of 750
+  right (seeds 1-50, 15 kinds); thresholds `tests/eval/axes-thresholds-paw.json`, CI job
+  `eval-paw`. Perdix PR #32 fixed three PAW truth/layout issues found here.
+
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
 1. **Scaffold**: workspace, Scene IR, `lynceus-pdf`, `lynceus scene` CLI, Python wheel skeleton,

@@ -1,0 +1,93 @@
+{
+  "id": "fig01",
+  "kind": "line",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "log",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "relative momentum resolution",
+      "symbol": "sigma(pT)/pT",
+      "unit": "%",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": false
+    },
+    "label": "sigma(pT)/pT [%]",
+    "scale": "linear",
+    "lim": [
+      0.36764336,
+      8.24851864
+    ]
+  },
+  "series": [
+    {
+      "name": "Layout B",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1306,
+          "b": 0.4005,
+          "tau": 0.1708
+        },
+        "noise_frac": 0.03
+      }
+    },
+    {
+      "name": "Layout D",
+      "generator": {
+        "shape": "saturating",
+        "params": {
+          "a": 0.1774,
+          "b": 0.4137,
+          "tau": 0.3007
+        },
+        "noise_frac": 0.03
+      }
+    },
+    {
+      "name": "test beam",
+      "generator": {
+        "shape": "linear",
+        "params": {
+          "a": 0.1987,
+          "b": 0.3875
+        },
+        "noise_frac": 0.03
+      }
+    },
+    {
+      "name": "single electrons",
+      "generator": {
+        "shape": "sigmoid",
+        "params": {
+          "a": 0.2984,
+          "b": 0.4245,
+          "c": 0.5758,
+          "w": 0.0897
+        },
+        "noise_frac": 0.03
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    4.5,
+    3.5
+  ],
+  "title": null,
+  "extra": {}
+}

@@ -1,0 +1,122 @@
+macro perdix_bar
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 10.16
+ set ysiz 8.89
+ set xmgl 1.6284986
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.0956653
+ set ylab 1.2892458
+ set ndvx 505
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ labels 1 4 'A' 'B' 'C' 'D'
+ set ndvy 4.1
+ opt linx
+ opt liny
+ null 0 70.38 0 4
+ vector/create bx1(5) r
+ vector/input bx1(1:5) 0 2.25 2.25 0 0
+ vector/create by2(5) r
+ vector/input by2(1:5) 0.15 0.15 0.85 0.85 0.15
+ igset fais 1
+ igset faci 4
+ fa 5 bx1 by2
+ vector/create bx3(5) r
+ vector/input bx3(1:5) 0 61.2 61.2 0 0
+ vector/create by4(5) r
+ vector/input by4(1:5) 1.15 1.15 1.85 1.85 1.15
+ igset fais 1
+ igset faci 4
+ fa 5 bx3 by4
+ vector/create bx5(5) r
+ vector/input bx5(1:5) 0 55.7 55.7 0 0
+ vector/create by6(5) r
+ vector/input by6(1:5) 2.15 2.15 2.85 2.85 2.15
+ igset fais 1
+ igset faci 4
+ fa 5 bx5 by6
+ vector/create bx7(5) r
+ vector/input bx7(1:5) 0 1.455 1.455 0 0
+ vector/create by8(5) r
+ vector/input by8(1:5) 3.15 3.15 3.85 3.85 3.15
+ igset fais 1
+ igset faci 4
+ fa 5 bx7 by8
+ vector/create bx9(5) r
+ vector/input bx9(1:5) 0 1.14 1.14 0 0
+ vector/create by10(5) r
+ vector/input by10(1:5) 0.15 0.15 0.85 0.85 0.15
+ igset fais 1
+ igset faci 2
+ fa 5 bx9 by10
+ vector/create bx11(5) r
+ vector/input bx11(1:5) 0 28.2 28.2 0 0
+ vector/create by12(5) r
+ vector/input by12(1:5) 1.15 1.15 1.85 1.85 1.15
+ igset fais 1
+ igset faci 2
+ fa 5 bx11 by12
+ vector/create bx13(5) r
+ vector/input bx13(1:5) 0 29.1 29.1 0 0
+ vector/create by14(5) r
+ vector/input by14(1:5) 2.15 2.15 2.85 2.85 2.15
+ igset fais 1
+ igset faci 2
+ fa 5 bx13 by14
+ vector/create bx15(5) r
+ vector/input bx15(1:5) 0 0.678 0.678 0 0
+ vector/create by16(5) r
+ vector/input by16(1:5) 3.15 3.15 3.85 3.85 3.15
+ igset fais 1
+ igset faci 2
+ fa 5 bx15 by16
+ igset fais 0
+ atitle 'rate (MHz/cm2)' 'Sector'
+ set ndvx 510
+ set ndvy 510
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 4.8749723 9.26 6.4260297 7.8230295
+ vector/create k17(5) r
+ vector/input k17(1:5) 4.991389 5.845111 5.845111 4.991389 4.991389
+ vector/create k18(5) r
+ vector/input k18(1:5) 7.2991543 7.2991543 7.5707936 7.5707936 7.2991543
+ igset faci 2
+ igset fais 1
+ igset fasi 0
+ fa 5 k17 k18
+ igset fais 0
+ igset plci 1
+ pline 5 k17 k18
+ itx 6.0779443 7.434974 'simulation'
+ vector/create k19(5) r
+ vector/input k19(1:5) 4.991389 5.845111 5.845111 4.991389 4.991389
+ vector/create k20(5) r
+ vector/input k20(1:5) 6.6782656 6.6782656 6.9499044 6.9499044 6.6782656
+ igset faci 4
+ igset fais 1
+ igset fasi 0
+ fa 5 k19 k20
+ igset fais 0
+ igset plci 1
+ pline 5 k19 k20
+ itx 6.0779443 6.814085 '2026'
+ close 66
+return

@@ -1,0 +1,110 @@
+macro perdix_twin_y
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 11.43
+ set ysiz 8.89
+ set xmgl 2.156254
+ set xmgr 2.0114763
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.6234208
+ set ylab 1.2892458
+ set ndvx 505
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ opt linx
+ opt liny
+ null 0.1 10 50.55916 142.86385
+ vector/create x1(18) r
+ vector/input x1(1:8) 0.1 0.682353 1.26471 1.84706 2.42941 3.01176 3.59412 4.17647
+ vector/input x1(9:16) 4.75882 5.34118 5.92353 6.50588 7.08824 7.67059 8.25294 8.83529
+ vector/input x1(17:18) 9.41765 10
+ vector/create y2(18) r
+ vector/input y2(1:8) 56.925 59.3321 65.0494 68.5772 72.4095 78.9679 82.6966 89.8386
+ vector/input y2(9:16) 88.7892 99.8191 99.0489 103.632 106.626 115.087 119.733 124.849
+ vector/input y2(17:18) 125.972 136.498
+ igset plci 4
+ igset ltyp 1
+ igset lwid 2
+ graph 18 x1 y2 'L'
+ vector/create y3(18) r
+ vector/input y3(1:8) 136.498 123.133766 109.03 98.995544 90.61878 87.21438 79.052505 74.49155
+ vector/input y3(9:16) 72.907104 70.80538 66.864075 62.180614 62.20574 60.043766 57.214764 58.03155
+ vector/input y3(17:18) 56.925 57.106133
+ igset plci 2
+ igset ltyp 1
+ igset lwid 2
+ graph 18 x1 y3 'L'
+ igset ltyp 1
+ igset lwid 1
+ igset plci 1
+ atitle 'Phi (1e15 neq/cm2)' 'sigma(d0) (um)'
+ selnt 1
+ igset plci 1
+ igset lwid 1
+ dline 9.418524 9.418524 1.8720791 8.223029
+ dline 9.268523 9.418524 2.2616699 2.2616699
+ dline 9.268523 9.418524 2.6917157 2.6917157
+ dline 9.268523 9.418524 3.1217616 3.1217616
+ dline 9.268523 9.418524 3.5518074 3.5518074
+ dline 9.268523 9.418524 3.9818532 3.9818532
+ dline 9.268523 9.418524 4.411899 4.411899
+ dline 9.268523 9.418524 4.841945 4.841945
+ dline 9.268523 9.418524 5.271991 5.271991
+ dline 9.268523 9.418524 5.702037 5.702037
+ dline 9.268523 9.418524 6.132083 6.132083
+ dline 9.268523 9.418524 6.5621285 6.5621285
+ dline 9.268523 9.418524 6.9921746 6.9921746
+ dline 9.268523 9.418524 7.42222 7.42222
+ dline 9.268523 9.418524 7.8522663 7.8522663
+ dline 9.118524 9.418524 2.2616699 2.2616699
+ dline 9.118524 9.418524 3.9818532 3.9818532
+ dline 9.118524 9.418524 5.702037 5.702037
+ dline 9.118524 9.418524 7.42222 7.42222
+ igset chhe 0.32984722
+ igset txci 1
+ igset txal 12
+ itx 9.767478 2.2616699 '2'
+ itx 9.767478 3.9818532 '4'
+ itx 9.767478 5.702037 '6'
+ itx 9.767478 7.42222 '8'
+ igset chhe 0.38805556
+ igset tang 90
+ igset txal 31
+ itx 10.281356 8.223029 'sigma(pT)/pT (percent)'
+ igset tang 0
+ igset txci 1
+ igset plci 1
+ selnt 1
+ igset chhe 0.19175874
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 2.5562541 9.018523 2.2720792 2.9624107
+ igset plci 4
+ igset ltyp 1
+ igset lwid 2
+ dline 2.6137817 3.035651 2.7706518 2.7706518
+ igset ltyp 1
+ igset lwid 1
+ itx 3.1507063 2.7706518 'transverse impact parameter resolution'
+ igset plci 2
+ igset ltyp 1
+ igset lwid 2
+ dline 2.6137817 3.035651 2.4638379 2.4638379
+ igset ltyp 1
+ igset lwid 1
+ itx 3.1507063 2.4638379 'relative momentum resolution'
+ close 66
+return
