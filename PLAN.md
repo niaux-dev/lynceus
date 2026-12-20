@@ -580,7 +580,8 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   cell over its middle must have its edges within 1 px and the count inside its colour level
   give or take one level; a bin with no cell must be empty. First numbers (bins right,
   local): matplotlib native 73 %, 100 dpi 55 %, 150 dpi 76 %, 300 dpi 55 %; ROOT native 27 %,
-  100 dpi 11 %, 150 dpi 37 %, 300 dpi 12 %. Thresholds 0.03 below, provisional. Other kinds
+  100 dpi 11 %, 150 dpi 37 %, 300 dpi 12 %. CI: matplotlib 72/62/76/44 %, ROOT
+  27/11/36/12 %; thresholds 0.03 below CI. Other kinds
   from PNG at 150 dpi stay or improve (hist1d matplotlib 53 of 64, hist_stacked ROOT 30 of
   100; raster axes ROOT 2 more right per input).
 - **Known gaps**: ROOT cells drawn over the frame lines (no frame found); dark ends of a
