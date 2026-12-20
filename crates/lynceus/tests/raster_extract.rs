@@ -451,3 +451,83 @@ fn ratio_from_png_matches_vector_and_golden() {
         golden(&x, "ratio", suffix, *seed, &what);
     }
 }
+
+/// Band test figures: (fixture set, seed, golden suffix, band samples of the vector figure
+/// whose both edges the PNG reading matches within `VALUE_PX`).
+const BANDS: &[(&str, u32, &str, usize)] =
+    &[("perdix", 3, "", 38), ("perdix-root", 3, "_root", 24)];
+
+#[test]
+fn band_from_png_matches_vector_and_golden() {
+    for (dir, seed, suffix, least) in BANDS {
+        let what = format!("{dir} band {seed} (png)");
+        let x = extract_png(dir, "band", *seed);
+        assert_eq!(x.source.format, "png", "{what}");
+        let v = lynceus::extract_file(
+            bundle_at(dir, "band", *seed).join("figures/fig01.pdf"),
+            "band",
+            &Options::default(),
+        )
+        .unwrap();
+        let png = bundle_at(dir, "band", *seed).join("figures/fig01.png");
+        let w_px = {
+            let b = std::fs::read(&png).unwrap();
+            u32::from_be_bytes([b[16], b[17], b[18], b[19]]) as f64
+        };
+        let px_per_pt = w_px / x.page_size[0];
+        let p = &x.panels[0];
+        let bb = p.bbox.unwrap();
+        let t = |log: bool, v: f64| if log { v.log10() } else { v };
+        let (lx, ly) = (
+            matches!(p.x.scale, lynceus::layout_ir::Scale::Log),
+            matches!(p.y.scale, lynceus::layout_ir::Scale::Log),
+        );
+        let yp = (bb[3] - bb[1]) * px_per_pt / (t(ly, p.y.lim[1]) - t(ly, p.y.lim[0])).abs();
+        let bands: Vec<&Vec<lynceus::extractors::BandPoint>> = p
+            .series
+            .iter()
+            .filter(|s| !s.band.is_empty())
+            .map(|s| &s.band)
+            .collect();
+        assert_eq!(
+            bands.len(),
+            v.panels[0]
+                .series
+                .iter()
+                .filter(|s| !s.band.is_empty())
+                .count(),
+            "{what}: bands"
+        );
+        // a band read from PNG at x (data), by linear interpolation between its vertices
+        let at = |b: &[lynceus::extractors::BandPoint], x: f64| {
+            let i = b.partition_point(|q| q.x < x);
+            if i == 0 || i == b.len() {
+                return None;
+            }
+            let (l, r) = (&b[i - 1], &b[i]);
+            let f = (t(lx, x) - t(lx, l.x)) / (t(lx, r.x) - t(lx, l.x));
+            Some((
+                t(ly, l.lo) + f * (t(ly, r.lo) - t(ly, l.lo)),
+                t(ly, l.hi) + f * (t(ly, r.hi) - t(ly, l.hi)),
+            ))
+        };
+        let (y0, y1) = (p.y.lim[0].min(p.y.lim[1]), p.y.lim[0].max(p.y.lim[1]));
+        let mut near = 0;
+        for s in v.panels[0].series.iter().filter(|s| !s.band.is_empty()) {
+            for q in &s.band {
+                // (clipped to the frame, as drawn)
+                let (lo, hi) = (t(ly, q.lo.clamp(y0, y1)), t(ly, q.hi.clamp(y0, y1)));
+                near += usize::from(bands.iter().any(|b| {
+                    at(b, q.x).is_some_and(|(gl, gh)| {
+                        (gl - lo).abs() * yp <= VALUE_PX && (gh - hi).abs() * yp <= VALUE_PX
+                    })
+                }));
+            }
+        }
+        assert!(
+            near >= *least,
+            "{what}: {near} band samples within {VALUE_PX} px of the vector figure's, want {least}"
+        );
+        golden(&x, "band", suffix, *seed, &what);
+    }
+}

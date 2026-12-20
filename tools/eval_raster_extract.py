@@ -84,11 +84,13 @@ SCHEMA = "lynceus/eval-raster-extract/1"
 EDGE_PX = 1.0
 VALUE_PX = 1.5
 LIM_OK = 5e-3
-KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio")
+KINDS = ("hist1d", "hist_stacked", "markers", "line", "scatter", "profile", "ratio", "band")
 # the drawing modes scored per kind (hist1d points mode is not read from PNG yet)
 MODES = {"hist1d": ("step", "filled"), "hist_stacked": ("outlined", "flat"), "markers": ("filled", "open"),
          "line": ("plain", "markers"), "scatter": ("filled", "cross"),
-         "profile": ("filled", "open"), "ratio": ("plain", "grid")}
+         "profile": ("filled", "open"), "ratio": ("plain", "grid"),
+         # hatched bands (ROOT) are not read from PNG yet
+         "band": ("filled", "edged")}
 # markers: a centre is right within POINT_PX (x and y), an error bar end within VALUE_PX
 POINT_PX = 1.0
 
@@ -104,6 +106,8 @@ def mode_of(kind: str, choices: dict) -> str | None:
         return "cross" if choices.get("marker") in ("+", "x") else "filled"
     if kind == "ratio":
         return "grid" if choices.get("grid") else "plain"
+    if kind == "band":
+        return "hatched" if choices.get("hatched") else "edged" if choices.get("band_edges") else "filled"
     return choices.get("mode")
 
 
@@ -120,6 +124,20 @@ def read_truth(bundle: Path, fig: dict, kind: str):
                 "data": [{"x": c, "y": n, "yerr": math.sqrt(n)} for c, n in zip(cs, d["data"]) if n > 0],
                 "ratio": [{"x": c, "y": r, "yerr": re} for c, n, r, re in zip(cs, d["data"], d["ratio"], d["ratio_err"])
                           if n > 0 and r is not None]}
+    if kind == "band":
+        # per curve its points and band, the data points (as tools/eval_extract.py reads them)
+        import csv
+
+        with open(bundle / fig["data"], newline="") as f:
+            rows = list(csv.DictReader(f))
+        names = [c[:-3] for c in rows[0] if c.endswith(":lo")]
+        out = {"bands": [{"curve": [{"x": float(r["x"]), "y": float(r[n])} for r in rows],
+                          "band": [{"x": float(r["x"]), "lo": float(r[f"{n}:lo"]), "hi": float(r[f"{n}:hi"])}
+                                   for r in rows]} for n in names], "data": []}
+        if "points" in rows[0]:
+            out["data"] = [{"x": float(r["x"]), "y": float(r["points"]), "yerr": float(r["points:err"])}
+                           for r in rows if r["points"] not in ("", None)]
+        return out
     if kind == "scatter":
         d = json.loads((bundle / fig["data"]).read_text())
         names = [k[:-2] for k in d if k.endswith(":x")]
@@ -523,6 +541,119 @@ def score_ratio(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, hid
     return r
 
 
+def score_band(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, hidden=None) -> dict:
+    """band: every truth band paired with a band read (least mean distance); at every truth x
+    inside the axis limits (and not under a legend) both band edges within VALUE_PX of the
+    band read there (truth clipped to the axis limits, as drawn), every curve point within
+    VALUE_PX of the curve read with it; data points as markers. Right if all are right.
+    Points right count band samples (both edges), curve points and data points."""
+    import itertools
+
+    xs, ys = spec["x"]["scale"], spec["y"]["scale"]
+    tx, ty = t_of(xs), t_of(ys)
+    xl, yl = spec["x"]["lim"], spec["y"]["lim"]
+    lo_y, hi_y = min(yl), max(yl)
+
+    def inside_x(x):
+        return min(xl) <= x <= max(xl) and math.isfinite(tx(x))
+
+    def vis(q):
+        return not (hidden and hidden(q))
+
+    bands = truth["bands"]
+    n_band = sum(sum(1 for b in t["band"] if inside_x(b["x"]) and vis({"x": b["x"], "y": 0.5 * (b["lo"] + b["hi"])}))
+                 for t in bands)
+    n_curve = sum(sum(1 for q in t["curve"] if inside_x(q["x"]) and lo_y <= q["y"] <= hi_y and vis(q)) for t in bands)
+    r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
+         "covered": 0, "bins": n_band, "flagged": False, "ok": False, "series": len(bands) + bool(truth["data"]),
+         "series_got": 0, "pts": n_band + n_curve + len([q for q in truth["data"] if vis(q)]), "pts_ok": 0,
+         "band_ok": False, "curve_ok": False, "data_ok": not truth["data"],
+         "part_pts": [[0, n_band], [0, n_curve], [0, len([q for q in truth["data"] if vis(q)])]]}
+    if not ext or not ext.get("panels"):
+        return r
+    p = ext["panels"][0]
+    got = [s for s in p["series"] if s.get("band")]
+    rest = [s for s in p["series"] if not s.get("band") and s.get("points")]
+    r["found"] = bool(got)
+    r["series_got"] = len(p["series"])
+    r["axes_ok"] = (p["x"]["scale"] == xs and p["y"]["scale"] == ys
+                    and lim_err(p["x"]["lim"], xl, xs) < LIM_OK and lim_err(p["y"]["lim"], yl, ys) < LIM_OK)
+    bb = p.get("bbox") or [0, 0, 1, 1]
+    x_px = (bb[2] - bb[0]) * px_per_pt / abs(tx(xl[1]) - tx(xl[0]))
+    y_px = (bb[3] - bb[1]) * px_per_pt / abs(ty(yl[1]) - ty(yl[0]))
+
+    def ypx(y):
+        y = min(max(y, lo_y), hi_y)
+        return ty(y) * y_px
+
+    def at(band, x):
+        """lo, hi of a band read, interpolated at x (px); None outside it."""
+        v = sorted(((tx(b["x"]) * x_px, ypx(b["lo"]), ypx(b["hi"])) for b in band
+                    if math.isfinite(tx(b["x"]))), key=lambda t: t[0])
+        u = tx(x) * x_px
+        for a, c in zip(v, v[1:]):
+            if a[0] - 0.5 <= u <= c[0] + 0.5:
+                f = 0.0 if c[0] == a[0] else min(max((u - a[0]) / (c[0] - a[0]), 0.0), 1.0)
+                return a[1] + f * (c[1] - a[1]), a[2] + f * (c[2] - a[2])
+        return None
+
+    def band_errs(t, s):
+        errs = []
+        for b in t["band"]:
+            if not inside_x(b["x"]) or not vis({"x": b["x"], "y": 0.5 * (b["lo"] + b["hi"])}):
+                continue
+            g = at(s["band"], b["x"])
+            if g is None:
+                errs.append(math.inf)
+                continue
+            lo, hi = sorted(g)
+            want = sorted((ypx(b["lo"]), ypx(b["hi"])))
+            errs.append(max(abs(lo - want[0]), abs(hi - want[1])))
+        return errs
+
+    def seg_dist(a, b, c):
+        (ax, ay), (bx, by), (cx, cy) = a, b, c
+        dx, dy = bx - ax, by - ay
+        L = dx * dx + dy * dy
+        f = 0.0 if L == 0 else max(0.0, min(1.0, ((cx - ax) * dx + (cy - ay) * dy) / L))
+        return math.hypot(ax + f * dx - cx, ay + f * dy - cy)
+
+    def curve_errs(t, s):
+        v = [(tx(q["x"]) * x_px, ty(q["y"]) * y_px) for q in sorted(s.get("points") or [], key=lambda q: q["x"])]
+        v = [q for q in v if all(map(math.isfinite, q))]
+        errs = []
+        for q in t["curve"]:
+            if not (inside_x(q["x"]) and lo_y <= q["y"] <= hi_y and vis(q)):
+                continue
+            c = (tx(q["x"]) * x_px, ty(q["y"]) * y_px)
+            errs.append(min((seg_dist(v[i], v[i + 1], c) for i in range(len(v) - 1)), default=math.inf))
+        return errs
+
+    if len(got) < len(bands):
+        return r
+    best = min(itertools.permutations(range(len(got)), len(bands)),
+               key=lambda perm: sum(sum(min(e, 50.0) for e in band_errs(t, got[i])) for t, i in zip(bands, perm)))
+    be, ce = [], []
+    for t, i in zip(bands, best):
+        be += band_errs(t, got[i])
+        ce += curve_errs(t, got[i])
+    sd = score_markers({"panels": [dict(p, series=rest[:1])]} if rest else None, [truth["data"]], spec,
+                       px_per_pt, hidden) if truth["data"] else None
+    r["count_ok"] = len(got) == len(bands) and (sd is None or sd["count_ok"])
+    r["band_ok"] = all(e <= VALUE_PX for e in be)
+    r["curve_ok"] = bool(ce) and all(e <= VALUE_PX for e in ce) or not ce
+    r["data_ok"] = sd["ok"] if sd else True
+    r["covered"] = sum(e <= VALUE_PX for e in be)
+    r["pts_ok"] = r["covered"] + sum(e <= VALUE_PX for e in ce) + (sd["pts_ok"] if sd else 0)
+    r["part_pts"] = [[r["covered"], n_band], [sum(e <= VALUE_PX for e in ce), n_curve],
+                     [sd["pts_ok"] if sd else 0, sd["pts"] if sd else 0]]
+    worst = max(be + ce, default=0.0)
+    r["value_px"] = round(worst, 3) if math.isfinite(worst) else None
+    r["edge_px"] = 0.0
+    r["ok"] = r["count_ok"] and r["band_ok"] and r["curve_ok"] and r["data_ok"]
+    return r
+
+
 def out_name(kind: str, style: str) -> str:
     return f"raster-extract-{style}" if kind == "hist1d" else f"raster-extract-{kind}-{style}"
 
@@ -577,6 +708,8 @@ def score(ext: dict | None, truth: dict, spec: dict, px_per_pt: float, kind: str
         return score_scatter(ext, truth, spec, px_per_pt, hidden)
     if kind == "ratio":
         return score_ratio(ext, truth, spec, px_per_pt, hidden)
+    if kind == "band":
+        return score_band(ext, truth, spec, px_per_pt, hidden)
     r = {"found": False, "count_ok": False, "axes_ok": False, "edge_px": None, "value_px": None,
          "covered": 0, "bins": 0, "flagged": False, "ok": False}
     if not ext:
@@ -692,7 +825,7 @@ def export_example(bundle: Path, png: Path, kind: str, result: dict, out: Path) 
                                       "pts", "pts_ok")},
         "extractor": {"markers": "markers/errorbar", "line": "line/polyline",
                       "scatter": "scatter/markers", "profile": "profile/errorbar",
-                      "ratio": "ratio/panels"}.get(kind, f"{kind}/stairs"),
+                      "ratio": "ratio/panels", "band": "band/fill"}.get(kind, f"{kind}/stairs"),
         "edge_tol_px": POINT_PX if kind in ("markers", "scatter", "profile") else EDGE_PX, "value_tol_px": VALUE_PX,
         "axes": axes}) + "\n")
 
@@ -738,11 +871,11 @@ def main(argv=None) -> int:
                 stem = tmp / f"{seed}-{d}"
                 subprocess.run(["pdftoppm", "-r", str(d), "-png", "-singlefile", str(pdf), str(stem)], check=True)
                 inputs.append((f"pdftoppm@{d}", Path(f"{stem}.png")))
-            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile", "ratio") else []
+            boxes = legend_boxes(pdf) if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band") else []
             hidden = None
             for src, path in inputs:
                 ext = extract(path, args.kind)
-                if args.kind in ("markers", "line", "scatter", "profile", "ratio") and src == "vector":
+                if args.kind in ("markers", "line", "scatter", "profile", "ratio", "band") and src == "vector":
                     hidden = under_legend(spec, ext, boxes)
                 if src == "vector":
                     ppt = 1.0
@@ -815,6 +948,18 @@ def main(argv=None) -> int:
             if rs:
                 lines.append(f"- {src}: " + " / ".join(f"{sum(r.get(k, False) for r in rs)}" for k in
                                                        ("hist_ok", "data_ok", "ratio_ok")) + f" of {len(rs)}")
+    if args.kind == "band":
+        lines += ["", "Parts right (bands / curves / data points), all figures:", ""]
+        for src in order:
+            rs = agg.get(src, [])
+            if rs:
+                lines.append(f"- {src}: " + " / ".join(f"{sum(r.get(k, False) for r in rs)}" for k in
+                                                       ("band_ok", "curve_ok", "data_ok")) + f" of {len(rs)}; points "
+                             + " / ".join(f"{sum(r['part_pts'][k][0] for r in rs)} of {sum(r['part_pts'][k][1] for r in rs)}"
+                                          for k in range(3)))
+        lines += ["", "Points right (band samples with both edges, curve points within %.1f px; data points as markers), all figures:" % VALUE_PX, ""]
+        lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"
+                  for src, s in summary.items()]
     if args.kind in ("markers", "profile", "ratio"):
         lines += ["", "Points right (centre within %.1f px, bar ends within %.1f px), all figures:" % (POINT_PX, VALUE_PX), ""]
         lines += [f"- {src}: {s['points_right']} of {s['points']} ({s['points_right'] / max(s['points'], 1):.0%})"

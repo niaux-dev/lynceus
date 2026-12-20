@@ -177,7 +177,13 @@ fn read_ink(
     }
     // markers along the line: their centres are vertices
     let mut msize = 0.0f64;
+    // (the dashes of a dashed line are no markers: longer than wide, without error bars)
     let marks: Vec<[f64; 2]> = points::read_ink(g, c, bg, inner, ink)
+        .filter(|s| {
+            let barred = s.marks.iter().filter(|m| m.ybar.is_some()).count();
+            s.size[0].max(s.size[1]) < 1.8 * s.size[0].min(s.size[1])
+                || 10 * barred >= 3 * s.marks.len()
+        })
         .map(|s| {
             msize = s.size[0].max(s.size[1]);
             s.marks
@@ -220,7 +226,28 @@ fn read_ink(
         w[1].0 == w[0].0 + 1 && (0.1..4.0).contains(&d)
     };
     let moving = line.runs.windows(2).filter(moves).count();
-    if (moving as f64) < 0.2 * line.runs.len() as f64 {
+    // (a straight line of small slope moves less than a tenth of a pixel in some steps: over
+    // six columns it moves, by less than a pixel in each, where a step chart's riser jumps)
+    let gradual_at: Vec<bool> = line
+        .runs
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let Some(j) = line.runs[i..].iter().position(|q| q.0 == r.0 + 6) else {
+                return false;
+            };
+            let seg = &line.runs[i..=i + j];
+            (seg[j].1.c - r.1.c).abs() >= 0.6
+                && seg.windows(2).all(|w| (w[1].1.c - w[0].1.c).abs() < 1.0)
+        })
+        .collect();
+    // (only for lines without markers: the round edges of markers move gradually too)
+    let gradual = if marks.is_empty() {
+        gradual_at.iter().filter(|g| **g).count()
+    } else {
+        0
+    };
+    if (moving.max(gradual) as f64) < 0.2 * line.runs.len() as f64 {
         return None;
     }
     // and it is drawn in most columns it spans, also away from its markers (markers joined
@@ -238,7 +265,15 @@ fn read_ink(
         .filter(moves)
         .filter(|w| off_marks(w[0].0) && off_marks(w[1].0))
         .count();
-    if cover < 0.5 || (cover < 0.75 && (moving_free as f64) < 0.3 * free.max(1) as f64) {
+    let gradual_free = line
+        .runs
+        .iter()
+        .zip(&gradual_at)
+        .filter(|(r, g)| **g && off_marks(r.0) && marks.is_empty())
+        .count();
+    if cover < 0.5
+        || (cover < 0.75 && (moving_free.max(gradual_free) as f64) < 0.3 * free.max(1) as f64)
+    {
         return None;
     }
     // markers joined by flat bars (a profile: each bin's horizontal error bar runs to the

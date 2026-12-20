@@ -48,7 +48,7 @@ pub(crate) struct Cover {
 }
 
 /// Hue in degrees and chroma (max − min) of a colour.
-fn hue_chroma(p: [f32; 3]) -> (f32, f32) {
+pub(crate) fn hue_chroma(p: [f32; 3]) -> (f32, f32) {
     let (r, g, b) = (p[0], p[1], p[2]);
     let mx = r.max(g).max(b);
     let mn = r.min(g).min(b);
@@ -66,7 +66,7 @@ fn hue_chroma(p: [f32; 3]) -> (f32, f32) {
     (h, c)
 }
 
-fn hue_dist(a: f32, b: f32) -> f32 {
+pub(crate) fn hue_dist(a: f32, b: f32) -> f32 {
     let d = (a - b).abs() % 360.0;
     d.min(360.0 - d)
 }
@@ -218,7 +218,7 @@ pub(crate) fn cover(g: &Gray, r: [usize; 4], bg: [f32; 3], ink: [f32; 3]) -> Cov
 
 /// Opacity of a translucent fill of this ink, if a large share of its pixels sit at one
 /// coverage level below one.
-fn fill_level(c: &Cover) -> Option<f32> {
+pub(crate) fn fill_level(c: &Cover) -> Option<f32> {
     let mut hist = [0usize; 16];
     let mut n = 0usize;
     for &v in &c.a {
@@ -417,7 +417,7 @@ fn chains(cross: &[Vec<Cross>], step: f64, bridge: usize) -> Vec<Chain> {
 
 /// 8-connected components of pixels with coverage above `t`; returns per pixel the
 /// component index (or usize::MAX) and per component its bbox [x0, y0, x1, y1].
-fn components(c: &Cover, t: f32) -> (Vec<usize>, Vec<[usize; 4]>) {
+pub(crate) fn components(c: &Cover, t: f32) -> (Vec<usize>, Vec<[usize; 4]>) {
     let mut lab = vec![usize::MAX; c.a.len()];
     let mut boxes = Vec::new();
     let mut stack = Vec::new();
@@ -466,6 +466,14 @@ pub fn stairs(g: &Gray, f: &PxFrame) -> Vec<Stairs> {
         }
     }
     out
+}
+
+/// Whether two "#rrggbb" colours are the same ink read twice (each channel within 40).
+pub(crate) fn near_hex(a: &str, b: &str) -> bool {
+    let v = |h: &str, i: usize| {
+        u8::from_str_radix(h.get(1 + 2 * i..3 + 2 * i).unwrap_or("00"), 16).unwrap_or(0) as i32
+    };
+    (0..3).all(|i| (v(a, i) - v(b, i)).abs() <= 40)
 }
 
 pub(crate) fn hex(c: [f32; 3]) -> String {
