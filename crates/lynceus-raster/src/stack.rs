@@ -557,8 +557,10 @@ fn light_background(g: &Gray, r: [usize; 4]) -> [f32; 3] {
 }
 
 /// Stacked filled areas in a frame, bottom component first, each as the area from the floor
-/// to its cumulative top; None if the frame holds no stack of two or more flat colours.
-pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
+/// to its cumulative top; None if the frame holds no stack of two or more flat colours (or
+/// one flat fill). Columns crossing a `hide` box ([x0, y0, x1, y1] pixels: markers drawn over
+/// the fills) are not read; the fills' tops go on under them.
+pub fn stack(g: &Gray, f: &PxFrame, hide: &[[f64; 4]]) -> Option<Vec<Stairs>> {
     let r = region(g, f);
     if r[2] <= r[0] + 10 || r[3] <= r[1] + 10 {
         return None;
@@ -578,7 +580,9 @@ pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
     let y0 = (inner[1] + 2).min(inner[3]);
     let bg = light_background(g, [inner[0], y0, inner[2], (y0 + 3).min(inner[3])]);
     let pal = flat_colours(g, inner, bg);
-    if pal.len() < 2 {
+    // one flat fill alone only under black data points (a ratio plot's prediction); else
+    // the single-series readers take it
+    if pal.is_empty() || (pal.len() < 2 && hide.is_empty()) {
         return None;
     }
     let lab = |x: usize, y: usize| -> u16 {
@@ -620,7 +624,7 @@ pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
     }
     // a stack: two colours on top of each other in enough columns
     let stacked = cols.iter().filter(|c| c.segs.len() >= 2).count();
-    if stacked < 4 {
+    if pal.len() >= 2 && stacked < 4 {
         return None;
     }
     // stacking order: who is below whom, most often
@@ -681,8 +685,32 @@ pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
     // cumulative tops per column, in stacking order (y down: a smaller row is higher)
     let mut prof: Vec<Option<Vec<f64>>> = Vec::with_capacity(cols.len());
     let mut dark_only = Vec::with_capacity(cols.len());
+    // a column whose top lies in a marker box (the marker or its bar hides the fill's top)
+    let hidden_at = |x: usize, v: &[f64]| {
+        let xf = x as f64 + 0.5;
+        hide.iter().any(|b| {
+            xf >= b[0] - 1.5
+                && xf <= b[2] + 1.5
+                && v.iter().any(|t| *t >= b[1] - 1.5 && *t <= b[3] + 1.5)
+        })
+    };
+    let mut hid = vec![false; cols.len()];
     for (i, c) in cols.iter().enumerate() {
         match profile(g, &lab, &pal, bg, inner[0] + i, c, &order, floor, floor_c) {
+            Some((v, _)) if hidden_at(inner[0] + i, &v) => {
+                hid[i] = true;
+                prof.push(None);
+                dark_only.push(false);
+            }
+            None if hide.iter().any(|b| {
+                let xf = (inner[0] + i) as f64 + 0.5;
+                xf >= b[0] - 1.5 && xf <= b[2] + 1.5
+            }) =>
+            {
+                hid[i] = true;
+                prof.push(None);
+                dark_only.push(false);
+            }
             Some((v, d)) => {
                 prof.push(Some(v));
                 dark_only.push(d);
@@ -741,7 +769,7 @@ pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
     for r in runs {
         if let Some(l) = merged.last_mut()
             && same(prof[l.0].as_ref().unwrap(), prof[r.0].as_ref().unwrap())
-            && r.0 <= l.1 + 2 + narrow.max(3)
+            && (r.0 <= l.1 + 2 + narrow.max(3) || (l.1 + 1..r.0).all(|i| hid[i]))
         {
             l.1 = r.1;
             continue;
@@ -902,7 +930,8 @@ pub fn stack(g: &Gray, f: &PxFrame) -> Option<Vec<Stairs>> {
             })
         })
         .count();
-    if shown < 2 {
+    // (one flat fill alone, a ratio plot's prediction, is read here too)
+    if shown < 2.min(pal.len()) {
         return None;
     }
     let out = order
@@ -975,7 +1004,7 @@ mod tests {
             top: band(5.5, 5, 5, 9, 111),
             bottom: band(70.5, 70, 70, 9, 111),
         };
-        let s = stack(&g, &f).expect("a stack");
+        let s = stack(&g, &f, &[]).expect("a stack");
         assert_eq!(s.len(), 2);
         assert_eq!(s[0].colour, "#e61a1a");
         let tops: Vec<f64> = s[1].vertices[1..s[1].vertices.len() - 1]

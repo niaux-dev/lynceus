@@ -322,6 +322,18 @@ pub fn read_lines(g: &Gray, mask: &[bool]) -> Vec<Line> {
             lines.push(l);
         }
     }
+    // tick labels share one font size: a lone tall "digit" much taller than the labels of
+    // several characters is a word of a rotated axis title read as a "1"
+    let mut hs: Vec<f64> = lines
+        .iter()
+        .filter(|l| l.chars.len() >= 2)
+        .map(|l| l.digit_h)
+        .collect();
+    if hs.len() >= 3 {
+        hs.sort_by(f64::total_cmp);
+        let med = hs[hs.len() / 2];
+        lines.retain(|l| l.digit_h <= 1.6 * med);
+    }
     lines.sort_by(|a, b| {
         a.chars[0]
             .baseline

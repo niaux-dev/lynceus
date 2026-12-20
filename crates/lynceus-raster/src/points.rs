@@ -31,6 +31,10 @@ pub struct Series {
     pub size: [f64; 2],
     /// 1σ of the centres and bar ends [x, y], pixels.
     pub sigma: [f64; 2],
+    /// Legend handles of this ink (markers with text right of them, left out of `marks`).
+    pub handles: Vec<[f64; 4]>,
+    /// Read in black (or dark grey) ink, not a colour.
+    pub dark: bool,
 }
 
 impl Series {
@@ -84,7 +88,95 @@ pub fn points(g: &Gray, f: &PxFrame) -> Vec<Series> {
             out.push(s);
         }
     }
+    let handles: Vec<[f64; 4]> = out.iter().flat_map(|s| s.handles.clone()).collect();
+    if let Some(ink) = dark_ink(g, inner, bg)
+        && let Some(s) = read_ink(g, &dark_cover(g, r, bg, ink), bg, inner, ink)
+        && let Some(mut s) = no_lines(s, inner, &handles)
+    {
+        s.dark = true;
+        out.push(s);
+    }
     out
+}
+
+/// Black marks on the frame's edge (where its lines meet tick marks) or in the text of a
+/// legend entry (right of another ink's legend handle, in its row) are no markers; None if
+/// fewer than three marks are left.
+fn no_lines(mut s: Series, inner: [usize; 4], handles: &[[f64; 4]]) -> Option<Series> {
+    s.marks.retain(|m| {
+        let edge = m.bbox[0] < inner[0] as f64
+            || m.bbox[1] < inner[1] as f64
+            || m.bbox[2] > inner[2] as f64 + 1.0
+            || m.bbox[3] > inner[3] as f64 + 1.0;
+        let text = handles.iter().any(|h| {
+            let hs = (h[2] - h[0]).max(h[3] - h[1]).max(3.0);
+            let cy = 0.5 * (h[1] + h[3]);
+            (m.centre[1] - cy).abs() <= hs && m.centre[0] > h[2] && m.centre[0] < h[2] + 30.0 * hs
+        });
+        !edge && !text
+    });
+    (s.marks.len() >= 3).then_some(s)
+}
+
+/// Coverage of a dark ink: colourless pixels only (a light fill's colour is no blend of black
+/// and the background, though its lightness may be).
+fn dark_cover(g: &Gray, r: [usize; 4], bg: [f32; 3], ink: [f32; 3]) -> Cover {
+    let mut c = cover(g, r, bg, ink);
+    for y in r[1]..=r[3] {
+        for x in r[0]..=r[2] {
+            if g.chroma(x, y) >= 0.1 {
+                c.a[(y - r[1]) * c.w + (x - r[0])] = 0.0;
+            }
+        }
+    }
+    c
+}
+
+/// Markers in black ink only (over a stack of fills, whose colours are no markers).
+pub fn dark_points(g: &Gray, f: &PxFrame) -> Option<Series> {
+    let r = region(g, f);
+    if r[2] <= r[0] + 10 || r[3] <= r[1] + 10 {
+        return None;
+    }
+    let inner = [
+        f.left.a1 + 1,
+        f.top.a1 + 1,
+        f.right.a0.saturating_sub(1),
+        f.bottom.a0.saturating_sub(1),
+    ];
+    let bg = background(g, r);
+    let ink = dark_ink(g, inner, bg)?;
+    let mut s = no_lines(
+        read_ink(g, &dark_cover(g, r, bg, ink), bg, inner, ink)?,
+        inner,
+        &[],
+    )?;
+    s.dark = true;
+    Some(s)
+}
+
+/// Black (or dark grey) markers inside a frame (data points drawn in black over coloured
+/// histograms): the mean of the dark colourless pixels inside the frame's lines, if there are
+/// enough of them in a light frame.
+pub(crate) fn dark_ink(g: &Gray, inner: [usize; 4], bg: [f32; 3]) -> Option<[f32; 3]> {
+    let luma = |p: [f32; 3]| 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+    if luma(bg) < 0.6 || inner[2] <= inner[0] + 4 || inner[3] <= inner[1] + 4 {
+        return None;
+    }
+    // (two pixels in from the frame lines: their anti-aliased edges)
+    let (mut n, mut s) = (0usize, [0.0f32; 3]);
+    for y in inner[1] + 2..inner[3].saturating_sub(1) {
+        for x in inner[0] + 2..inner[2].saturating_sub(1) {
+            let p = g.rgb[y * g.w + x];
+            if g.chroma(x, y) < 0.1 && luma(p) < 0.25 {
+                n += 1;
+                for (a, v) in s.iter_mut().zip(p) {
+                    *a += v;
+                }
+            }
+        }
+    }
+    (n >= 30).then(|| s.map(|v| v / n as f32))
 }
 
 /// Pixel grid of one ink: coverage, and the chessboard distance of each pixel of the ink mask
@@ -403,6 +495,13 @@ pub(crate) fn read_ink(
         return None;
     }
     sizes.sort_unstable();
+    // (among the sizes near the median of those above specks: a few much larger blobs, the
+    // letters of a legend with their holes filled, do not set the size)
+    let big: Vec<usize> = sizes.iter().copied().filter(|a| *a >= 4).collect();
+    if !big.is_empty() {
+        let med = big[big.len() / 2];
+        sizes.retain(|a| *a <= 2 * med);
+    }
     let typical = sizes[(sizes.len() * 9 / 10).min(sizes.len() - 1)];
     let ids: Vec<usize> = (0..cores.len())
         .filter(|i| keep[*i] && areas[*i] * 3 >= typical)
@@ -412,15 +511,20 @@ pub(crate) fn read_ink(
         .filter_map(|&i| mark(&ink_px, &lab, i, cores[i], t as usize, lw, inner))
         .collect();
     // legend handles: a marker with text right of it
-    marks.retain(|m| !legend_handle(g, m, inner));
-    if marks.is_empty() {
-        return None;
-    }
     // bars through every marker
     let boxes: Vec<[f64; 4]> = marks.iter().map(|m| m.bbox).collect();
     for m in marks.iter_mut() {
         m.ybar = bar(&ink_px, m, lw, true, &boxes, inner);
         m.xbar = bar(&ink_px, m, lw, false, &boxes, inner);
+    }
+    let handles: Vec<[f64; 4]> = marks
+        .iter()
+        .filter(|m| legend_handle(g, m, inner, &boxes))
+        .map(|m| m.bbox)
+        .collect();
+    marks.retain(|m| !handles.contains(&m.bbox));
+    if marks.is_empty() {
+        return None;
     }
     marks.sort_by(|a, b| a.centre[0].total_cmp(&b.centre[0]));
     // a horizontal bar that runs on into its neighbour's bar stops at that neighbour's
@@ -460,6 +564,8 @@ pub(crate) fn read_ink(
         width: lw as f64,
         size,
         sigma: [0.3, 0.3],
+        handles,
+        dark: false,
     })
 }
 
@@ -617,7 +723,11 @@ fn triangle_tip(ink: &Ink, b: [f64; 4], lw: usize) -> Option<f64> {
 }
 
 /// A legend handle: dark text a little right of the marker, on its row.
-pub(crate) fn legend_handle(g: &Gray, m: &Mark, inner: [usize; 4]) -> bool {
+///
+/// Columns of the other markers of the ink (`boxes`) a marker size or more away (centre to
+/// centre) do not count: a neighbouring black marker and its error bar are no text (letters
+/// read as markers sit closer together).
+pub(crate) fn legend_handle(g: &Gray, m: &Mark, inner: [usize; 4], boxes: &[[f64; 4]]) -> bool {
     let s = (m.bbox[2] - m.bbox[0]).max(m.bbox[3] - m.bbox[1]).max(3.0);
     // inside the frame only (its lines and tick marks are no text)
     let x0 = (m.bbox[2] + 0.5 * s) as usize;
@@ -628,9 +738,15 @@ pub(crate) fn legend_handle(g: &Gray, m: &Mark, inner: [usize; 4]) -> bool {
         return false;
     }
     let mut dark = 0usize;
+    let other = |x: usize| {
+        let xf = x as f64 + 0.5;
+        boxes
+            .iter()
+            .any(|b| 0.5 * (b[0] + b[2]) - m.centre[0] >= s && xf >= b[0] - 1.5 && xf <= b[2] + 1.5)
+    };
     for y in y0..=y1 {
         for x in x0..=x1.max(x0) {
-            if x >= g.w {
+            if x >= g.w || other(x) {
                 continue;
             }
             let p = g.rgb[y * g.w + x];
@@ -685,12 +801,18 @@ fn bar(
         let reach = (size.max(4.0) as i64) + half;
         (mid - reach..=mid + reach).map(|k| a(s, k)).sum()
     };
+    // inside the frame's lines (a bar run on under a fill must not end on the frame line)
     let (lim_lo, lim_hi) = if vertical {
-        (c.y0 as i64, (c.y0 + c.h) as i64 - 1)
+        (
+            c.y0.max(inner[1]) as i64,
+            (c.y0 + c.h).min(inner[3] + 1) as i64 - 1,
+        )
     } else {
-        (c.x0 as i64, (c.x0 + c.w) as i64 - 1)
+        (
+            c.x0.max(inner[0]) as i64,
+            (c.x0 + c.w).min(inner[2] + 1) as i64 - 1,
+        )
     };
-    let _ = inner;
     // another marker on the line stops the bar
     let other = |s: f64| {
         boxes.iter().any(|b| {

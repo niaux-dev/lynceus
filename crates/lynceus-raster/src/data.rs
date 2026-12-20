@@ -101,6 +101,18 @@ pub(crate) fn background(g: &Gray, r: [usize; 4]) -> [f32; 3] {
     let (n, s) = counts
         .values()
         .fold((0usize, [1.0f32; 3]), |m, v| if v.0 > m.0 { *v } else { m });
+    // a fill covering most of the frame (a histogram of tall bins on a log axis) is not the
+    // background: take the most common colourless one when it holds a tenth of the region
+    if n > 0 && hue_chroma(s.map(|v| v / n as f32)).1 >= MIN_CHROMA {
+        let area = (r[2] - r[0] + 1) * (r[3] - r[1] + 1);
+        let grey = counts
+            .values()
+            .filter(|v| hue_chroma(v.1.map(|c| c / v.0 as f32)).1 < MIN_CHROMA)
+            .fold((0usize, [1.0f32; 3]), |m, v| if v.0 > m.0 { *v } else { m });
+        if grey.0 * 10 >= area {
+            return grey.1.map(|v| v / grey.0 as f32);
+        }
+    }
     if n == 0 {
         [1.0; 3]
     } else {
