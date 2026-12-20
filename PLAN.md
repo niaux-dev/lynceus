@@ -522,7 +522,7 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   hatched ROOT bands are not scored) checks both edges at every truth sample (1.5 px), the
   central line's points (1.5 px) and the data points as markers. First numbers (points right,
   local): matplotlib native 76 %, 100 dpi 61 %, 150 dpi 75 %, 300 dpi 57 %; ROOT native 44 %,
-  100 dpi 41 %, 150 dpi 75 %, 300 dpi 67 %. Thresholds 0.03 below, provisional. Other kinds
+  100 dpi 41 %, 150 dpi 75 %, 300 dpi 67 %. CI: matplotlib 66/58/75/59 %, ROOT 44/39/72/67 %; thresholds 0.03 below CI. Other kinds
   from PNG at 150 dpi stay or improve (markers 73/58 %, line 88/87 %, scatter 55/53 %,
   profile 56/57 %, ratio 70/29 % of points), hist1d ROOT 40 of 77 right (42 before).
 - **Known gaps**: hatched bands; 300 dpi (thick outlines, edges read inside); ROOT native PNGs
@@ -550,7 +550,8 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   line against the series read on its own axis (a series on the wrong axis is not right).
   First numbers (points right, local): matplotlib native 65 %, 100 dpi 55 %, 150 dpi 67 %,
   300 dpi 50 %; ROOT native 37 %, 100 dpi 30 %, 150 dpi 55 %, 300 dpi 46 % (from 32 % and 16 %
-  at 150 dpi before). Thresholds 0.03 below, provisional. Other kinds from PNG at 150 dpi stay
+  at 150 dpi before). CI: matplotlib 56/56/65/50 %, ROOT 37/30/54/46 %; thresholds 0.03
+  below CI. Other kinds from PNG at 150 dpi stay
   or improve (ROOT line 87 to 92 %, ROOT ratio 29 to 32 %, ROOT markers 58 to 61 % of points;
   raster axes 3 more read right at 72-100 dpi).
 - **Known gaps**: which series is on which axis when the axes are not coloured, no legend is

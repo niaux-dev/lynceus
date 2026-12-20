@@ -1,5 +1,5 @@
 {
-  "_doc": "band test figures (a translucent fill between two edges, filled or outlined, with a central line and data points over it; seeds 1-100, hatched ROOT bands not scored: 80 of 100 ROOT figures) read from PNG per renderer and input; tools/eval_raster_extract.py --kind band --check. A figure is right when both band edges at every truth sample are within 1.5 px, every point of the central line lies within 1.5 px of the line read and every data point is right as a marker; few figures are yet, so the share of all three read right is checked (min_points_right), provisionally 0.03 below the local share (matplotlib 76/61/75/57 %, ROOT 44/41/75/67 % native/100/150/300 dpi), to be reset 0.03 below CI's share; figures from the vector PDF all right. 72 dpi is reported, not checked.",
+  "_doc": "band test figures (a translucent fill between two edges, filled or outlined, with a central line and data points over it; seeds 1-100, hatched ROOT bands not scored: 80 of 100 ROOT figures) read from PNG per renderer and input; tools/eval_raster_extract.py --kind band --check. A figure is right when both band edges at every truth sample are within 1.5 px, every point of the central line lies within 1.5 px of the line read and every data point is right as a marker; few figures are yet, so the share of all three read right is checked (min_points_right), 0.03 below CI's share (matplotlib 66/58/75/59 %, ROOT 44/39/72/67 % native/100/150/300 dpi; locally the native matplotlib PNGs read 76 %); figures from the vector PDF all right. 72 dpi is reported, not checked.",
   "min_right": {
     "matplotlib": {
       "vector": 0.97
@@ -10,16 +10,16 @@
   },
   "min_points_right": {
     "matplotlib": {
-      "native": 0.73,
-      "pdftoppm@100": 0.58,
+      "native": 0.63,
+      "pdftoppm@100": 0.55,
       "pdftoppm@150": 0.72,
-      "pdftoppm@300": 0.54
+      "pdftoppm@300": 0.55
     },
     "root": {
-      "native": 0.41,
-      "pdftoppm@100": 0.38,
-      "pdftoppm@150": 0.72,
-      "pdftoppm@300": 0.64
+      "native": 0.4,
+      "pdftoppm@100": 0.36,
+      "pdftoppm@150": 0.68,
+      "pdftoppm@300": 0.63
     }
   }
 }
