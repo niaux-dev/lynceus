@@ -1,0 +1,25 @@
+{
+  "_doc": "scatter test figures (1-3 clouds of 20-6500 markers, any shape, size 2-12, opaque or translucent; seeds 1-100) read from PNG per renderer and input; tools/eval_raster_extract.py --kind scatter --check. Truth and read points are matched one to one; a truth point is right when its match lies within 1 px in x and y. Markers hidden under others cannot be read, so figures are hardly ever all right and the share of points read right is checked (min_points_right), set 0.03 below the share measured in CI (PR #41: matplotlib 37/30/44/45 %, ROOT 33/23/53/45 % native/100/150/300 dpi); figures only from the vector PDF. 72 dpi is reported, not checked.",
+  "min_right": {
+    "matplotlib": {
+      "vector": 1.0
+    },
+    "root": {
+      "vector": 1.0
+    }
+  },
+  "min_points_right": {
+    "matplotlib": {
+      "native": 0.34,
+      "pdftoppm@100": 0.27,
+      "pdftoppm@150": 0.41,
+      "pdftoppm@300": 0.42
+    },
+    "root": {
+      "native": 0.3,
+      "pdftoppm@100": 0.2,
+      "pdftoppm@150": 0.5,
+      "pdftoppm@300": 0.42
+    }
+  }
+}
