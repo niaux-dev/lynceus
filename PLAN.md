@@ -550,7 +550,8 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   line against the series read on its own axis (a series on the wrong axis is not right).
   First numbers (points right, local): matplotlib native 65 %, 100 dpi 55 %, 150 dpi 67 %,
   300 dpi 50 %; ROOT native 37 %, 100 dpi 30 %, 150 dpi 55 %, 300 dpi 46 % (from 32 % and 16 %
-  at 150 dpi before). Thresholds 0.03 below, provisional. Other kinds from PNG at 150 dpi stay
+  at 150 dpi before). CI: matplotlib 56/56/65/50 %, ROOT 37/30/54/46 %; thresholds 0.03
+  below CI. Other kinds from PNG at 150 dpi stay
   or improve (ROOT line 87 to 92 %, ROOT ratio 29 to 32 %, ROOT markers 58 to 61 % of points;
   raster axes 3 more read right at 72-100 dpi).
 - **Known gaps**: which series is on which axis when the axes are not coloured, no legend is
