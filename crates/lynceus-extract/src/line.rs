@@ -146,8 +146,36 @@ pub fn find_lines(
             s.dash.iter().map(|d| q(*d)).collect(),
         ))
     };
+    // a marker sits on a vertex of its line: exactly in a vector figure, within about two
+    // pixels when both were read from the pixels
+    let tol = if scene.source.format == "png" {
+        1.0
+    } else {
+        0.05
+    };
     let marker_key = |z: usize| -> Option<MarkerKey> { marker(prim(z)).map(|m| (m.colour, m.sig)) };
-    let lines = group_by(data, line_key);
+    let mut lines = group_by(data, line_key);
+    // tick marks the layout left over (an irregular row of them, a coloured axis): short
+    // straight strokes standing on the frame's sides, every one of the group
+    if let Some(fr) = layout.frames.iter().find(|f| f.id == frame) {
+        let [x0, y0, x1, y1] = fr.bbox;
+        let reach = 0.06 * (x1 - x0).min(y1 - y0);
+        let on_side = |v: &[[f64; 2]]| {
+            v.len() == 2
+                && v.iter().any(|p| {
+                    (p[0] - x0).abs() < 1.5
+                        || (p[0] - x1).abs() < 1.5
+                        || (p[1] - y0).abs() < 1.5
+                        || (p[1] - y1).abs() < 1.5
+                })
+                && ((v[0][0] - v[1][0]).abs() < 0.01 || (v[0][1] - v[1][1]).abs() < 0.01)
+                && (v[0][0] - v[1][0]).hypot(v[0][1] - v[1][1]) < reach
+        };
+        lines.retain(|(_, zs)| {
+            !zs.iter()
+                .all(|z| vertices(prim(*z)).is_some_and(|v| on_side(&v)))
+        });
+    }
     let markers = group_by(data, marker_key);
     let used: usize = lines.iter().map(|g| g.1.len()).sum::<usize>()
         + markers.iter().map(|g| g.1.len()).sum::<usize>();
@@ -173,7 +201,7 @@ pub fn find_lines(
             }
             let on_line = centres(mzs).iter().all(|c| {
                 pts.iter()
-                    .any(|p| (p[0] - c[0]).abs() < 0.05 && (p[1] - c[1]).abs() < 0.05)
+                    .any(|p| (p[0] - c[0]).abs() < tol && (p[1] - c[1]).abs() < tol)
             });
             if on_line {
                 marker_used[mi] = true;

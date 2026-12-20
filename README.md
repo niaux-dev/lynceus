@@ -48,7 +48,9 @@ See [PLAN.md](PLAN.md) for the plan.
   at the data points (each sits in the middle of its bin). ROOT's ratio panels are mostly not
   read from PNG yet. Bands (a translucent fill between two edges, with or without an
   outline, a central line and data points over it) become one filled polygon each, read by
-  `band/fill`; hatched bands are not read yet. Axis titles, legend labels and the other plot
+  `band/fill`; hatched bands are not read yet. Lines against two y axes are read by
+  `twin_y/lines`: each goes on the axis coloured like it (the tick labels' colour is read),
+  else by drawing order (where lines cross, or the legend's order). Axis titles, legend labels and the other plot
   kinds are not read from PNG yet.
 - **Mneme items**: an extraction can be written as a [Mneme](https://github.com/niaux-dev/mneme)
   plot item, the common data format of the Daedalus libraries (`--format mneme`,
@@ -74,7 +76,7 @@ See [PLAN.md](PLAN.md) for the plan.
 |---|---|
 | `crates/lynceus-scene` | Scene IR (schema `lynceus/scene/1`, [schemas/scene-1.json](schemas/scene-1.json)) |
 | `crates/lynceus-pdf` | PDF page -> Scene, via [hayro-interpret](https://crates.io/crates/hayro-interpret) |
-| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars (profiles too, black ones in ratio plots); lines; point clouds; translucent bands |
+| `crates/lynceus-raster` | PNG -> Scene: frame, ticks and tick labels read from the pixels; colour classes and stairs inside the frame; stacks of flat fills; markers and error bars (profiles too, black ones in ratio plots); lines; point clouds; translucent bands; tick label colours (two y axes) |
 | `crates/lynceus-layout` | Scene -> Layout: text runs, frames, axes, calibration, legends (schema `lynceus/layout/1`) |
 | `crates/lynceus-extract` | Scene + Layout -> data: shared extraction tooling and the extractors (schema `lynceus/extraction/1`, [schemas/extraction-1.json](schemas/extraction-1.json)) |
 | `crates/lynceus` | the library an orchestrator links against |
@@ -184,6 +186,10 @@ band data from PNG (`--kind band`, filled and outlined bands; hatched ones are n
 both edges of the band at every truth sample within 1.5 px, the central line's points within
 1.5 px of the line read, the data points as markers; CI checks the share of all three read
 right (`tests/eval/raster-extract-band-thresholds.json`).
+
+twin_y data from PNG (`--kind twin_y`): each truth series scored as a line (points within
+1.5 px) against the series read on its own y axis; CI checks the share of points read right
+(`tests/eval/raster-extract-twin_y-thresholds.json`).
 
 `--gallery` keeps the first test figures of each kind that are read right and not flagged, up to
 two more with log axes or non-equal bins the first ones do not show (`--gallery-axes`), and the

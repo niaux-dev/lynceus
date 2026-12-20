@@ -529,7 +529,36 @@ One PR each, in this order. `band` first (read by the unchanged `band/fill`):
   (axes); data points hidden by the central line; ROOT labels like 10^2 with a touching
   exponent.
 
-`twin_y` second, `hist2d` third.
+`twin_y` second (read by the unchanged `twin_y/lines`):
+
+- **Axis colours**: tick labels are read by their strongest channel (a light orange or blue
+  label is as solid as black there), and each line of text gets the colour of the series its
+  pixels fit as blends with white (clearly better than black), so `twin_y/lines` puts a
+  series on the axis coloured like it.
+- **Drawing order** (axes not coloured): the series of the second axis is drawn over the
+  first's. Where two solid lines cross, the crossing shows the one on top (a dash gap there
+  says nothing); else the legend's order (handles in one column, the first entry first).
+  Neither: the order is a guess.
+- **Frames**: frames open at the top (the box not closed, two y axes drawn as their own
+  axes); a side under a legend box drawn over it goes on above the box; a box overlapping a
+  larger frame (a legend over a side) is no frame; a marker or coloured line over a side
+  (up to 16 px) does not break it.
+- **On the way**: small fonts' decimal points (one solid pixel with a light halo) are read;
+  short strokes standing on the frame's sides that the layout left over are ticks, not a
+  line; markers read from the pixels join their line within 1 pt of its vertices.
+- **Evaluation**: `tools/eval_raster_extract.py --kind twin_y` scores each truth series as a
+  line against the series read on its own axis (a series on the wrong axis is not right).
+  First numbers (points right, local): matplotlib native 65 %, 100 dpi 55 %, 150 dpi 67 %,
+  300 dpi 50 %; ROOT native 37 %, 100 dpi 30 %, 150 dpi 55 %, 300 dpi 46 % (from 32 % and 16 %
+  at 150 dpi before). CI: matplotlib 56/56/65/50 %, ROOT 37/30/54/46 %; thresholds 0.03
+  below CI. Other kinds from PNG at 150 dpi stay
+  or improve (ROOT line 87 to 92 %, ROOT ratio 29 to 32 %, ROOT markers 58 to 61 % of points;
+  raster axes 3 more read right at 72-100 dpi).
+- **Known gaps**: which series is on which axis when the axes are not coloured, no legend is
+  drawn and the lines do not cross solidly (a guess); ROOT log axes with one labelled decade;
+  legends over a side's labels; a line's markers read as error bars where it is steep.
+
+`hist2d` third.
 
 ## 8. Milestones (one PR each, stacked like Perdix's kinds)
 
