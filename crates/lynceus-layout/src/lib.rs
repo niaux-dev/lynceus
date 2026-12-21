@@ -18,6 +18,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub mod colourbar;
+pub mod strokefont;
 pub mod text;
 pub use colourbar::{ColourBar, Stop};
 pub use text::{Part, Script, TextRun};
@@ -488,12 +489,15 @@ fn key(v: f64) -> i64 {
 // ---------------------------------------------------------------- frames
 
 fn find_frames(scene: &Scene) -> Vec<Frame> {
-    // rectangle clips big enough to be axes, grouped by their box
+    // rectangle clips big enough to be axes, grouped by their box; a clip to the whole page
+    // is none (PAW sets one for each zone of a divided picture)
+    let [w, h] = scene.size;
     let mut by_box: BTreeMap<[i64; 4], Vec<usize>> = BTreeMap::new();
     let mut order: Vec<[i64; 4]> = Vec::new();
     for (i, c) in scene.clips.iter().enumerate() {
         let [x0, y0, x1, y1] = c.bbox;
-        if c.is_rect && x1 - x0 >= 20.0 && y1 - y0 >= 20.0 {
+        let page = x0 <= 1.0 && y0 <= 1.0 && x1 >= w - 1.0 && y1 >= h - 1.0;
+        if c.is_rect && !page && x1 - x0 >= 20.0 && y1 - y0 >= 20.0 {
             let k = c.bbox.map(key);
             if !by_box.contains_key(&k) {
                 order.push(k);
@@ -828,6 +832,7 @@ fn axis(
     // (categories) only if no number labels the side. Minor ticks take number labels
     // only (log axes spanning less than a decade label minor ticks, "3×10^{1}").
     let mut cands: Vec<(bool, f64, usize, usize)> = Vec::new(); // (is text, distance, tick, run)
+    let mut far: Vec<bool> = Vec::new(); // number label only within the wider PAW reach
     for (ti, t) in ticks.iter().enumerate() {
         for r in texts.iter().filter(|r| {
             !used[r.id]
@@ -837,8 +842,15 @@ fn axis(
             let [rx0, ry0, rx1, ry1] = r.bbox;
             let [_, cy] = r.center();
             let cx = anchor(r, side);
-            // tick length + label pad (matplotlib: 3.5 pt) + a little
-            let reach = out_len + 0.6 * r.size + 4.0;
+            // tick length + label pad (matplotlib: 3.5 pt) + a little; PAW writes the number
+            // labels of a log axis lower (room for exponents), about a label height more,
+            // used only where the near reach finds fewer than two number labels
+            let near = out_len + 0.6 * r.size + 4.0;
+            let reach = if r.value.is_some() {
+                out_len + 1.2 * r.size + 4.0
+            } else {
+                near
+            };
             let half_w = if r.is_horizontal() {
                 0.5 * (rx1 - rx0) + 0.3 * r.size
             } else {
@@ -863,9 +875,32 @@ fn axis(
                 _ => None,
             };
             if let Some(d) = d {
+                let gap = match side {
+                    Side::Bottom => y0 - ry1,
+                    Side::Top => ry0 - y1,
+                    Side::Left => x0 - rx1,
+                    Side::Right => rx0 - x1,
+                };
                 cands.push((r.value.is_none(), d, ti, r.id));
+                far.push(gap > near);
             }
         }
+    }
+    let mut near_runs: Vec<usize> = cands
+        .iter()
+        .zip(&far)
+        .filter(|(c, f)| !c.0 && !**f)
+        .map(|(c, _)| c.3)
+        .collect();
+    near_runs.sort_unstable();
+    near_runs.dedup();
+    if near_runs.len() >= 2 {
+        let keep: Vec<bool> = far.iter().map(|f| !f).collect();
+        let mut i = 0;
+        cands.retain(|_| {
+            i += 1;
+            keep[i - 1]
+        });
     }
     if cands.iter().any(|c| !c.0) {
         cands.retain(|c| !c.0);
@@ -1297,11 +1332,15 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
         .filter_map(|t| t.label)
         .map(|i| &texts[i])
         .collect();
+    // a title can be much smaller than the labels (PAW shrinks a long title to fit a short
+    // ratio panel): the gap to the labels scales with the bigger of the two
+    let label_size = labels.iter().map(|l| l.size).fold(0.0, f64::max);
     let mut best: Option<(f64, usize)> = None;
     for r in texts.iter() {
         if used[r.id] {
             continue;
         }
+        let far = 4.0 * r.size.max(label_size);
         let [cx, cy] = r.center();
         let [rx0, ry0, rx1, ry1] = r.bbox;
         let d = match ax.side {
@@ -1317,14 +1356,14 @@ fn title(fb: [f64; 4], ax: &mut Axis, texts: &[TextRun], used: &mut [bool]) {
             // can reach into the widest labels' approximate boxes
             Side::Left if r.is_vertical() && cy > y0 && cy < y1 => {
                 let edge = labels.iter().map(|l| l.bbox[0]).fold(x0, f64::min);
-                (rx1 <= edge + 0.6 * r.size && rx1 > edge - 4.0 * r.size).then_some(edge - rx1)
+                (rx1 <= edge + 0.6 * r.size && rx1 > edge - far).then_some(edge - rx1)
             }
             // ROOT's colour-bar title can reach into the widest labels' approximate boxes
             Side::Right
                 if (r.is_vertical() || (r.angle + 90.0).abs() < 1.0) && cy > y0 && cy < y1 =>
             {
                 let edge = labels.iter().map(|l| l.bbox[2]).fold(x1, f64::max);
-                (rx0 >= edge - 0.6 * r.size && rx0 < edge + 4.0 * r.size).then_some(rx0 - edge)
+                (rx0 >= edge - 0.6 * r.size && rx0 < edge + far).then_some(rx0 - edge)
             }
             _ => None,
         };

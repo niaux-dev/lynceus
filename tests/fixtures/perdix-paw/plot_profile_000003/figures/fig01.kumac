@@ -1,0 +1,106 @@
+macro perdix_profile
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 15.24
+ set ysiz 7.62
+ set xmgl 2.156254
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.6234208
+ set ylab 1.2892458
+ set ndvx 505
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ opt linx
+ opt liny
+ set ksiz 0.16
+ vector/create e1(9) r
+ vector/input e1(1:8) 0.1 1.338 2.575 3.813 5.05 6.288 7.525 8.762
+ vector/input e1(9:9) 10
+ histogram/create/bins 10 'pitch 50 um' 8 e1
+ vector/create c2(8) r
+ vector/input c2(1:8) 1.6323 1.619 1.6748 1.8077 2.5616 4.7655 7.2863 8.2221
+ histogram/put_vect/contents 10 c2
+ vector/create s3(8) r
+ vector/input s3(1:8) 0.02103 0.02126 0.02072 0.02107 0.02154 0.02198 0.02107 0.02107
+ histogram/put_vect/errors 10 s3
+ histogram/set/minimum 10 0.933197
+ histogram/set/maximum 10 8.907713
+ set mtyp 24
+ set pmci 2
+ set hcol 2
+ set plci 2
+ histogram/plot 10 E
+ vector/create e4(9) r
+ vector/input e4(1:8) 0.1 1.338 2.575 3.813 5.05 6.288 7.525 8.762
+ vector/input e4(9:9) 10
+ histogram/create/bins 11 'Layout D' 8 e4
+ vector/create c5(8) r
+ vector/input c5(1:8) 4.6326 3.4797 3.0325 2.812 2.6767 2.5398 2.4935 2.4009
+ histogram/put_vect/contents 11 c5
+ vector/create s6(8) r
+ vector/input s6(1:8) 0.03559 0.03634 0.0354 0.03593 0.03452 0.03635 0.0356 0.03484
+ histogram/put_vect/errors 11 s6
+ histogram/set/minimum 11 0.933197
+ histogram/set/maximum 11 8.907713
+ set mtyp 25
+ set pmci 4
+ set hcol 4
+ set plci 4
+ histogram/plot 11 E S
+ set hcol 1
+ set pmci 1
+ set plci 1
+ set asiz 0.2213403
+ atitle 'Phi (1e15 neq/cm2)' 'mean sigma(pT)/pT (percent)'
+ set asiz 0.38805556
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 9.644527 14.34 5.1560297 6.5530295
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ dline 9.760944 10.614667 6.1649737 6.1649737
+ igset ltyp 1
+ igset lwid 1
+ vector/create k7(1) r
+ vector/input k7(1:1) 10.187805
+ vector/create k8(1) r
+ vector/input k8(1:1) 6.1649737
+ igset pmci 2
+ igset mtyp 24
+ igset mscf 1.7777778
+ pm 1 k7 k8
+ itx 10.8475 6.1649737 'pitch 50 um'
+ igset plci 4
+ igset ltyp 1
+ igset lwid 1
+ dline 9.760944 10.614667 5.544085 5.544085
+ igset ltyp 1
+ igset lwid 1
+ vector/create k9(1) r
+ vector/input k9(1:1) 10.187805
+ vector/create k10(1) r
+ vector/input k10(1:1) 5.544085
+ igset pmci 4
+ igset mtyp 25
+ igset mscf 1.7777778
+ pm 1 k9 k10
+ itx 10.8475 5.544085 'Layout D'
+ close 66
+return

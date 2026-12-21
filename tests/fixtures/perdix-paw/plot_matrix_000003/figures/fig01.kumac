@@ -1,0 +1,156 @@
+macro perdix_matrix
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 14.605
+ set ysiz 12.065
+ set xmgl 2.6840098
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 2.1511765
+ set ylab 1.2892458
+ set ndvx 510
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ set xmgr 2.39504
+ set ymgu 0.6669705
+ set ymgl 1.8720791
+ labels 1 5 'bin 1' 'bin 2' 'bin 3' 'bin 4' 'bin 5'
+ labels 2 5 'bin 5' 'bin 4' 'bin 3' 'bin 2' 'bin 1'
+ set ndvx 5.1
+ set ndvy 5.2
+ opt linx
+ opt liny
+ null 0 5 0 5
+ color_table 60 1 1 1
+ color_table 61 0.9166667 0.9 0.9388889
+ color_table 62 0.8333333 0.8 0.87777776
+ color_table 63 0.75 0.7 0.81666666
+ color_table 64 0.6666667 0.6 0.75555557
+ color_table 65 0.5833333 0.5 0.6944444
+ color_table 66 0.5 0.4 0.6333333
+ color_table 67 0.41666666 0.3 0.57222223
+ color_table 68 0.33333334 0.2 0.51111114
+ color_table 69 0.25 0.1 0.45
+ igset fais 1
+ igset faci 67
+ box 0 1 4 5
+ igset faci 62
+ box 1 2 4 5
+ igset faci 60
+ box 2 3 4 5
+ igset faci 60
+ box 3 4 4 5
+ igset faci 60
+ box 4 5 4 5
+ igset faci 62
+ box 0 1 3 4
+ igset faci 65
+ box 1 2 3 4
+ igset faci 62
+ box 2 3 3 4
+ igset faci 60
+ box 3 4 3 4
+ igset faci 60
+ box 4 5 3 4
+ igset faci 60
+ box 0 1 2 3
+ igset faci 62
+ box 1 2 2 3
+ igset faci 65
+ box 2 3 2 3
+ igset faci 62
+ box 3 4 2 3
+ igset faci 60
+ box 4 5 2 3
+ igset faci 60
+ box 0 1 1 2
+ igset faci 60
+ box 1 2 1 2
+ igset faci 62
+ box 2 3 1 2
+ igset faci 65
+ box 3 4 1 2
+ igset faci 62
+ box 4 5 1 2
+ igset faci 60
+ box 0 1 0 1
+ igset faci 60
+ box 1 2 0 1
+ igset faci 60
+ box 2 3 0 1
+ igset faci 62
+ box 3 4 0 1
+ igset faci 67
+ box 4 5 0 1
+ igset fais 0
+ igset plci 1
+ box 0 5 0 5
+ selnt 1
+ igset chhe 0.34925
+ igset txal 23
+ igset txci 0
+ itx 3.6366048 10.445435 '0.75'
+ igset txci 1
+ itx 5.541795 10.445435 '0.24'
+ igset txci 1
+ itx 7.446985 10.445435 '0.01'
+ igset txci 1
+ itx 9.352175 10.445435 '0.00'
+ igset txci 1
+ itx 11.257365 10.445435 '0.00'
+ igset txci 1
+ itx 3.6366048 8.540244 '0.20'
+ igset txci 1
+ itx 5.541795 8.540244 '0.60'
+ igset txci 1
+ itx 7.446985 8.540244 '0.20'
+ igset txci 1
+ itx 9.352175 8.540244 '0.01'
+ igset txci 1
+ itx 11.257365 8.540244 '0.00'
+ igset txci 1
+ itx 3.6366048 6.635054 '0.01'
+ igset txci 1
+ itx 5.541795 6.635054 '0.19'
+ igset txci 1
+ itx 7.446985 6.635054 '0.60'
+ igset txci 1
+ itx 9.352175 6.635054 '0.19'
+ igset txci 1
+ itx 11.257365 6.635054 '0.01'
+ igset txci 1
+ itx 3.6366048 4.729864 '0.00'
+ igset txci 1
+ itx 5.541795 4.729864 '0.01'
+ igset txci 1
+ itx 7.446985 4.729864 '0.20'
+ igset txci 1
+ itx 9.352175 4.729864 '0.60'
+ igset txci 1
+ itx 11.257365 4.729864 '0.20'
+ igset txci 1
+ itx 3.6366048 2.8246741 '0.00'
+ igset txci 1
+ itx 5.541795 2.8246741 '0.00'
+ igset txci 1
+ itx 7.446985 2.8246741 '0.01'
+ igset txci 1
+ itx 9.352175 2.8246741 '0.24'
+ igset txci 0
+ itx 11.257365 2.8246741 '0.75'
+ igset txci 1
+ set ndvx 510
+ set ndvy 510
+ atitle 'reconstructed bin' 'true bin'
+ close 66
+return

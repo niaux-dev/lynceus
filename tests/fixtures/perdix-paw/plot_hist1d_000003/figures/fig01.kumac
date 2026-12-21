@@ -1,0 +1,45 @@
+macro perdix_hist1d
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 11.43
+ set ysiz 8.89
+ set xmgl 2.156254
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.6234208
+ set ylab 1.2892458
+ set ndvx 510
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ histogram/create/1dhisto 10 'single muons' 25 0 60
+ vector/create c1(25) r
+ vector/input c1(1:8) 219 204 169 171 127 142 100 92
+ vector/input c1(9:16) 88 82 84 102 217 310 363 283
+ vector/input c1(17:24) 174 77 43 30 27 19 23 19
+ vector/input c1(25:25) 15
+ histogram/put_vect/contents 10 c1
+ histogram/set/minimum 10 0
+ histogram/set/maximum 10 418.45
+ opt linx
+ opt liny
+ set hcol 3
+ set hwid 1
+ histogram/plot 10
+ set htyp 0
+ set hcol 1
+ set hwid 1
+ opt nsta
+ opt utit
+ atitle 'Q (ke)' 'Entries / 2.4 ke'
+ close 66
+return

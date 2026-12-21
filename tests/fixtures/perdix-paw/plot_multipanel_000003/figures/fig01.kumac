@@ -1,0 +1,99 @@
+macro perdix_multipanel
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 15.748
+ set ysiz 6.858
+ set xmgl 2.420132
+ set xmgr 1.2586486
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.8872986
+ set ylab 1.2892458
+ set ndvx 505
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ zone 2 1
+ vector/create x1(17) r
+ vector/input x1(1:8) 0.1 0.71875 1.3375 1.95625 2.575 3.19375 3.8125 4.43125
+ vector/input x1(9:16) 5.05 5.66875 6.2875 6.90625 7.525 8.14375 8.7625 9.38125
+ vector/input x1(17:17) 10
+ opt linx
+ opt liny
+ null 0.1 10 52.98799 174.4604
+ vector/create y2(17) r
+ vector/input y2(1:8) 166.083 117.589 91.551 77.5706 70.0641 66.0337 63.8696 62.7077
+ vector/input y2(9:16) 62.0838 61.7488 61.5689 61.4724 61.4205 61.3927 61.3777 61.3697
+ vector/input y2(17:17) 61.3654
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 2
+ igset mtyp 20
+ igset mscf 1.6666666
+ graph 17 x1 y2 'LP'
+ igset ltyp 1
+ igset lwid 1
+ igset plci 1
+ set asiz 0.27909377
+ atitle 'Phi (1e15 neq/cm2)' 'sigma(d0) (um)'
+ set asiz 0.38805556
+ opt linx
+ opt liny
+ null 0.1 10 7.7615747 11.081135
+ vector/create y3(17) r
+ vector/input y3(1:8) 9.68207 9.71571 8.60814 9.32829 8.3787 8.27169 7.99051 8.56863
+ vector/input y3(9:16) 8.64641 8.85163 8.53057 9.64535 9.17959 9.14433 10.2718 10.5888
+ vector/input y3(17:17) 10.8522
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ igset pmci 2
+ igset mtyp 20
+ igset mscf 1.6666666
+ graph 17 x1 y3 'LP'
+ igset ltyp 1
+ igset lwid 1
+ igset plci 1
+ set asiz 0.2511844
+ atitle 'Phi (1e15 neq/cm2)' 'sigma(E)/E (percent)'
+ set asiz 0.38805556
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ itx 2.670132 5.9410295 '(a)'
+ itx 10.544132 5.9410295 '(b)'
+ selnt 1
+ igset chhe 0.28059664
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 2.820132 6.2153516 5.229836 5.7910295
+ igset plci 2
+ igset ltyp 1
+ igset lwid 1
+ dline 2.904311 3.5216236 5.5104327 5.5104327
+ igset ltyp 1
+ igset lwid 1
+ vector/create k4(1) r
+ vector/input k4(1:1) 3.2129672
+ vector/create k5(1) r
+ vector/input k5(1:1) 5.5104327
+ igset pmci 2
+ igset mtyp 20
+ igset mscf 1.6666666
+ pm 1 k4 k5
+ itx 3.6899815 5.5104327 'pitch 50 um'
+ close 66
+return

@@ -1,0 +1,20 @@
+{
+  "_comment": "Figures drawn by PAW (CERNLIB, text in the HIGZ software font as stroked lines, read back by the stroke reader; some figures use PostScript fonts): minimum pass rate of the 'all' check per kind; CI fails below. All 750 figures (seeds 1-50) were right when this was set; limits are checked to 2.5e-3 of the span (PAW writes coordinates in 0.25 pt steps).",
+  "all": {
+    "band": 1.0,
+    "bar": 1.0,
+    "contour": 1.0,
+    "hist1d": 1.0,
+    "hist2d": 1.0,
+    "hist_stacked": 1.0,
+    "line": 1.0,
+    "markers": 1.0,
+    "matrix": 1.0,
+    "multipanel": 1.0,
+    "pie": 1.0,
+    "profile": 1.0,
+    "ratio": 1.0,
+    "scatter": 1.0,
+    "twin_y": 1.0
+  }
+}

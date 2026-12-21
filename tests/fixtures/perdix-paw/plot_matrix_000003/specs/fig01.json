@@ -1,0 +1,30 @@
+{
+  "id": "fig01",
+  "kind": "matrix",
+  "x": null,
+  "y": null,
+  "series": [
+    {
+      "name": "migration",
+      "generator": {
+        "n": 5
+      }
+    }
+  ],
+  "legend_loc": null,
+  "figsize": [
+    5.75,
+    4.75
+  ],
+  "title": null,
+  "extra": {
+    "matrix_type": "migration",
+    "cmap": "viridis",
+    "vrange": [
+      0.0,
+      1.0
+    ],
+    "row_label": "true bin",
+    "col_label": "reconstructed bin"
+  }
+}

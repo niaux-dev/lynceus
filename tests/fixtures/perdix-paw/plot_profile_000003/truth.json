@@ -1,0 +1,57 @@
+{
+  "schema": "perdix/plot/1",
+  "perdix_version": "0.1.0",
+  "seed": 3,
+  "dpi": 150,
+  "figure": {
+    "id": "fig01",
+    "number": 1,
+    "label": "fig:fig01",
+    "kind": "profile",
+    "style": "paw",
+    "style_choices": {
+      "font": "software",
+      "font_size": 11.0,
+      "colour": true,
+      "grid": false,
+      "picture_box": false,
+      "date_stamp": false,
+      "open_markers": true,
+      "marker_size_cm": 0.16,
+      "legend": true,
+      "series": [
+        {
+          "name": "pitch 50 um",
+          "color": "#ff0000",
+          "marker": 24
+        },
+        {
+          "name": "Layout D",
+          "color": "#0000ff",
+          "marker": 25
+        }
+      ],
+      "labels_drawn": {
+        "x": "Phi (1e15 neq/cm2)",
+        "y": "mean sigma(pT)/pT (percent)"
+      },
+      "legend_frame": true
+    },
+    "spec": "specs/fig01.json",
+    "data": "data/fig01.csv",
+    "files": {
+      "vector": "figures/fig01.pdf",
+      "raster": "figures/fig01.png",
+      "eps": "figures/fig01.eps",
+      "kumac": "figures/fig01.kumac"
+    },
+    "mneme": {
+      "id": "mneme:sha256:648553e36ae21735a2ee95fecc8860fa742127640bb2248b112cfc5a26b70f65",
+      "file": "mneme/fig01.mneme.json"
+    }
+  },
+  "checksums": {
+    "data/fig01.csv": "sha256:e62acf8e6c38324ab1decdbdc47a0a5e38a188f56bf5cb62da7ff8c1d426ec8c",
+    "specs/fig01.json": "sha256:8f6cf2e25972c8eff9ac3d1e804a6c0dd6a7c939cd3f47b3e50a5eef666a9ea1"
+  }
+}

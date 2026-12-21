@@ -1,0 +1,85 @@
+{
+  "id": "fig01",
+  "kind": "twin_y",
+  "x": {
+    "quantity": {
+      "name": "fluence",
+      "symbol": "Phi",
+      "unit": "1e15 neq/cm2",
+      "lo": 0.1,
+      "hi": 10.0,
+      "log": true
+    },
+    "label": "Phi [1e15 neq/cm2]",
+    "scale": "linear",
+    "lim": [
+      0.1,
+      10.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "transverse impact parameter resolution",
+      "symbol": "sigma(d0)",
+      "unit": "um",
+      "lo": 2.0,
+      "hi": 200.0,
+      "log": true
+    },
+    "label": "sigma(d0) [um]",
+    "scale": "linear",
+    "lim": [
+      50.55916,
+      142.86383999999998
+    ]
+  },
+  "series": [
+    {
+      "name": "left",
+      "generator": {
+        "shape": "linear",
+        "params": {
+          "a": 0.2665,
+          "b": 0.3898
+        },
+        "noise_frac": 0.01
+      }
+    },
+    {
+      "name": "right",
+      "generator": {
+        "shape": "exp_decay",
+        "params": {
+          "a": 0.1713,
+          "b": 0.676,
+          "tau": 0.3038
+        },
+        "noise_frac": 0.01
+      }
+    }
+  ],
+  "legend_loc": "lower center",
+  "figsize": [
+    4.5,
+    3.5
+  ],
+  "title": null,
+  "extra": {
+    "y2": {
+      "quantity": {
+        "name": "relative momentum resolution",
+        "symbol": "sigma(pT)/pT",
+        "unit": "%",
+        "lo": 0.1,
+        "hi": 10.0,
+        "log": false
+      },
+      "label": "sigma(pT)/pT [%]",
+      "scale": "linear",
+      "lim": [
+        1.547036,
+        8.931074
+      ]
+    }
+  }
+}

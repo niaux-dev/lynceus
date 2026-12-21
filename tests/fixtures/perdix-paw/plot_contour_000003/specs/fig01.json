@@ -1,0 +1,62 @@
+{
+  "id": "fig01",
+  "kind": "contour",
+  "x": {
+    "quantity": {
+      "name": "pixel pitch",
+      "symbol": "pitch",
+      "unit": "um",
+      "lo": 10.0,
+      "hi": 100.0,
+      "log": false
+    },
+    "label": "pitch [um]",
+    "scale": "linear",
+    "lim": [
+      10.0,
+      100.0
+    ]
+  },
+  "y": {
+    "quantity": {
+      "name": "time resolution",
+      "symbol": "sigma(t)",
+      "unit": "ps",
+      "lo": 20.0,
+      "hi": 200.0,
+      "log": false
+    },
+    "label": "sigma(t) [ps]",
+    "scale": "linear",
+    "lim": [
+      20.0,
+      200.0
+    ]
+  },
+  "series": [
+    {
+      "name": "likelihood",
+      "generator": {
+        "mean": [
+          0.6416568652447912,
+          0.5290391077375864
+        ],
+        "sigma": [
+          0.09329622613019514,
+          0.13898220474557904
+        ],
+        "rho": 0.7988636301706413,
+        "skew": -0.5332583386724761
+      }
+    }
+  ],
+  "legend_loc": "upper right",
+  "figsize": [
+    4.0,
+    3.5
+  ],
+  "title": null,
+  "extra": {
+    "filled": false
+  }
+}

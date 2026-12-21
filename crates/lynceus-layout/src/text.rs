@@ -106,6 +106,16 @@ pub fn runs(scene: &Scene) -> Vec<TextRun> {
             _ => None,
         })
         .collect();
+    // text drawn again over itself counts once (PAW redraws the axes, labels included, when
+    // it superimposes a plot)
+    let mut seen = std::collections::HashSet::new();
+    let glyphs: Vec<G> = glyphs
+        .into_iter()
+        .filter(|g| {
+            let q = |v: f64| (v * 10.0).round() as i64;
+            seen.insert((g.text, q(g.o[0]), q(g.o[1]), q(g.size), q(g.angle)))
+        })
+        .collect();
 
     // Runs are built geometrically, not in drawing order (renderers differ: ROOT draws the
     // exponent of "10^{-1}" first, right to left). A run starts at a glyph that no other

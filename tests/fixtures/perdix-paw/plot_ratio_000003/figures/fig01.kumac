@@ -1,0 +1,133 @@
+macro perdix_ratio
+ fortran/file 66 fig01.eps
+ graphics/metafile 66 -113
+ set xsiz 15.24
+ set ysiz 10.16
+ set xmgl 2.420132
+ set xmgr 0.5
+ set ymgl 1.8720791
+ set ymgu 0.6669705
+ set *fon 0
+ igset txfp 2
+ set vsiz 0.32984722
+ set asiz 0.38805556
+ set gsiz 0.4268611
+ set xval 0.34895417
+ set yval 0.34895417
+ set xlab 1.8872986
+ set ylab 1.2892458
+ set ndvx 510
+ opt nbox
+ opt ngri
+ opt nsta
+ opt utit
+ set ymgl 4.8942513
+ histogram/create/1dhisto 10 'nominal model' 20 0 60
+ vector/create c1(20) r
+ vector/input c1(1:8) 812.35 758.05 692.92 652.39 599.25 551.4 506.07 459.75
+ vector/input c1(9:16) 428.6 396.42 443.03 934.77 1883.95 1580.6 597.36 273
+ vector/input c1(17:20) 222.65 208.87 193.89 179.58
+ histogram/put_vect/contents 10 c1
+ histogram/create/1dhisto 20 'cosmic data' 20 0 60
+ vector/create c2(20) r
+ vector/input c2(1:8) 896 870 740 696 649 578 558 510
+ vector/input c2(9:16) 469 387 453 984 1998 1611 650 249
+ vector/input c2(17:20) 240 206 191 165
+ histogram/put_vect/contents 20 c2
+ vector/create s3(20) r
+ vector/input s3(1:8) 29.93326 29.495762 27.202942 26.381811 25.47548 24.04163 23.622025 22.58318
+ vector/input s3(9:16) 21.656408 19.672316 21.283796 31.368774 44.698994 40.137264 25.495098 15.779734
+ vector/input s3(17:20) 15.491934 14.3527 13.820275 12.845233
+ histogram/put_vect/errors 20 s3
+ histogram/set/minimum 10 0.5
+ histogram/set/maximum 10 9990
+ histogram/set/minimum 20 0.5
+ histogram/set/maximum 20 9990
+ opt linx
+ opt logy
+ set htyp 0
+ set hcol 1002
+ histogram/plot 10
+ set htyp 0
+ set hcol 1
+ set mtyp 20
+ set ksiz 0.22
+ set pmci 1
+ histogram/plot 20 E S
+ set asiz 0.3838195
+ atitle ' ' 'Entries / 3 ke'
+ set asiz 0.38805556
+ set ymgl 1.8720791
+ set ymgu 6.754995
+ zone 1 1 1 s
+ opt linx
+ opt liny
+ set ndvy 502
+ null 0 60 0.5 1.5
+ vector/create lx4(2) r
+ vector/input lx4(1:2) 0 60
+ vector/create ly5(2) r
+ vector/input ly5(1:2) 1 1
+ igset ltyp 2
+ graph 2 lx4 ly5 'L'
+ igset ltyp 1
+ vector/create rx6(20) r
+ vector/input rx6(1:8) 1.5 4.5 7.5 10.5 13.5 16.5 19.5 22.5
+ vector/input rx6(9:16) 25.5 28.5 31.5 34.5 37.5 40.5 43.5 46.5
+ vector/input rx6(17:20) 49.5 52.5 55.5 58.5
+ vector/create ry7(20) r
+ vector/input ry7(1:8) 1.102973 1.147682 1.067944 1.066847 1.08302 1.048241 1.102614 1.109299
+ vector/input ry7(9:16) 1.09426 0.976237 1.022504 1.052665 1.060538 1.019233 1.088121 0.912088
+ vector/input ry7(17:20) 1.077925 0.986259 0.985095 0.918811
+ vector/create rex8(20) r
+ vector/input rex8(1:8) 0 0 0 0 0 0 0 0
+ vector/input rex8(9:16) 0 0 0 0 0 0 0 0
+ vector/input rex8(17:20) 0 0 0 0
+ vector/create rey9(20) r
+ vector/input rey9(1:8) 0.036848 0.03891 0.039258 0.040439 0.042512 0.043601 0.046677 0.049121
+ vector/input rey9(9:16) 0.050528 0.049625 0.048041 0.033558 0.023726 0.025394 0.04268 0.057801
+ vector/input rey9(17:20) 0.06958 0.068716 0.071279 0.071529
+ set hcol 1
+ igset pmci 1
+ hplot/errors rx6 ry7 rex8 rey9 20 20 0.22
+ set ndvy 510
+ set asiz 0.1284298
+ atitle 'Q (ke)' 'Data / Pred.'
+ set asiz 0.38805556
+ selnt 1
+ igset chhe 0.38805556
+ igset txal 13
+ igset txci 1
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ box 9.023639 14.34 7.6960297 9.09303
+ igset plci 1
+ igset ltyp 1
+ igset lwid 1
+ dline 9.140056 9.993778 8.704974 8.704974
+ igset ltyp 1
+ igset lwid 1
+ vector/create k10(1) r
+ vector/input k10(1:1) 9.566916
+ vector/create k11(1) r
+ vector/input k11(1:1) 8.704974
+ igset pmci 1
+ igset mtyp 20
+ igset mscf 2.4444444
+ pm 1 k10 k11
+ itx 10.226611 8.704974 'cosmic data'
+ vector/create k12(5) r
+ vector/input k12(1:5) 9.140056 9.993778 9.993778 9.140056 9.140056
+ vector/create k13(5) r
+ vector/input k13(1:5) 7.9482656 7.9482656 8.219905 8.219905 7.9482656
+ igset faci 2
+ igset fais 1
+ igset fasi 0
+ fa 5 k12 k13
+ igset fais 0
+ igset plci 1
+ pline 5 k12 k13
+ itx 10.226611 8.084085 'nominal model'
+ close 66
+return

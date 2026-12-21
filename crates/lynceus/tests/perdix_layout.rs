@@ -183,3 +183,102 @@ fn layout_matches_golden() {
         golden.display()
     );
 }
+
+/// PAW writes its text in the HIGZ software font, as stroked lines (no glyphs): the stroke
+/// reader turns it back into text. Titles as PAW drew them (`labels_drawn`: '(GeV)' for
+/// '[GeV]', 'percent' for '%'); PAW writes coordinates in steps of 0.25 pt.
+fn drawn(truth: &Value, panel: Option<usize>) -> Value {
+    let d = &truth["figure"]["style_choices"]["labels_drawn"];
+    match panel {
+        Some(i) => d[i].clone(),
+        None => d.clone(),
+    }
+}
+
+fn paw_axis(l: &Layout, frame: usize, side: Side, want: &Value, title: &Value, what: &str) {
+    let ax = l.frames[frame]
+        .axes
+        .iter()
+        .find(|a| a.side == side)
+        .unwrap_or_else(|| panic!("{what}: no {side:?} axis"));
+    let cal = ax
+        .calibration
+        .as_ref()
+        .unwrap_or_else(|| panic!("{what} {side:?}: not calibrated"));
+    let scale = if want["scale"] == "log" {
+        Scale::Log
+    } else {
+        Scale::Linear
+    };
+    assert_eq!(cal.scale, scale, "{what} {side:?}: scale");
+    let err = lim_err(ax.lim.unwrap(), &want["lim"], scale);
+    assert!(
+        err < 2.5e-3,
+        "{what} {side:?}: limits {:?} vs {}, error {err}",
+        ax.lim,
+        want["lim"]
+    );
+    assert_eq!(
+        plain(ax.title.as_deref()),
+        plain(title.as_str()),
+        "{what} {side:?}: title"
+    );
+}
+
+#[test]
+fn axes_match_truth_paw() {
+    for kind in [
+        "line",
+        "markers",
+        "hist1d",
+        "scatter",
+        "hist_stacked",
+        "band",
+        "profile",
+        "hist2d",
+        "contour",
+        "twin_y",
+    ] {
+        let (l, truth, spec) = load_in("perdix-paw", kind);
+        assert_eq!(l.frames.len(), 1, "{kind}: one axes frame");
+        let d = drawn(&truth, None);
+        paw_axis(&l, 0, Side::Bottom, &spec["x"], &d["x"], kind);
+        paw_axis(&l, 0, Side::Left, &spec["y"], &d["y"], kind);
+    }
+}
+
+#[test]
+fn ratio_panels_paw() {
+    let (l, truth, spec) = load_in("perdix-paw", "ratio");
+    assert_eq!(l.frames.len(), 2, "ratio: two frames");
+    let d = drawn(&truth, None);
+    paw_axis(&l, 0, Side::Left, &spec["y"], &d["y"], "ratio top");
+    paw_axis(&l, 1, Side::Bottom, &spec["x"], &d["x"], "ratio panel");
+    let lower = l.frames[1]
+        .axes
+        .iter()
+        .find(|a| a.side == Side::Left)
+        .unwrap();
+    assert_eq!(
+        lower.title.as_deref(),
+        d["ratio_y"].as_str(),
+        "ratio panel y title"
+    );
+}
+
+/// A divided picture (ZONE): PAW clips each zone to the whole page, which is no axes frame.
+#[test]
+fn multipanel_titles_paw() {
+    let (l, truth, _) = load_in("perdix-paw", "multipanel");
+    let n = truth["figure"]["style_choices"]["labels_drawn"]
+        .as_array()
+        .unwrap()
+        .len();
+    assert_eq!(l.frames.len(), n, "multipanel: one frame per panel");
+    for (i, f) in l.frames.iter().enumerate() {
+        let d = drawn(&truth, Some(i));
+        let left = f.axes.iter().find(|a| a.side == Side::Left).unwrap();
+        assert!(left.calibration.is_some(), "panel {i}: y calibrated");
+        assert_eq!(left.title.as_deref(), d["y"].as_str(), "panel {i}: y title");
+    }
+}
